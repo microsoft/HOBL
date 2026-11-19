@@ -60,7 +60,7 @@ option(WITH_LZO "Search for the LZO compression library to omit internal miniLZO
 option(WITH_JPEG "Search for the libjpeg compression library to support additional encodings" ON)
 option(WITH_PNG "Search for the PNG compression library to support additional encodings" ON)
 option(WITH_SDL "Search for the Simple Direct Media Layer library to build an example SDL vnc client" ON)
-option(WITH_GTK "Search for the GTK library to build an example GTK vnc client" ON)
+option(WITH_GTK "Search for the GTK library to build an example GTK vnc client" OFF)
 option(WITH_LIBSSHTUNNEL "Search for libsshtunnel to build an example ssh-tunneled client" ON)
 option(WITH_THREADS "Search for a threading library to build with multithreading support" ON)
 option(PREFER_WIN32THREADS "When searching for a threading library, prefer win32 threads if they are found" OFF)
@@ -689,6 +689,21 @@ if(WIN32)
   set_target_properties(remote_remote PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/remote)
   target_link_libraries(remote_remote vncserver dxgi d3d11 dxguid shcore pathcch ${CMAKE_THREAD_LIBS_INIT})
 endif(WIN32)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND WITH_XCB)
+  if(NOT X11_xcb_FOUND OR NOT X11_xcb_xtest_FOUND OR NOT X11_xcb_keysyms_FOUND)
+    message(FATAL_ERROR "The Linux remote application requires XCB, XCB XTEST and XCB keysyms development libraries.")
+  endif()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(WAYLAND_CAPTURE REQUIRED IMPORTED_TARGET
+    gio-unix-2.0
+    libpipewire-0.3)
+  add_executable(remote_remote remote_linux/remote.c)
+  set_target_properties(remote_remote PROPERTIES OUTPUT_NAME remote)
+  set_target_properties(remote_remote PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/remote_linux)
+  target_link_libraries(remote_remote vncserver ${CMAKE_THREAD_LIBS_INIT}
+    X11::xcb X11::xcb_xtest X11::xcb_keysyms PkgConfig::WAYLAND_CAPTURE)
+endif()
 
 #
 # them tests
