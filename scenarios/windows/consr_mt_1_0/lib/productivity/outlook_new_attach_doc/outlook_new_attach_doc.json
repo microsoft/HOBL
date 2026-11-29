@@ -41,7 +41,7 @@
         "description": "Open a new email compose form in New Outlook",
         "enabled": true,
         "id": "PONR3I02",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\outlook_new_open_compose",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\outlook_new_open_compose",
         "type": "Include"
     },
     {
@@ -118,7 +118,7 @@
         "description": "Discard the open email draft",
         "enabled": true,
         "id": "PONR3I05",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\outlook_new_discard_email",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\outlook_new_discard_email",
         "type": "Include"
     },
     {

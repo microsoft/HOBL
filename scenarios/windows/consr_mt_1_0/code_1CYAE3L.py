@@ -4,7 +4,7 @@
 import os
 import logging
 
-from scenarios.windows.cm_base.code_19K5K7L import run as cleanup_download
+from scenarios.windows.consr_mt_1_0.code_19K5K7L import run as cleanup_download
 
 
 def run(scenario):

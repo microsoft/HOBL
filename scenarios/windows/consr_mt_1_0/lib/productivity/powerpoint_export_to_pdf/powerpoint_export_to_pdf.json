@@ -41,7 +41,7 @@
         "description": "Insert a new slide before pasting content",
         "enabled": true,
         "id": "PPR3N01",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\powerpoint_insert_new_slide",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\powerpoint_insert_new_slide",
         "type": "Include"
     },
     {

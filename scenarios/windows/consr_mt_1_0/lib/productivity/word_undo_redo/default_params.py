@@ -10,5 +10,5 @@ def run():
     return
 
 def run_user_only():
-    import_run_user_only('scenarios\\windows\\cm_base\\lib\\productivity\\word_add_paragraph_and_save')
+    import_run_user_only('scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\word_add_paragraph_and_save')
     return

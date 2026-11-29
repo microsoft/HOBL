@@ -5,7 +5,7 @@ import logging
 import os
 import threading
 
-from scenarios.windows.cm_base.background_cleanup import LARGE_FILE_STATE_FILENAME
+from scenarios.windows.consr_mt_1_0.background_cleanup import LARGE_FILE_STATE_FILENAME
 
 
 def _create_large_files(scenario):

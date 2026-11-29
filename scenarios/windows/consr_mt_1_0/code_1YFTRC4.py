@@ -5,7 +5,7 @@ import logging
 import os
 import time
 
-from scenarios.windows.cm_base.background_cleanup import LARGE_FILE_STATE_FILENAME, run_powershell, stop_tracked_powershell
+from scenarios.windows.consr_mt_1_0.background_cleanup import LARGE_FILE_STATE_FILENAME, run_powershell, stop_tracked_powershell
 
 
 def run(scenario):

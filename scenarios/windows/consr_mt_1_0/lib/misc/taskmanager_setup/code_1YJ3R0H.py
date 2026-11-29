@@ -3,7 +3,7 @@
 
 import logging
 
-from scenarios.windows.cm_base.background_cleanup import run_powershell
+from scenarios.windows.consr_mt_1_0.background_cleanup import run_powershell
 
 
 def run(scenario):

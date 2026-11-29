@@ -5,7 +5,7 @@ import base64
 import os
 import logging
 
-from scenarios.windows.cm_base.background_cleanup import DOWNLOAD_FILENAME, DOWNLOAD_STATE_FILENAME, run_powershell
+from scenarios.windows.consr_mt_1_0.background_cleanup import DOWNLOAD_FILENAME, DOWNLOAD_STATE_FILENAME, run_powershell
 
 def run(scenario):
     logging.debug('Executing code block: code_19K4MXK.py')

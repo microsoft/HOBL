@@ -3,8 +3,8 @@
 
 import logging
 import os
-from scenarios.windows.cm_base.background_cleanup import DOWNLOAD_STATE_FILENAME, stop_tracked_powershell
-from scenarios.windows.cm_base.code_19K5L2R import run as remove_download_files
+from scenarios.windows.consr_mt_1_0.background_cleanup import DOWNLOAD_STATE_FILENAME, stop_tracked_powershell
+from scenarios.windows.consr_mt_1_0.code_19K5L2R import run as remove_download_files
 
 
 def _kill_powershell_download(scenario):

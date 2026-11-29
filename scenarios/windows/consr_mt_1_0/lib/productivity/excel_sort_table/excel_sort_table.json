@@ -35,7 +35,7 @@
         "description": "",
         "enabled": true,
         "id": "1Y78R85",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\excel_capture_top_ribbon",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\excel_capture_top_ribbon",
         "type": "Include"
     },
     {

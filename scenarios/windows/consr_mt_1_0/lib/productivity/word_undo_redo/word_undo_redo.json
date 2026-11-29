@@ -15,7 +15,7 @@
         "description": "",
         "enabled": true,
         "id": "1Y788EK",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\word_add_paragraph_and_save",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\word_add_paragraph_and_save",
         "params": [
             {
                 "name": "[short_typing]",

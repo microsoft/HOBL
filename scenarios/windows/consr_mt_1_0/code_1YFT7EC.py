@@ -4,7 +4,7 @@
 import logging
 import os
 
-from scenarios.windows.cm_base.code_1YFTRC4 import run as cleanup_large_files
+from scenarios.windows.consr_mt_1_0.code_1YFTRC4 import run as cleanup_large_files
 
 
 def run(scenario):

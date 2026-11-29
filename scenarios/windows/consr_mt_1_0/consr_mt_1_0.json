@@ -220,7 +220,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "1YJ4EP6",
-                "include_path": "scenarios\\windows\\cm_base\\lib\\misc\\taskmanager_setup",
+                "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\misc\\taskmanager_setup",
                 "type": "Include"
             },
             {
@@ -328,7 +328,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "1XX8YUN",
-                "include_path": "scenarios\\windows\\cm_base\\lib\\cm_run",
+                "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\cm_run",
                 "params": [
                     {
                         "name": "[load_only]",

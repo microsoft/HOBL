@@ -51,7 +51,7 @@
         "description": "Insert a new slide before pasting content",
         "enabled": true,
         "id": "PPR2N01",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\powerpoint_insert_new_slide",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\powerpoint_insert_new_slide",
         "type": "Include"
     },
     {
@@ -128,7 +128,7 @@
         "description": "Insert a new slide before inserting the picture",
         "enabled": true,
         "id": "PPR2N02",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\powerpoint_insert_new_slide",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\powerpoint_insert_new_slide",
         "type": "Include"
     },
     {
@@ -137,7 +137,7 @@
         "description": "Insert Manarola2.png using the reusable PowerPoint picture insertion flow",
         "enabled": true,
         "id": "PPR2T02",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\powerpoint_insert_picture",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\powerpoint_insert_picture",
         "params": [
             {
                 "name": "[image_path]",

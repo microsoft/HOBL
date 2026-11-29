@@ -88,7 +88,7 @@
         "description": "Discard the open email draft",
         "enabled": true,
         "id": "PONR1I03",
-        "include_path": "scenarios\\windows\\cm_base\\lib\\productivity\\outlook_new_discard_email",
+        "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\productivity\\outlook_new_discard_email",
         "type": "Include"
     }
 ]
