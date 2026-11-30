@@ -60,7 +60,7 @@ class WorkloadDriveTests(unittest.TestCase):
                 if cold:
                     self.assertTrue({'fast_api_prep.ps1', '.vsconfig_arm64', '.vsconfig_x64'} <= files)
                 s.runTest()
-                self.assertTrue(s._call.call_args.args[0][1].endswith(f' -Workers 0{arg}'))
+                self.assertTrue(s._call.call_args.args[0][1].endswith(f' -Workers auto{arg}'))
         self.assertEqual(markers, {'fast_api11', 'fast_api11_drive_E', 'fast_api11_drive_F'})
 
     def test_invalid_selector_fails_before_dut_access(self):
