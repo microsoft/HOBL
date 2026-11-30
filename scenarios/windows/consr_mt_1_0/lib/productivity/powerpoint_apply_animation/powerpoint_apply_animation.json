@@ -37,13 +37,37 @@
     },
     {
         "children": [],
-        "delay": "5",
-        "description": "Select a slide object (F6 five times, then Tab)",
+        "delay": "0.5",
+        "description": "Slide Component",
         "enabled": true,
-        "id": "PPR1T01",
-        "text": "\ue036\ue036\ue036\ue036\ue036\ue004",
-        "type": "Type",
-        "typing_delay": "400"
+        "file_name": [
+            "image_1YTEWFX.png"
+        ],
+        "h": "0.302",
+        "id": "1YTEWFX",
+        "recapture": false,
+        "type": "Capture",
+        "w": "0.255",
+        "x": "0.472",
+        "y": "0.171"
+    },
+    {
+        "capture_id": "1YTEWFX",
+        "children": [],
+        "delay": "2",
+        "description": "Slide Title",
+        "enabled": true,
+        "exception_on": "No match",
+        "file_name": [
+            "image_1YTEWVH.png"
+        ],
+        "id": "1YTEWVH",
+        "match_threshold": "",
+        "primary": true,
+        "scale": "",
+        "type": "Click",
+        "x": "0.500",
+        "y": "0.500"
     },
     {
         "children": [],
