@@ -1,10 +1,22 @@
-#!/bin/sh
+#!/bin/zsh
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-LOG_DIR="/Users/Shared/hobl_data"
-METRICS_FILE="$LOG_DIR/mac_opencv_build_results.csv"
-LOG_FILE="$LOG_DIR/mac_opencv_build_run.log"
+BIN_DIR="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
+LOG_DIR="$(dirname "$BIN_DIR")/hobl_data"
+version=$1
+commit=$2
+iteration=$3
+suffix=$4
+if ! [[ "$version" =~ ^([45]\.x|[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?|[0-9a-f]{40})$ &&
+        "$commit" =~ ^[0-9a-f]{40}$ && "$iteration" =~ ^[1-9][0-9]*$ ]] ||
+   { [ -n "$suffix" ] && [ "$suffix" != "_${version}_loop${iteration}" ]; }; then
+    echo " ERROR - Invalid OpenCV run selection" >&2
+    exit 1
+fi
+prefix="mac_opencv_build$suffix"
+METRICS_FILE="$LOG_DIR/${prefix}_results.csv"
+LOG_FILE="$LOG_DIR/${prefix}_run.log"
 
 # Create log directory if it doesn't exist
 if [ ! -d "$LOG_DIR" ]; then
@@ -105,9 +117,6 @@ check_command "pyenv" || exit 1
 check_command "make" || exit 1
 check_command "cmake" || exit 1
 
-# Set BIN_DIR to /Users/Shared/hobl_bin
-BIN_DIR="/Users/Shared/hobl_bin"
-
 # Pin ffmpeg@6 for the build. The CMake cache produced during prep already
 # resolves FFmpeg to the keg-only ffmpeg@6 formula, but export PKG_CONFIG_PATH
 # here as well so any incremental CMake reconfigure triggered by `make` keeps
@@ -119,30 +128,28 @@ if [ -n "$FFMPEG6_PREFIX" ] && [ -d "$FFMPEG6_PREFIX" ]; then
     log "✓ Using ffmpeg@6 from: $FFMPEG6_PREFIX"
 else
     log " ERROR - ffmpeg@6 prefix could not be resolved; build may pick up an incompatible ffmpeg"
+    exit 1
 fi
 
 # Set Python version
 log "-- Setting Python version"
-pyenv global 3.12.10
-check_status "Setting Python global version"
-
-log "-- Changing directory to: $BIN_DIR/build_opencv"
-
-# Change to opencv build directory
-if [ ! -d "$BIN_DIR/build_opencv" ]; then
-    log " ERROR - OpenCV build directory not found: $BIN_DIR/build_opencv"
-    log "Please run mac_opencv_build_prep.sh first"
+export PYENV_VERSION=3.12.10
+work="$BIN_DIR/opencv_build_work/$version"
+actual=$(git -C "$work/src" rev-parse --verify HEAD) || exit 1
+if [ "$actual" != "$commit" ] || [ "$(cat "$work/build/.hobl-opencv-commit")" != "$commit" ]; then
+    log " ERROR - OpenCV $version is not prepared at $commit"
     exit 1
 fi
-
-cd $BIN_DIR/build_opencv || {
-    log " ERROR - Failed to change to $BIN_DIR/build_opencv"
+log "Building OpenCV $version at $commit (loop $iteration)"
+cd "$work/build" || {
+    log " ERROR - Failed to change to $work/build"
     exit 1
 }
 log "✓ Current directory: $(pwd)"
 
 log "-- Cleaning previous build outputs"
-make clean 2>/dev/null || log "   No previous build to clean"
+make clean
+check_status "Cleaning previous build outputs"
 
 log "-- Starting OpenCV build"
 CORES=$(sysctl -n hw.ncpu)
@@ -151,14 +158,15 @@ log "Building with $CORES cores"
 # Redirect make output to a per-phase log so it is preserved in the results
 # share. Without redirection, stdout goes only to the RPC buffer and is lost
 # on timeout.
-BUILD_LOG="$LOG_DIR/mac_opencv_build.log"
+BUILD_LOG="$LOG_DIR/${prefix}.log"
+TIME_LOG="$LOG_DIR/${prefix}_time.log"
 log "-- Build output: $BUILD_LOG"
 
-/usr/bin/time -p -o "$LOG_DIR/mac_opencv_build_time.log" make -j$CORES > "$BUILD_LOG" 2>&1
+/usr/bin/time -p -o "$TIME_LOG" make -j$CORES > "$BUILD_LOG" 2>&1
 check_status "OpenCV build"
 
 # Parse build phase timing
-parse_time_output "$LOG_DIR/mac_opencv_build_time.log" "build"
+parse_time_output "$TIME_LOG" "build" || exit 1
 
 log "-- Confirming build"
 ./bin/opencv_version
@@ -187,6 +195,9 @@ build_real,$build_real
 build_user,$build_user
 build_sys,$build_sys
 build_cputime,$build_cputime
+opencv_ref,$version
+opencv_commit,$commit
+loop,$iteration
 EOF
 
 log "✓ Metrics saved to: $METRICS_FILE"

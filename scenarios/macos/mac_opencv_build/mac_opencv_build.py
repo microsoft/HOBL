@@ -6,26 +6,27 @@
 ##
 
 import logging
-import os
 import core.app_scenario
 from core.parameters import Params
-import time
+from scenarios.common.opencv_resources.versions import measurements, prepared_commit, selected_versions
 
 class MacOpencvBuild(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "7"
+    prep_version = "8"
     resources = module + "_resources"
 
 
     # Set default parameters
     Params.setDefault(module, 'loops', '1')
+    Params.setDefault(module, 'opencv_version', 'both', desc='both (4.x and 5.x), one branch, a release, or a full commit SHA')
 
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
-        self.loops = Params.get(self.module, 'loops')
+        self.loops = int(Params.get(self.module, 'loops'))
+        versions = selected_versions(Params.get(self.module, 'opencv_version'))
 
         self.target = f"{self.dut_exec_path}/{self.resources}"
 
@@ -40,6 +41,7 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             # Copy over resources to DUT
             logging.info(f"Uploading test files to {self.target}")
             self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
+            self._upload(r"scenarios\common\opencv_resources\prepare.cmake", self.target, check_modified=False)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
@@ -49,14 +51,19 @@ class MacOpencvBuild(core.app_scenario.Scenario):
                 self._copy_data_from_remote(self.result_dir)
             self.createPrepStatusControlFile(self.prep_version)
 
+        self.revisions = {}
+        for version in versions:
+            output = self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {version}'])
+            self.revisions[version] = prepared_commit(output)
+
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
 
 
     def runTest(self):
-        for i in range(int(self.loops)):
-            logging.info(f"Running loop {i + 1}")
-            self._call(["zsh", f"{self.target}/{self.module}_run.sh"])
+        for version, commit, loop, suffix in measurements(self.revisions, self.loops):
+            logging.info(f"Building OpenCV {version} at {commit}, loop {loop}")
+            self._call(["zsh", f'"{self.target}/{self.module}_run.sh" {version} {commit} {loop} {suffix}'.rstrip()])
 
 
     def tearDown(self):

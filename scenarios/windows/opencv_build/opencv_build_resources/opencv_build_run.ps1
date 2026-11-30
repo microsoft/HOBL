@@ -2,22 +2,23 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
+    [Parameter(Mandatory)][ValidatePattern('^([45]\.x|[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?|[0-9a-f]{40})$')][string]$OpenCVVersion,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit,
+    [Parameter(Mandatory)][int]$Loop,
+    [ValidatePattern('^_[A-Za-z0-9.-]+_loop[0-9]+$')][string]$Suffix,
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o")
 )
 
-$scriptDrive = Split-Path -Qualifier $PSScriptRoot
-
-if (-not (Test-Path "$scriptDrive\hobl_data")) {
-    Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_data" -ForegroundColor Red
-    Exit 1
-}
-if (-not (Test-Path "$scriptDrive\hobl_bin")) {
-    Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_bin" -ForegroundColor Red
+$binDir = Split-Path $PSScriptRoot -Parent
+$dataDir = Join-Path (Split-Path $binDir -Parent) 'hobl_data'
+if (-not (Test-Path -LiteralPath $dataDir -PathType Container)) {
+    Write-Host " ERROR - Required directory not found: $dataDir" -ForegroundColor Red
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\opencv_build_run.log" }
+$prefix = "opencv_build$Suffix"
+if (-not $logFile) { $logFile = Join-Path $dataDir "${prefix}_run.log" }
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -102,7 +103,7 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 
 # Verify required commands are findable on PATH after refresh.
 # Fail fast with a clear diagnostic instead of a chain of "term not recognized" errors.
-foreach ($cmd in @('cmake')) {
+foreach ($cmd in @('cmake', 'git')) {
     $resolved = Get-Command $cmd -ErrorAction SilentlyContinue
     if (-not $resolved) {
         " ERROR - Required command '$cmd' not found on PATH after refresh." | log
@@ -116,19 +117,23 @@ foreach ($cmd in @('cmake')) {
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Clean build files" | log
 
-if (-not (Test-Path "$scriptDrive\opencv\build_msvc")) {
-    " ERROR - build_msvc directory does not exist. Prep script must be run first." | log
+$work = Join-Path $binDir "opencv_build_work\$OpenCVVersion"
+$actual = git -C "$work\src" rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0 -or $actual -cne $Commit -or
+    (Get-Content -LiteralPath "$work\build\.hobl-opencv-commit" -Raw -ErrorAction Stop) -cne $Commit) {
+    " ERROR - OpenCV $OpenCVVersion is not prepared at $Commit." | log
     Exit 1
 }
 
-Set-Location "$scriptDrive\opencv\build_msvc"
+Set-Location -LiteralPath "$work\build" -ErrorAction Stop
+"Building OpenCV $OpenCVVersion at $Commit (loop $Loop)" | log
 # Redirect cmake output to per-phase logs preserved in hobl_data. Without
 # redirection, stdout goes only to the RPC buffer (lost on timeout); inside
 # Measure-Command, stdout is silently discarded entirely.
 $logDir = Split-Path $logFile -Parent
-$cleanLog = "$logDir\opencv_build_clean.log"
-$buildLog = "$logDir\opencv_build_build.log"
-$installLog = "$logDir\opencv_build_install.log"
+$cleanLog = "$logDir\${prefix}_clean.log"
+$buildLog = "$logDir\${prefix}_build.log"
+$installLog = "$logDir\${prefix}_install.log"
 "Clean output: $cleanLog" | log
 cmake --build . --target clean --config Release *> $cleanLog
 check($lastexitcode)
@@ -170,7 +175,13 @@ $time = Get-Date -Format "HH:mm:ss"
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Confirm build by running opencv_version.exe" | log
-./install/x64/vc17/bin/opencv_version.exe
+$versionExe = @(Get-Content -LiteralPath 'install_manifest.txt' -ErrorAction Stop |
+    Where-Object { (Split-Path $_ -Leaf) -eq 'opencv_version.exe' })
+if ($versionExe.Count -ne 1 -or -not (Test-Path -LiteralPath $versionExe[0] -PathType Leaf)) {
+    " ERROR - INSTALL did not produce one opencv_version.exe." | log
+    exit 1
+}
+& $versionExe[0]
 check($lastexitcode)
 
 # Print metrics summary
@@ -185,13 +196,16 @@ check($lastexitcode)
 
 # Write metrics CSV file (key,value format - HOBL convention)
 $outputDir = Split-Path $logFile -Parent
-$resultsFile = Join-Path $outputDir "opencv_build_results.csv"
-$traceFile = Join-Path $outputDir "opencv_build_results.trace"
+$resultsFile = Join-Path $outputDir "${prefix}_results.csv"
+$traceFile = Join-Path $outputDir "${prefix}_results.trace"
 
 $metricsContent = @(
     "scenario_runtime,$scenarioRuntime"
     "build_time,$buildTime"
     "architecture,$logSuffix"
+    "opencv_ref,$OpenCVVersion"
+    "opencv_commit,$Commit"
+    "loop,$Loop"
 )
 $metricsContent | Set-Content $resultsFile -Encoding UTF8
 "Metrics saved to: $resultsFile" | log
