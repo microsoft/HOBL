@@ -107,6 +107,9 @@ def run(scenario):
         # self.tearDown()
         # raise Exception("Unable to Force Video Subscribe! Server Side Error, See Logs for Details")
     
+    # Advance time to current time
+    scenario._sleep_to_now()
+    
 
 def remove_bot(scenario):
     # Remove "main" bot from meeting.

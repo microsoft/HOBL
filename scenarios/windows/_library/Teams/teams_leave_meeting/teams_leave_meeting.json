@@ -279,5 +279,16 @@
         "enabled": true,
         "id": "1A76MNH",
         "type": "End Try"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Kill Teams Process",
+        "enabled": true,
+        "file_name": [
+            "code_1A76NEH.py"
+        ],
+        "id": "1A76NEH",
+        "type": "Code"
     }
 ]

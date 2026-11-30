@@ -3355,7 +3355,7 @@ class Scenario(unittest.TestCase):
             elif action['type'] in ["Set Display", "Window Move"]:
                 logging.info(f"[{self.daq_accumulated_time}] ({action['component']}) Action {action['id']}: {action['type']}, {action['screen']}")
             else:
-                logging.info(f"[{self.daq_accumulated_time}] [{action['component']}] Action {action['id']}: {action['type']} {action['description']}")
+                logging.info(f"[{self.daq_accumulated_time}] ({action['component']}) Action {action['id']}: {action['type']} {action['description']}")
 
             # Append the action to the csv of actions
             if self.log_scenario_events:
@@ -3500,6 +3500,8 @@ class Scenario(unittest.TestCase):
             self._send_text(action["text"], typing_delay=typing_delay, trace_label=action["clip"], trace_x=action["trace_x"], trace_y=action["trace_y"], trace_w=action["trace_w"], trace_h=action["trace_h"], trace_len=action["trace_len"], trace_framerate=int(action["trace_framerate"]))
             if "delay" in action:
                 calculated_delay_time = (typing_delay / 1000.0) * len(action["text"])
+                # round up to nearest tenth of a second
+                calculated_delay_time = round(calculated_delay_time, 1)
                 if float(action["delay"]) < calculated_delay_time:
                     logging.debug(f"Typing delay {action['delay']} is less than calculated delay {calculated_delay_time}. Using calculated delay.")
                     action["delay"] = str(calculated_delay_time)
