@@ -2,7 +2,8 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -119,8 +120,8 @@ function checkGitClone {
 
 function checkSetLocation {
     param($path)
-    if (Test-Path $path) {
-        Set-Location $path
+    if (Test-Path -LiteralPath $path -PathType Container) {
+        Set-Location -LiteralPath $path -ErrorAction Stop
         "Changed directory to: $path" | log
     } else {
         " ERROR - Directory does not exist: $path" | log
@@ -436,6 +437,8 @@ set
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix version)"
+$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive
+if (-not $workload) { throw " ERROR - Could not load FastAPI workload paths from $PSScriptRoot." }
 
 "Detected architecture: $arch (Processor: $processorArch)" | log
 "Using Visual Studio $vsProduct for $logSuffix" | log
@@ -459,19 +462,18 @@ checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 "-- Cloning git repo" | log
-checkSetLocation "$scriptDrive\"
-git clone https://github.com/fastapi/fastapi.git
-checkGitClone $lastexitcode "$scriptDrive\fastapi"
+git clone https://github.com/fastapi/fastapi.git $workload.Checkout
+checkGitClone $lastexitcode $workload.Checkout
 
 "-- Checkout" | log
-checkSetLocation "$scriptDrive\fastapi"
+checkSetLocation $workload.Checkout
 $targetVersion = "0.162.5"
 
 # Ensure tags are available for checkout when repo already exists
 git fetch --tags --force 2>$null | Out-Null
 
 if (-not (Test-Path ".git")) {
-    " ERROR - $scriptDrive\fastapi is not a git repository" | log
+    " ERROR - $($workload.Checkout) is not a git repository" | log
     Exit 1
 }
 
@@ -848,7 +850,7 @@ if ($whichPython) {
 pyenv versions | log
 
 "-- Installing dependencies" | log
-checkSetLocation "$scriptDrive\FastAPI"
+checkSetLocation $workload.Checkout
 
 # Final verification that correct Python version is active
 "Final Python version verification before installing dependencies..." | log
@@ -868,7 +870,7 @@ if ($currentPythonVersion -like "*$expectedVersionPattern*") {
 # Packages live in this scenario's private venv directory, NOT in the shared pyenv
 # site-packages. This isolates fast_api's packages from any future `pyenv install`
 # (force or otherwise) from other scenarios, and from `pyenv global` switches.
-$venvDir = "$scriptDrive\hobl_bin\fast_api_resources\.venv"
+$venvDir = $workload.Venv
 $pyenvPythonRaw = (pyenv which python 2>$null)
 if (-not $pyenvPythonRaw) {
     " ERROR - pyenv which python returned no path; pyenv install may have failed" | log
@@ -881,9 +883,9 @@ if (-not (Test-Path $pyenvPython)) {
 }
 "Base pyenv python: $pyenvPython" | log
 
-if (Test-Path $venvDir) {
+if (Test-Path -LiteralPath $venvDir) {
     "Removing existing venv to ensure clean rebuild: $venvDir" | log
-    Remove-Item -Recurse -Force $venvDir
+    Remove-Item -LiteralPath $venvDir -Recurse -Force -ErrorAction Stop
 }
 "Creating venv at: $venvDir" | log
 & $pyenvPython -m venv $venvDir

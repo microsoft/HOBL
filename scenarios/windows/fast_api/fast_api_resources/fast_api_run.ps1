@@ -4,7 +4,8 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [string]$Workers = "0"
+    [string]$Workers = "0",
+    [string]$WorkloadDrive = ""
 )
 # Require PowerShell > 7
 $required = [version]"7.0"
@@ -103,6 +104,8 @@ function log {
     }
 }
 Set-Content -Path $logFile -encoding utf8 "-- fast_api run started"
+$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive
+if (-not $workload) { throw " ERROR - Could not load FastAPI workload paths from $PSScriptRoot." }
 
 # Fix Windows Store Python PATH issue by prioritizing pyenv paths permanently
 "Optimizing Python PATH priority permanently..." | log
@@ -295,7 +298,12 @@ foreach ($cmd in @('pyenv', 'python')) {
     "Found ${cmd}: $($resolved.Source)" | log
 }
 
-Set-Location "$scriptDrive\FastAPI"
+$reprep = "Remove this configuration's FastAPI marker (see hobl.log) from $scriptDrive\hobl_bin\prep_status on the DUT and re-run."
+if (-not (Test-Path -LiteralPath $workload.Checkout -PathType Container)) {
+    " ERROR - FastAPI checkout missing at $($workload.Checkout). $reprep" | log
+    Exit 1
+}
+Set-Location -LiteralPath $workload.Checkout -ErrorAction Stop
 
 "Setting Python global version to $pythonVersion..." | log
 pyenv global $pythonVersion
@@ -306,16 +314,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # --- Validate per-scenario venv and required packages ---
-# Prep stages all Python packages into a private venv under this scenario's
-# resource directory. We invoke that venv's python.exe by absolute path to
-# bypass any pyenv/PATH instability caused by other scenarios. If the venv
-# is missing or an expected package is not importable, we fail fast with a
-# clear diagnostic instead of cryptic errors mid-build.
-$venvPython = "$scriptDrive\hobl_bin\fast_api_resources\.venv\Scripts\python.exe"
+# Use the prepared venv directly, even if another scenario changed pyenv or PATH.
+$venvPython = Join-Path $workload.Venv "Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
     " ERROR - fast_api venv missing at $venvPython" | log
     " ERROR - Prep state is corrupt. Re-prep required:" | log
-    " ERROR -   delete $scriptDrive\hobl_bin\prep_status\fast_api<version> on the DUT and re-run." | log
+    " ERROR - $reprep" | log
     Exit 1
 }
 "Using venv python: $venvPython" | log
@@ -332,7 +336,7 @@ if (-not (Test-Path -LiteralPath $venvUv -PathType Leaf)) {
 if ($LASTEXITCODE -ne 0) {
     " ERROR - venv has missing/broken Python packages (coverage, pytest expected)." | log
     " ERROR - Possible causes: Defender quarantine, disk cleanup, or external tampering." | log
-    " ERROR - Re-prep required: delete $scriptDrive\hobl_bin\prep_status\fast_api<version> on the DUT and re-run." | log
+    " ERROR - $reprep" | log
     Exit 1
 }
 

@@ -22,6 +22,7 @@ class FastApi(core.app_scenario.Scenario):
     # Set default parameters
     Params.setDefault(module, 'loops', '5')
     Params.setDefault(module, 'workers', '0')
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the FastAPI checkout, venv, uv cache and temporary files (e.g. E:).")
 
 
     def setUp(self):
@@ -32,27 +33,36 @@ class FastApi(core.app_scenario.Scenario):
         if not re.fullmatch(r'auto|[0-9]+', self.workers):
             raise ValueError(f"{self.module}:workers must be 'auto' or a non-negative integer.")
 
+        drive = Params.get(self.module, 'workload_drive').strip()
+        prep_suffix = self.prep_version
+        self.drive_arg = ""
+        if drive:
+            if not re.fullmatch(r'[A-Za-z]:', drive):
+                raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:'.")
+            drive = drive.upper()
+            prep_suffix += f"_drive_{drive[0]}"
+            self.drive_arg = f" -WorkloadDrive {drive}"
+
         self.target = f"{self.dut_exec_path}\\{self.resources}"
+        source = os.path.join("scenarios", "windows", self.module, self.resources)
+        logging.info("FastAPI prep marker: %s%s", self.module, prep_suffix)
+        needs_prep = self.checkPrepStatus([self.module + prep_suffix])
 
-        # Test if already set up
-        if self.checkPrepStatus([self.module + self.prep_version]):
-            logging.info("Preparing for first use.")
+        # A directory upload would delete the default .venv when preparing another drive.
+        files = ["fast_api_workload.ps1", f"{self.module}_run.ps1"]
+        if needs_prep:
+            self._remote_make_dir(self.target)
+            files.extend([f"{self.module}_prep.ps1", ".vsconfig_arm64", ".vsconfig_x64"])
+        for name in files:
+            self._upload(os.path.join(source, name), self.target, check_modified=False)
 
-            # Copy over resources to DUT
-            logging.info(f"Uploading test files to {self.target}")
-            self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", self.dut_exec_path)
-
-            # Excute prep script
-            logging.info("Executing prep, this make take 10-15 minutes...")
+        if needs_prep:
+            logging.info("Executing FastAPI prep; this may take 10-15 minutes...")
             try:
-                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1"])
+                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg}"])
             finally:
                 self._copy_data_from_remote(self.result_dir)
-            self.createPrepStatusControlFile(self.prep_version)
-        else:
-            # Refresh the runner without replacing the prepared .venv in the resources directory.
-            runner = os.path.join("scenarios", "windows", self.module, self.resources, f"{self.module}_run.ps1")
-            self._upload(runner, self.target, check_modified=False)
+            self.createPrepStatusControlFile(prep_suffix)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
@@ -62,7 +72,7 @@ class FastApi(core.app_scenario.Scenario):
         start_time = datetime.now().astimezone().isoformat()
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
-            self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time} -Workers {self.workers}"], timeout = 3600)
+            self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time} -Workers {self.workers}{self.drive_arg}"], timeout = 3600)
 
 
     def tearDown(self):

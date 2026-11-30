@@ -12,6 +12,19 @@ their sum as the scenario runtime — a proxy for Python package build + test pe
 - Git (winget)
 - Clones `https://github.com/fastapi/fastapi.git` to `<drive>\fastapi`
 
+## Choose a workload drive (Windows HOBL)
+
+To use a mounted, writable local drive on the **DUT**, set this in the study profile:
+
+```ini
+[fast_api]
+workload_drive = E:
+```
+
+FastAPI uses `E:\hobl_workloads\fast_api\` for its checkout (`fastapi`), private venv (`.venv`), uv cache (`uv-cache`) and temporary files (`tmp`). The cache and temp overrides apply only to prep/run processes and their children. The prep and run logs record the selected filesystem and paths. Framework resources, plugins, logs and results stay in their usual locations.
+
+Leave the setting empty or omit it to keep the original checkout, venv, cache/temp settings and prep marker (`fast_api11`). Each selected drive has a separate marker (e.g. `fast_api11_drive_E`), so switching back reuses the previously prepared environment.
+
 ## Run it standalone (Windows)
 
 ```powershell
