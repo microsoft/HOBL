@@ -11,14 +11,14 @@ class OutlookNewAttachPptDoc(core.app_scenario.Scenario):
     '''
     Attach a presentation and Word document, then discard the draft in New Outlook.
 
-    Requires an existing email draft and the prepared files in the user's
-    OneDrive abl_docs folder. No email is sent.
+    Requires an existing email draft and the prepared files in the local
+    c:\\abl_docs folder. No email is sent.
 
     Steps:
 
     1. Switch to the New Outlook window.
-    2. Attach asample.pptx from OneDrive.
-    3. Attach Test-Scrolling-3d.docx from OneDrive.
+    2. Attach asample.pptx from the local abl_docs folder.
+    3. Attach Test-Scrolling-3d.docx from the local abl_docs folder.
     4. Discard the draft.
     '''
     # Set default parameters:

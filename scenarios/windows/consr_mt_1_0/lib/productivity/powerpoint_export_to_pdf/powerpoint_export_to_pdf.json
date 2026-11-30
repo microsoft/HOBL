@@ -106,13 +106,13 @@
     },
     {
         "children": [],
-        "delay": "15",
+        "delay": "9",
         "description": "Enter the PDF path and publish the presentation (Enter)",
         "enabled": true,
         "id": "PPR3T03",
-        "text": "[userprofile]\\OneDrive\\abl_docs\\sample.pdf\ue007",
+        "text": "c:\\abl_docs\\sample.pdf\ue007",
         "type": "Type",
-        "typing_delay": "400"
+        "typing_delay": "[typing_delay]"
     },
     {
         "children": [],

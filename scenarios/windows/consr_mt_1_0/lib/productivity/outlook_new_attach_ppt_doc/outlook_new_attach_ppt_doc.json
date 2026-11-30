@@ -39,10 +39,10 @@
     {
         "children": [],
         "delay": "8",
-        "description": "Enter the OneDrive PowerPoint path and attach the file (Enter)",
+        "description": "Enter the local PowerPoint path and attach the file (Enter)",
         "enabled": true,
         "id": "PONPPT02",
-        "text": "[userprofile]\\onedrive\\abl_docs\\asample.pptx\ue007",
+        "text": "c:\\abl_docs\\asample.pptx\ue007",
         "type": "Type",
         "typing_delay": "[typing_delay]"
     },
@@ -66,11 +66,11 @@
     },
     {
         "children": [],
-        "delay": "8",
-        "description": "Enter the OneDrive Word document path and attach the file (Enter)",
+        "delay": "10",
+        "description": "Enter the local Word document path and attach the file (Enter)",
         "enabled": true,
         "id": "PONXLS02",
-        "text": "[userprofile]\\onedrive\\abl_docs\\Test-Scrolling-3d.docx\ue007",
+        "text": "c:\\abl_docs\\Test-Scrolling-3d.docx\ue007",
         "type": "Type",
         "typing_delay": "[typing_delay]"
     },

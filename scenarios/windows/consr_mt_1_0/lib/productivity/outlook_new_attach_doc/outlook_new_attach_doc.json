@@ -105,7 +105,7 @@
     {
         "children": [],
         "delay": "10",
-        "description": "Enter the OneDrive Word path and attach the file (Enter)",
+        "description": "Enter the local Word path and attach the file (Enter)",
         "enabled": true,
         "id": "PONDOC02",
         "text": "c:\\abl_docs\\Test-Scrolling-3d.docx\ue007",

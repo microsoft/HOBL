@@ -19,7 +19,7 @@ class PowerpointExportToPdf(core.app_scenario.Scenario):
     1. Switch to the open PowerPoint presentation.
     2. Insert a new slide and paste the clipboard content.
     3. Open the Create PDF/XPS publishing dialog.
-    4. Publish sample.pdf in the user's OneDrive abl_docs folder.
+    4. Publish sample.pdf in the local c:\\abl_docs folder.
     '''
     # Set default parameters:
     default_params.run()
