@@ -1741,12 +1741,12 @@
             {
                 "name": "[up_count]",
                 "val_options": "",
-                "value": "0"
+                "value": "3"
             },
             {
                 "name": "[down_count]",
                 "val_options": "",
-                "value": "3"
+                "value": "0"
             }
         ],
         "type": "Include"
