@@ -21,10 +21,11 @@ class Tool(Scenario):
     module = __module__.split('.')[-1]
     # Set default parameters
     Params.setDefault(module, 'provider', 'perf_utc.wprp', desc="WPRP file to use for UTC Perftrack traces.", valOptions=["@\\providers"])
-    Params.setDefault(module, 'cm', '0', desc="Use the ConsumerMultitaskerPTs.xml manifest.")
+    # TODO: set this from CM workload and move to dataready function
+    cm = Params.setDefault(module, 'cm', '0', desc="Use the ConsumerMultitaskerPTs.xml manifest.")
+    Params.setDefault(module, 'enabled', '1', desc="Enabled the UTC Perftrack tool.")
     # Get parameters
     provider = Params.get(module, 'provider')
-    cm = Params.get(module, 'cm')
     exception_metrics = ["PerfCodeMarker_ExcelPdfExport_PrintPage", "PerfCodeMarker_PowerPointLaunch_Open"]
     summation_metrics = ["PerfCodeMarker_PowerPointR3ExportPDF_PrintPage"]
 
@@ -32,12 +33,12 @@ class Tool(Scenario):
         # Keep a pointer to the scenario that this tools is being run with
         self.scenario = scenario
         self.conn_timeout = False
-
+        cm = Params.get(self.module, 'cm')
         # Getting global providers and adding to the list with etl_trace providers
         all_providers = Params.getCalculated('trace_providers')
 
         all_providers = all_providers + " " + self.provider
-        if self.cm == '1':
+        if cm == '1':
             all_providers = all_providers + " utc_codemarkers.wprp"
         Params.setCalculated('trace_providers', all_providers)
 
@@ -56,15 +57,15 @@ class Tool(Scenario):
         etl_trace = self.scenario.result_dir + "\\" + self.scenario.testname + ".etl"
         perf_output = self.scenario.result_dir + "\\" + self.scenario.testname + "_PerfMetrics.csv"
         manifest_file = "utilities\\proprietary\\ParseUtc\\UtcPerftrack.xml"
-
-        if self.cm == '1':
+        cm = Params.get(self.module, 'cm')
+        if cm == '1':
             manifest_file = "utilities\\proprietary\\ParseUtc\\ConsumerMultitaskerPTs.xml"
 
         logging.info("Perf Tool - Running PerfParser on " + etl_trace)
 
         self._host_call("utilities\\proprietary\\ParseUtc\\PerfParser.exe " + etl_trace + " " + manifest_file + " " + perf_output )
 
-        if self.cm == '1':
+        if cm == '1':
             codemarker_output = perf_output + ".codemarker.tmp"
             self._host_call(
                 '"utilities\\proprietary\\ParseCodeMarkers\\cmparser.exe" "' + etl_trace +

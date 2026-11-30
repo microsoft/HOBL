@@ -102,13 +102,23 @@
                             }
                         ],
                         "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1YTCUXE",
+                        "name": "[perf_utc:cm]",
+                        "type": "Set",
+                        "value": "1"
                     }
                 ],
                 "description": "",
                 "enabled": true,
                 "eval_method": "==",
                 "id": "1EN189V",
-                "left_term": "[perf_run]",
+                "left_term": "[perf_utc:enabled]",
                 "right_term": "1",
                 "type": "If"
             },
