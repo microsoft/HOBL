@@ -66,6 +66,9 @@ class Scenario(unittest.TestCase):
     toolCallBacks_failed = False
     toolCallBacks_backtrace = []
     tool_failure_reason = None
+    scenario_start_time = 0
+    scenario_prev_time = 0
+    scenario_accumulated_time = 0
 
     web_replay_version = "v1.5.0"
     MAX_SCREENS = 4  # Maximum number of screens to support
@@ -2037,6 +2040,9 @@ class Scenario(unittest.TestCase):
         latest = None
 
         for p in paths:
+            if not p:
+                continue
+
             path = Path(self.resolve(p))
 
             if not path.exists():
@@ -2068,7 +2074,11 @@ class Scenario(unittest.TestCase):
                     prep_str = f"{prep[0]}{prep[1]}"
             else:
                 prep_str = prep
-            if not self._check_remote_file_exists("prep_status\\" + prep_str):
+            if self.platform.lower() == "macos" or self.platform.lower() == "linux":
+                path = f"prep_status/{prep_str}"
+            else:
+                path = f"prep_status\\{prep_str}"
+            if not self._check_remote_file_exists(path):
                 prep_scenarios_to_run.append(prep)
         return prep_scenarios_to_run
 
@@ -4291,7 +4301,7 @@ class Scenario(unittest.TestCase):
             logging.debug(f"Checking YouTube playback log entry '{title}'. Comparing expected duration {youtube_duration}s with actual duration {dur:.2f}s")
 
             if not youtube_duration - 15 <= dur <= youtube_duration + 15:
-                err_str = f"Unexpected YouTube {title} playback duration {dur}"
+                err_str = f"Unexpected YouTube {title} playback duration {dur:.0f}"
                 logging.error(err_str)
                 self.fail(err_str)
 
