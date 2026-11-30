@@ -14,6 +14,8 @@ import time
 
 class ConsrMt10(core.app_scenario.Scenario):
     # Set default parameters:
+    prep_scenarios = ["edge_install", "web_prep", "teams_install", "office_install", "productivity_prep"]
+
     default_params.run()
 
     module = __module__.split('.')[-1]
