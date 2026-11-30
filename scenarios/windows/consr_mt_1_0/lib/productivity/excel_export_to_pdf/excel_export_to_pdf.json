@@ -102,11 +102,11 @@
     },
     {
         "children": [],
-        "delay": "2",
+        "delay": "10",
         "description": "Enter",
         "enabled": true,
         "id": "1TK6AX8",
-        "text": "[userprofile]\\OneDrive\\abl_docs\\BigFamilyBudgetReport.pdf\ue007",
+        "text": "c:\\abl_docs\\BigFamilyBudgetReport.pdf\ue007",
         "type": "Type",
         "typing_delay": "[typing_delay]"
     },

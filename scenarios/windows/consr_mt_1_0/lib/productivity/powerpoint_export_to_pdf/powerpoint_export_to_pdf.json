@@ -80,7 +80,7 @@
     },
     {
         "children": [],
-        "delay": "6",
+        "delay": "8",
         "description": "Open the Publish as PDF or XPS dialog (Alt+F, E, A)",
         "enabled": true,
         "id": "PPR3T02",
