@@ -14,7 +14,7 @@ import time
 
 class ConsrMt10(core.app_scenario.Scenario):
     # Set default parameters:
-    prep_scenarios = ["edge_install", "web_prep", "teams_install", "office_install", "productivity_prep"]
+    prep_scenarios = ["edge_install", "web_prep", "teams_install", "office_install", "onedrive_prep", "productivity_prep"]
 
     default_params.run()
 
@@ -23,7 +23,6 @@ class ConsrMt10(core.app_scenario.Scenario):
     actions = None
 
     def setUp(self):
-        self.addCleanup(self._cleanup_background_processes)
         # Load actions JSON.
         actions_json = os.path.join(os.path.dirname(__file__), "consr_mt_1_0.json")
         self.actions = self.load_action_json(actions_json)
@@ -64,7 +63,7 @@ class ConsrMt10(core.app_scenario.Scenario):
     def kill(self):
         """Clean up after any stopping point, including failed setup or teardown."""
         cleanup_steps = [
-            ("stop and clean up background processes", self._cleanup_background_processes),
+            ("stop and clean up background processes", lambda: cleanup_background_processes(self)),
             ("dismiss Start menu and overlays", lambda: self._send_text("\ue00c\ue00c")),
             # Close folder windows without terminating the Explorer desktop shell.
             ("close File Explorer windows", lambda: self._call([
@@ -87,10 +86,6 @@ class ConsrMt10(core.app_scenario.Scenario):
                 logging.exception("consr_mt_1_0 cleanup failed: %s", description)
 
 
-    def _cleanup_background_processes(self):
-        cleanup_background_processes(self)
-
-
     def _perf_teardown(self):
         if Params.get(self.module, "perf_run") == "1":
             path = os.path.join(
@@ -102,8 +97,6 @@ class ConsrMt10(core.app_scenario.Scenario):
 
     def _kill_applications(self):
         for process in (
-            "Video.UI.exe",
-            "Microsoft.Media.Player.exe",
             "ms-teams.exe",
             "ms-teams.exe",
         ):
@@ -118,23 +111,15 @@ class ConsrMt10(core.app_scenario.Scenario):
                     self._kill(process)
             except Exception:
                 logging.exception("consr_mt_1_0 cleanup failed: close %s", process)
-
+        
         time.sleep(3)
-        for process in ("msedge.exe", "chrome.exe"):
-            try:
-                self._kill(process)
-            except Exception:
-                logging.exception("consr_mt_1_0 cleanup failed: close %s", process)
+        try:
+            self._kill("olk.exe Excel.exe Powerpnt.exe Winword.exe msedge.exe chrome.exe")
+        except Exception:
+            logging.exception("consr_mt_1_0 cleanup failed: close %s", "olk.exe Excel.exe Powerpnt.exe Winword.exe ")
 
         time.sleep(3)
         try:
             self._web_replay_kill()
         except Exception:
             logging.exception("consr_mt_1_0 cleanup failed: stop web replay")
-
-        time.sleep(3)
-        for process in ("SimpleTimer.exe", "olk.exe Excel.exe Powerpnt.exe Winword.exe"):
-            try:
-                self._kill(process)
-            except Exception:
-                logging.exception("consr_mt_1_0 cleanup failed: close %s", process)
