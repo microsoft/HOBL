@@ -59,6 +59,18 @@ try {
 
     $testDrive = New-PSDrive -Name $letter -PSProvider FileSystem -Root $fixture.FullName -Scope Script
     $root = "$drive\hobl_workloads\fast_api"
+    # A ReFS label and drive type alone must not qualify a non-Dev volume.
+    if ([IO.DriveInfo]::new($env:SystemDrive).DriveFormat -eq 'NTFS') {
+        & {
+            function Get-Volume {
+                [pscustomobject]@{ DriveLetter = $letter; DriveType = 'Fixed'; FileSystem = 'ReFS'
+                    UniqueId = $volumeId; Path = "$env:SystemDrive\" }
+            }
+            $probe = Join-Path $PSScriptRoot '..\fast_api_resources\fast_api_dev_drive.ps1'
+            if (@(& $probe).Count) { throw " ERROR - A filesystem name was mistaken for a Windows Dev Drive." }
+            Assert-Rejected { & $helper $drive @pinned -RequireDevDrive -ValidateOnly } 'not a Windows Dev Drive'
+        }
+    }
     Assert-Rejected { & $helper $drive @pinned -ExpectedVolumeId ([guid]::NewGuid()) } 'changed after HOBL checked prep'
     $null = & $helper $drive @pinned -ExpectedVolumeId $volumeId -ValidateOnly
     foreach ($name in $before.Keys) {

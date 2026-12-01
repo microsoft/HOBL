@@ -22,7 +22,7 @@ class FastApi(core.app_scenario.Scenario):
     # Set default parameters
     Params.setDefault(module, 'loops', '5')
     Params.setDefault(module, 'workers', 'auto')
-    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the FastAPI checkout, base Python, venv, uv cache and temporary files (e.g. E:).")
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive letter (e.g. E:) or 'devdrive' to require the DUT's only fixed, lettered Windows Dev Drive.")
 
 
     def setUp(self):
@@ -33,28 +33,43 @@ class FastApi(core.app_scenario.Scenario):
         if not re.fullmatch(r'auto|[0-9]+', self.workers):
             raise ValueError(f"{self.module}:workers must be 'auto' or a non-negative integer.")
 
+        self.target = f"{self.dut_exec_path}\\{self.resources}"
+        source = os.path.join("scenarios", "windows", self.module, self.resources)
         drive = Params.get(self.module, 'workload_drive').strip()
+        require_dev_drive = drive.lower() == 'devdrive'
         prep_suffix = self.prep_version
         volume_receipt = None
         self.drive_arg = ""
         prep_arg = ""
         if drive:
-            if not re.fullmatch(r'[A-Za-z]:', drive):
-                raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:'.")
-            drive = drive.upper()
-            mount = self._call(["mountvol.exe", f"{drive}\\ /L"]).strip()
-            match = re.fullmatch(r'\\\\\?\\Volume\{([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\}\\', mount, re.I)
+            if require_dev_drive:
+                probe = "fast_api_dev_drive.ps1"
+                self._remote_make_dir(self.target)
+                self._upload(os.path.join(source, probe), self.target, check_modified=False)
+                found = self._call(["pwsh", f'-NoProfile -NonInteractive -File "{self.target}\\{probe}"']).strip().splitlines()
+                if len(found) != 1:
+                    letters = ", ".join(line.partition(" ")[0] for line in found) or "none"
+                    raise RuntimeError(f"{self.module}:workload_drive=devdrive requires exactly one fixed, lettered "
+                                       f"Windows Dev Drive on the DUT; found {letters}. No drive was selected.")
+                identity = found[0]
+            elif re.fullmatch(r'[A-Za-z]:', drive):
+                mount = self._call(["mountvol.exe", f"{drive.upper()}\\ /L"]).strip()
+                identity = f"{drive} {mount}"
+            else:
+                raise ValueError(f"{self.module}:workload_drive must be 'devdrive' or a DUT drive letter such as 'E:'.")
+            match = re.fullmatch(r'([a-z]:) \\\\\?\\Volume\{([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\}\\', identity, re.I | re.ASCII)
             if not match:
-                raise RuntimeError(f"Cannot identify the FastAPI workload volume mounted at {drive}: {mount!r}")
-            volume_id = match[1].lower()
+                raise RuntimeError(f"Cannot identify the FastAPI workload volume for {drive}: {identity!r}")
+            drive, volume_id = match[1].upper(), match[2].lower()
             prep_suffix += f"_drive_v2_{drive[0]}_{volume_id}"
             self.drive_arg = f" -WorkloadDrive {drive} -ExpectedVolumeId {volume_id}"
+            if require_dev_drive:
+                self.drive_arg += " -RequireDevDrive"
+                logging.info("FastAPI selected Windows Dev Drive %s (%s) on the DUT", drive, volume_id)
             receipt_name = f"{self.module}{prep_suffix}.ready"
             volume_receipt = fr"{drive}\hobl_workloads\fast_api\.venv\{receipt_name}"
             prep_arg = f" -PrepReceipt {receipt_name}"
 
-        self.target = f"{self.dut_exec_path}\\{self.resources}"
-        source = os.path.join("scenarios", "windows", self.module, self.resources)
         logging.info("FastAPI prep marker: %s%s", self.module, prep_suffix)
         needs_prep = self.checkPrepStatus([self.module + prep_suffix])
         if volume_receipt and not needs_prep and self.prep_status_enable:
@@ -65,7 +80,8 @@ class FastApi(core.app_scenario.Scenario):
         if drive:
             files.append("fast_api_runtime.py")
         if needs_prep:
-            self._remote_make_dir(self.target)
+            if not require_dev_drive:
+                self._remote_make_dir(self.target)
             files.extend([f"{self.module}_prep.ps1", ".vsconfig_arm64", ".vsconfig_x64"])
         for name in files:
             self._upload(os.path.join(source, name), self.target, check_modified=False)

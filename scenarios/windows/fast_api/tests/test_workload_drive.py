@@ -74,6 +74,35 @@ class WorkloadDriveTests(unittest.TestCase):
         self.assertIn('-WorkloadDrive E:', runner)
         self.assertIn('-ExpectedVolumeId ' + self.volume_a, runner)
 
+    def test_devdrive_uses_the_discovered_volume_for_prep_and_run(self):
+        s = self.scenario
+        self.values['fast_api', 'workload_drive'] = 'DevDrive'
+        s._call.return_value = 'G: \\\\?\\Volume{%s}\\' % self.volume_a
+        s.setUp()
+        marker = s.checkPrepStatus.call_args.args[0]
+        prep = s._call.call_args.args[0][1]
+        s.runTest()
+        for command in (prep, s._call.call_args.args[0][1]):
+            self.assertIn('-WorkloadDrive G:', command)
+            self.assertIn('-ExpectedVolumeId ' + self.volume_a, command)
+            self.assertIn('-RequireDevDrive', command)
+        self.values['fast_api', 'workload_drive'] = 'G:'
+        s._call.return_value = '\\\\?\\Volume{%s}\\' % self.volume_a
+        s.checkPrepStatus.return_value = ''
+        s.setUp()
+        s.checkPrepStatus.assert_called_with(marker)
+
+    def test_devdrive_does_not_guess_or_fall_back(self):
+        s = self.scenario
+        self.values['fast_api', 'workload_drive'] = 'devdrive'
+        multiple = 'E: \\\\?\\Volume{%s}\\\r\nG: \\\\?\\Volume{%s}\\' % (self.volume_a, self.volume_b)
+        for inventory, expected in [('', 'found none'), (multiple, 'found E:, G:')]:
+            with self.subTest(inventory=inventory), self.assertRaisesRegex(RuntimeError, expected):
+                s._call.return_value = inventory
+                s.setUp()
+        s.checkPrepStatus.assert_not_called()
+        s.createPrepStatusControlFile.assert_not_called()
+
     def test_missing_venv_receipt_requires_successful_reprep(self):
         s = self.scenario
         self.values['fast_api', 'workload_drive'] = 'E:'
@@ -91,7 +120,7 @@ class WorkloadDriveTests(unittest.TestCase):
         s.createPrepStatusControlFile.assert_called_once()
 
     def test_invalid_selector_fails_before_dut_access(self):
-        for value in (r'E:\checkout', r'\\server\share', 'E: -OtherOption'):
+        for value in ('refs', r'E:\checkout', r'\\server\share', 'E: -OtherOption'):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'workload_drive'):
                 self.values['fast_api', 'workload_drive'] = value
                 self.scenario.setUp()

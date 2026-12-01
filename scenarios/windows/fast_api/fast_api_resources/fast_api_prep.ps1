@@ -5,6 +5,7 @@ param(
     [string]$logFile = "",
     [string]$WorkloadDrive = "",
     [string]$ExpectedVolumeId = "",
+    [switch]$RequireDevDrive,
     # The host names the receipt; only accept a safe Windows basename here.
     [ValidatePattern('\A(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\.)[a-zA-Z0-9_-]{1,249}\.ready\z')]
     [string]$PrepReceipt
@@ -442,7 +443,7 @@ set
 
 Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix version)"
 $layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
-$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId; PythonVersion = $pythonVersion }
+$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId; PythonVersion = $pythonVersion; RequireDevDrive = $RequireDevDrive }
 if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
 checkSetLocation $PSScriptRoot
 

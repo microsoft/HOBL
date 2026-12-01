@@ -1,9 +1,10 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-param([string]$WorkloadDrive, [string]$ExpectedVolumeId, [string]$PythonVersion, [switch]$ValidateOnly)
+param([string]$WorkloadDrive, [string]$ExpectedVolumeId, [string]$PythonVersion, [switch]$ValidateOnly, [switch]$RequireDevDrive)
 
 if (-not $WorkloadDrive) {
+    if ($RequireDevDrive) { throw " ERROR - A resolved DUT drive letter is required for a Dev Drive run." }
     $scriptDrive = Split-Path -Qualifier $PSScriptRoot
     return @{ Checkout = "$scriptDrive\fastapi"; Venv = "$scriptDrive\hobl_bin\fast_api_resources\.venv" }
 }
@@ -19,6 +20,10 @@ try {
     }
     if ($ExpectedVolumeId -and $volume.Path -ne "\\?\Volume{$ExpectedVolumeId}\") {
         throw "The volume mounted at $WorkloadDrive changed after HOBL checked prep. Restart the scenario."
+    }
+    if ($RequireDevDrive -and ($volume.DriveType -ne 'Fixed' -or $volume.FileSystem -ne 'ReFS' -or
+        -not (& "$PSScriptRoot\fast_api_dev_drive.ps1" -VolumePath $volume.Path))) {
+        throw "$WorkloadDrive is not a Windows Dev Drive."
     }
 
     $parent = "$WorkloadDrive\hobl_workloads"
@@ -53,5 +58,6 @@ $env:UV_CACHE_DIR = $cache
 $env:TEMP = $env:TMP = $env:TMPDIR = $temp
 [Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'Process')
 [Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'Process')
-"FastAPI workload drive: $WorkloadDrive ($($volume.FileSystem)); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); base Python: $($paths.Runtime); uv cache: $cache; temp: $temp" | log
+$fileSystem = if ($RequireDevDrive) { "$($volume.FileSystem) Dev Drive" } else { $volume.FileSystem }
+"FastAPI workload drive: $WorkloadDrive ($fileSystem); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); base Python: $($paths.Runtime); uv cache: $cache; temp: $temp" | log
 return $paths

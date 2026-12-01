@@ -37,7 +37,7 @@ python -m pytest -n auto --dist loadgroup --cov --cov-context=test tests scripts
 
 ## Notes
 
-- For HOBL runs on Windows, set `workload_drive = E:` in the study profile's `[fast_api]` section to place the checkout, base Python, venv, uv cache and temporary files on that trusted local DUT volume; omit it to keep the default paths.
+- For HOBL on Windows, set `workload_drive = devdrive` in `[fast_api]` to require one existing fixed Dev Drive with a drive letter, use a letter such as `E:` for a specific workload volume, or omit it to keep the default paths.
 - The PEP 517 build spins up its own isolated environment. On a proxied corporate network,
   set `$env:UV_DEFAULT_INDEX` (uv) and `$env:PIP_INDEX_URL` (pip) to your approved PyPI mirror.
 - HOBL default: 5 loops (each loop = build + test). Works on x64 and ARM64.
