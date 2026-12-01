@@ -96,6 +96,7 @@ class Scenario(unittest.TestCase):
         self.component = None
         self.current_screen = 0
         self.run_action_phase = "setup" # Used so if negative delay is seen on "setup", "teardown", or prep scenario then it will not honor negative delay and will reset the delay and have a static delay amount.
+        self.prev_action = None
 
         # Reset tooCallback values on each attempt
         self.reset_toolCallBacks_result()
@@ -135,6 +136,8 @@ class Scenario(unittest.TestCase):
         self.web_replay_ip = Params.get('global', 'web_replay_ip')
 
         self.cursor_movement_enable = (Params.get('global', 'cursor_movement_enable') == '1')
+
+        self.negative_delay_debug = (Params.get('global', 'negative_delay_debug') == '1')
 
         if self.platform.lower() == "macos":
             # On MacOS, 300ms tends to be a long press, so we reduce the default click time.
@@ -3664,8 +3667,10 @@ class Scenario(unittest.TestCase):
 
         # Handle Delay
         if action['type'] == "Delay To":
+            self.prev_action = action
             self._sleep_to(float(action["delay"]))
         elif "delay" in action:
+            self.prev_action = action
             self._sleep_by(float(action["delay"]))
         return 0 # Return success
 
@@ -3837,7 +3842,7 @@ class Scenario(unittest.TestCase):
 
     def _add_input_call(self, json_name, image_name, start_time):
         if image_name == None or image_name == "":
-            return
+            return  
         self.inputInject_startTime[image_name] = [json_name, start_time]
 
     def _sleep_to(self, t, negative_delay=False):
@@ -3872,17 +3877,36 @@ class Scenario(unittest.TestCase):
         # negative delay and remove it. Depending on what phase it's in it will print a warning message telling
         # the user to look into the delay and consider increasing it. It will only print warnings if in runtest,
         # otherwise it will not care.
-        logging.info(self.run_action_phase)
+        # logging.info(self.run_action_phase)
         delta = self.scenario_accumulated_time - (self.scenario_prev_time - self.scenario_start_time)
         if delta < 0.00:
             if action_type in ["Click", "Type", "Code"] and self.run_action_phase == "runtest":
-                logging.warning(f"Negative delay detected: {delta:.2f}. Consider increasing the delay for previous action to not be in negative delay. Removing negative delay and proceeding with next action.")
-                new_delta = abs(delta)
-                self._sleep_by(new_delta, True)
+                prev = self.prev_action
+                prev_info = f"{prev.get('id')} ({prev.get('type')}: {prev.get('description', '')})" if prev else "unknown"
+                if self.negative_delay_debug:
+                    # logging.error(f"Negative delay detected: {delta:.2f}. Consider increasing the delay for previous action to not be in negative delay. Removing negative delay and proceeding with next action.")
+                    logging.error(f"Negative delay detected: {delta:.2f}. Consider increasing the delay for previous action {prev_info} to not be in negative delay. Removing negative delay and proceeding with next action.")
+                else:
+                    # logging.warning(f"Negative delay detected: {delta:.2f}. Consider increasing the delay for previous action to not be in negative delay. Removing negative delay and proceeding with next action.")
+                    logging.warning(f"Negative delay detected: {delta:.2f}. Consider increasing the delay for previous action {prev_info} to not be in negative delay. Removing negative delay and proceeding with next action.")
+                # new_delta = math.ceil(abs(delta))
+                # logging.info(f"negative delay value: {new_delta}")
+                # self._sleep_by(new_delta, True)
+                # Snap the timeline to the next 10 ms boundary so the logged time is clean and actually reached.
+                elapsed = time.time() - self.scenario_start_time
+                target = math.ceil(elapsed * 100) / 100
+                self._sleep_to(target, True)
             elif self.is_prep or (self.run_action_phase in ["setup", "teardown"]):
-                logging.debug(f"its either setup or teardown and got negative delay of {delta:.2f}.")
-                logging.warning(f"NEGATIVE_DELAY DETECTED: {delta:.2f}")
-                new_delta = abs(delta)
+                # logging.debug(f"its either setup or teardown and got negative delay of {delta:.2f}.")
+                prev = self.prev_action
+                prev_info = f"{prev.get('id')} ({prev.get('type')}: {prev.get('description', '')})" if prev else "unknown"
+                phase = "prep" if self.is_prep else self.run_action_phase
+                if self.negative_delay_debug:
+                    logging.error(f"Negative delay detected in {phase}: {delta:.2f}. Consider increasing the delay for action {prev_info}.")
+                else:
+                    logging.warning(f"Negative delay detected in {phase}: {delta:.2f}. Consider increasing the delay for action {prev_info}.")
+                new_delta = math.ceil(abs(delta))
+                logging.info(f"negative delay value: {new_delta}")
                 self._sleep_by(new_delta)
                 return True
         return False
