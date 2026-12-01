@@ -16,6 +16,7 @@ import os
 class Tool(Scenario):
     '''
     Collects and processes UTC Perftrack scenarios
+    Writes <testname>_PerfUtcMetrics.csv in the perf_utc results subdirectory.
     '''
 
     module = __module__.split('.')[-1]
@@ -55,7 +56,9 @@ class Tool(Scenario):
         # result_dir contains the full path to the results directory, and ends in <testname>_<iteration>
         # _module contains just the testname
         etl_trace = self.scenario.result_dir + "\\" + self.scenario.testname + ".etl"
-        perf_output = self.scenario.result_dir + "\\" + self.scenario.testname + "_PerfMetrics.csv"
+        output_dir = os.path.join(self.scenario.result_dir, self.module)
+        os.makedirs(output_dir, exist_ok=True)
+        perf_output = os.path.join(output_dir, self.scenario.testname + "_PerfUtcMetrics.csv")
         manifest_file = "utilities\\proprietary\\ParseUtc\\UtcPerftrack.xml"
         cm = Params.get(self.module, 'cm')
         if cm == '1':
@@ -63,7 +66,10 @@ class Tool(Scenario):
 
         logging.info("Perf Tool - Running PerfParser on " + etl_trace)
 
-        self._host_call("utilities\\proprietary\\ParseUtc\\PerfParser.exe " + etl_trace + " " + manifest_file + " " + perf_output )
+        self._host_call(
+            '"utilities\\proprietary\\ParseUtc\\PerfParser.exe" "' + etl_trace +
+            '" "' + manifest_file + '" "' + perf_output + '"'
+        )
 
         if cm == '1':
             codemarker_output = perf_output + ".codemarker.tmp"
@@ -86,6 +92,8 @@ class Tool(Scenario):
             os.remove(codemarker_output)
 
         self._processMetrics(perf_output)
+        files_to_process = [os.path.relpath(perf_output, self.scenario.result_dir)]
+        self.scenario._register_roll_up_files(files_to_process)
 
     def _processMetrics(self, perf_output):
         temporary_output = perf_output + ".tmp"

@@ -7,11 +7,13 @@ from builtins import *
 from core.parameters import Params
 from core.app_scenario import Scenario
 import logging
+import os
 
 
 class Tool(Scenario):
     '''
     Collects and processes code marker performance metrics.
+    Writes <testname>_PerfUtcMetrics.csv in the perf_utc results subdirectory.
     '''
 
     module = __module__.split('.')[-1]
@@ -37,7 +39,9 @@ class Tool(Scenario):
             return
 
         etl_trace = self.scenario.result_dir + "\\" + self.scenario.testname + ".etl"
-        metrics_output = self.scenario.result_dir + "\\" + self.scenario.testname + "_CodeMarker.csv"
+        output_dir = os.path.join(self.scenario.result_dir, "perf_utc")
+        os.makedirs(output_dir, exist_ok=True)
+        metrics_output = os.path.join(output_dir, self.scenario.testname + "_PerfUtcMetrics.csv")
         parser = "utilities\\proprietary\\ParseCodeMarkers\\cmparser.exe"
         manifest = "utilities\\proprietary\\ParseCodeMarkers\\CMEvents.xml"
 
@@ -46,6 +50,8 @@ class Tool(Scenario):
         self._host_call(
             '"' + parser + '" "' + etl_trace + '" --manifest "' + manifest + '" --output "' + metrics_output + '"'
         )
+        files_to_process = [os.path.relpath(metrics_output, self.scenario.result_dir)]
+        self.scenario._register_roll_up_files(files_to_process)
 
     def testTimeoutCallback(self):
         self.conn_timeout = True
