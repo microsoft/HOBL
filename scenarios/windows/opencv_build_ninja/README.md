@@ -11,16 +11,16 @@ The existing Windows and macOS scenarios keep their main-branch behavior.
 | Same N1X, Ninja + LLVM | ReFS (`E:`) | Same PR head | `opencv_build_ninja` | `cv_nj_refs` |
 | Mac M5 Pro, default Make / system compiler | APFS | Same unmodified main | `mac_opencv_build` | `cv_mac_apfs` |
 
-Use the existing device profiles. For each row set `global:iterations=5`,
-leave the scenario's `loops=1`, and assign the distinct `global:module_name`
-above. Retain the job ID, the five run archives and the original seconds in
-order. Use the arithmetic mean of the five predeclared one-build iterations
-only when all five pass. Record failed attempts and reruns separately. Read
-`scenario_runtime` from each run (Windows `build_time`, macOS `build_real`).
-For Windows versus Mac use `100 * (Windows mean / APFS mean - 1)`. Within each Windows
-stack compare ReFS against its own NTFS row. Keep the same OpenCV and HOBL
-revisions within each pair, match tool versions and concurrency settings,
-and record run order and cache policy. The new Windows job retains the Windows feature flags
+Run each placement once for the initial baseline: set `global:iterations=1`
+and the selected scenario's `loops=1`. Use the scenario name without a `*N`
+repeat suffix and keep `global:attempts=1`. This schedules five builds total.
+Use the distinct `global:module_name` above. Record the single `scenario_runtime`
+(Windows `build_time`, macOS `build_real`) in seconds with its internal job ID
+and archive. Label it a single observation (`n=1`), not a multi-run mean.
+Compare ReFS against NTFS within each Windows stack. If reporting a Mac
+comparison, label `100 * (Windows seconds / APFS seconds - 1)` as descriptive.
+Match revisions, tool versions and concurrency within each Windows pair;
+record run order and cache policy. The new Windows job retains the Windows feature flags
 and times the clean Release build of [OpenCV 4.10.0](https://github.com/opencv/opencv/tree/71d3237a093b60a27601c20e9ee6c3e52154e8b1).
 Clean, installation and running the installed version program are outside the
 timer. `opencv_build_ninja_results.csv` contains the main scenario's metric
