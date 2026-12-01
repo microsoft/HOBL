@@ -1625,6 +1625,77 @@ class ProductivityPrep(core.app_scenario.Scenario):
             time.sleep(2)
 
 
+        pdf_path = os.path.join(self.dut_exec_path, f"powerpoint_pdf_prep_{time.time_ns()}.pdf")
+        owns_pdf = False
+        pdf_setup_failed = False
+        try:
+            logging.info("Disabling PowerPoint 'Open file after publishing'.")
+            if not os.path.isabs(pdf_path):
+                raise ValueError("PowerPoint PDF prep requires an absolute DUT path.")
+            if self._check_remote_file_exists(f'"{pdf_path}"', in_exec_path=False):
+                raise RuntimeError(f"Temporary PowerPoint PDF already exists: {pdf_path}")
+            owns_pdf = True
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "File Tab"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Export"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS Document"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS"))).click()
+            dialog = WebDriverWait(self.desktop, 15).until(
+                EC.presence_of_element_located((By.NAME, "Publish as PDF or XPS")))
+            file_elem = dialog.find_element_by_xpath(".//Edit[@Name='File name:']")
+            file_elem.clear()
+            file_elem.send_keys(pdf_path)
+            checkbox = dialog.find_element_by_name("Open file after publishing")
+            state = checkbox.get_attribute("Toggle.ToggleState")
+            logging.info("PowerPoint PDF checkbox: is_selected=%s, Toggle.ToggleState=%s",
+                         checkbox.is_selected(), state)
+            if state not in ("0", "1"):
+                raise RuntimeError("Unable to read the PowerPoint PDF checkbox state.")
+            if state == "1":
+                checkbox.click()
+            WebDriverWait(checkbox, 10).until(
+                lambda control: control.get_attribute("Toggle.ToggleState") == "0")
+            dialog.find_element_by_name("Publish").click()
+            WebDriverWait(self.desktop, 60).until(
+                lambda desktop: not desktop.find_elements_by_name("Publish as PDF or XPS"))
+            WebDriverWait(self.desktop, 30).until(
+                lambda _: self._check_remote_file_exists(f'"{pdf_path}"', in_exec_path=False))
+
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "File Tab"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Export"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS Document"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS"))).click()
+            dialog = WebDriverWait(self.desktop, 15).until(
+                EC.presence_of_element_located((By.NAME, "Publish as PDF or XPS")))
+            checkbox = dialog.find_element_by_name("Open file after publishing")
+            if checkbox.get_attribute("Toggle.ToggleState") != "0":
+                raise RuntimeError("PowerPoint did not retain PDF auto-open OFF after publishing.")
+            dialog.find_element_by_name("Cancel").click()
+            logging.info("PowerPoint 'Open file after publishing' remains OFF after publishing.")
+        except Exception as e:
+            pdf_setup_failed = True
+            self.success = False
+            self._page_source(self.desktop, name="powerpoint_pdf_prep")
+            raise e
+        finally:
+            if owns_pdf:
+                try:
+                    self._call(["cmd.exe", f'/C if exist "{pdf_path}" del /q "{pdf_path}"'])
+                    if self._check_remote_file_exists(f'"{pdf_path}"', in_exec_path=False):
+                        raise RuntimeError(f"Unable to remove temporary PowerPoint PDF: {pdf_path}")
+                except Exception:
+                    self.success = False
+                    logging.exception("Unable to clean up temporary PowerPoint PDF: %s", pdf_path)
+                    if not pdf_setup_failed:
+                        raise
+
         logging.info("Returning to the Outlook (new) main window.")
         self.outlook_new_driver.switch_to_window(self.outlook_new_driver.current_window_handle)
         self.outlook_new_driver.maximize_window()
