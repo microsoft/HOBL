@@ -3,7 +3,8 @@
 
 param(
     [string]$logFile = "",
-    [string]$startTime = (Get-Date).ToString("o")
+    [string]$startTime = (Get-Date).ToString("o"),
+    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -97,7 +98,18 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 $microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
 $javaHome = $null
 
-if (Test-Path $microsoftJdkBase) {
+$workspace = "$scriptDrive\spring-petclinic"
+$repo = "$scriptDrive\temp\m2-spring-petclinic"
+if ($workspaceDrive) {
+    . "$PSScriptRoot\spring_petclinic_volume.ps1"
+    $root = Set-PetClinicVolume $workspaceDrive
+    $javaHome = "$root\jdk"
+    $workspace = "$root\spring-petclinic"
+    $repo = "$root\m2\repository"
+    foreach ($path in "$javaHome\bin\java.exe", "$workspace\mvnw.cmd", $repo, $env:TEMP, $env:USERPROFILE) {
+        if (!(Test-Path -LiteralPath $path)) { throw " ERROR - Missing $path; re-prep the selected volume" }
+    }
+} elseif (Test-Path $microsoftJdkBase) {
     # Look for any jdk-25.* directory
     $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
     if ($jdkDirs.Count -gt 0) {
@@ -116,7 +128,7 @@ if ($javaHome -and (Test-Path $javaHome)) {
     Exit 1
 }
 
-Set-Location "$scriptDrive\spring-petclinic"
+Set-Location -LiteralPath $workspace -ErrorAction Stop
 
 # ============================================================================
 # Clean phase (not timed)
@@ -129,7 +141,7 @@ Set-Location "$scriptDrive\spring-petclinic"
 "-- spring_petclinic clean started" | log
 $mavenCleanLog = "$scriptDrive\hobl_data\spring_petclinic_maven_clean_$($logSuffix.ToLower()).log"
 "-- Maven clean output: $mavenCleanLog" | log
-.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" clean *> $mavenCleanLog
+.\mvnw.cmd "-Dmaven.repo.local=$repo" clean *> $mavenCleanLog
 check($lastexitcode)
 "-- spring_petclinic clean completed" | log
 
@@ -144,10 +156,10 @@ $mavenBuildLog = "$scriptDrive\hobl_data\spring_petclinic_maven_build_$($logSuff
 "-- Maven build output: $mavenBuildLog" | log
 
 $buildDuration = Measure-Command {
-    .\mvnw.cmd -o "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" "-DskipTests" package *> $mavenBuildLog
+    .\mvnw.cmd -o "-Dmaven.repo.local=$repo" "-DskipTests" package *> $mavenBuildLog
 }
 if ($LASTEXITCODE -ne 0) {
-    " ERROR - Offline build failed. See $mavenBuildLog for Maven output. Ensure prep completed online and populated $scriptDrive\temp\m2-spring-petclinic" | log
+    " ERROR - Offline build failed. See $mavenBuildLog for Maven output. Ensure prep completed online and populated $repo" | log
     Exit 1
 }
 
@@ -165,10 +177,10 @@ $mavenTestLog = "$scriptDrive\hobl_data\spring_petclinic_maven_test_$($logSuffix
 "-- Maven test output: $mavenTestLog" | log
 
 $testDuration = Measure-Command {
-    .\mvnw.cmd -o "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" test *> $mavenTestLog
+    .\mvnw.cmd -o "-Dmaven.repo.local=$repo" test *> $mavenTestLog
 }
 if ($LASTEXITCODE -ne 0) {
-    " ERROR - Offline test failed. See $mavenTestLog for Maven output. Ensure prep completed online and populated $scriptDrive\temp\m2-spring-petclinic" | log
+    " ERROR - Offline test failed. See $mavenTestLog for Maven output. Ensure prep completed online and populated $repo" | log
     Exit 1
 }
 Write-RunPhaseMarker "phase.run_test.end"

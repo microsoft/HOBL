@@ -12,6 +12,32 @@ Maven developer inner-loop benchmark.
   `6feeae0f13e0e258eedc99832416b42bb13779b1` to `<drive>\spring-petclinic`
 - Pre-populates a local Maven cache so builds run fully offline
 
+## Select a workload volume on Windows
+
+Set `spring_petclinic:workspace_drive=E` (or `E:`) to place the checkout,
+`target`, staged JDK, Maven wrapper and dependency cache, user home and temp
+under `E:\hobl-petclinic-volume` on the DUT. Use an existing local fixed
+volume; no drive is created or formatted. Prep runs once per drive letter.
+Omit the parameter to keep the default layout. HOBL logs and results remain
+on the original HOBL drive. macOS does not take this parameter.
+
+### Reference benchmark (1 December 2026)
+
+Historical full-volume baseline, not a run of this change. Means in seconds
+over five retained rounds per placement, without method probes. `clean` is
+excluded; `package -DskipTests` and the separate `test` command run offline.
+
+| Placement | Package | Test | Total |
+|---|---:|---:|---:|
+| Windows ReFS | 6.958 | 15.770 | 22.728 |
+| macOS APFS | 2.862 | 7.115 | 9.977 |
+| Windows NTFS (reference) | 7.702 | 16.724 | 24.426 |
+| Windows ReFS minus macOS APFS | 4.096 | 8.655 | 12.751 |
+
+These are platform/placement comparisons, not an isolated filesystem speedup.
+[Per-round CSV](https://github.com/vanzue/java-windows-performance/blob/499bad13d950c9016c3bbb8a9e32560f1107e3b4/results/2026-12-01-petclinic-full-volume/baseline.csv)
+and [methodology](https://github.com/vanzue/java-windows-performance/blob/499bad13d950c9016c3bbb8a9e32560f1107e3b4/docs/investigations/2026-12-01-petclinic-full-volume.md).
+
 ## Run it standalone (Windows)
 
 ```powershell
