@@ -11,6 +11,15 @@ $dataDir = Join-Path (Split-Path $binDir -Parent) 'hobl_data'
 $workDir = Join-Path $binDir 'opencv_build_ninja_work'
 $srcDir = Join-Path $workDir 'src'
 $buildDir = Join-Path $workDir 'build'
+if ($WorkspaceFileSystem) {
+    $workspaceAudit = Join-Path $PSScriptRoot 'Get-OpenCvWorkspaceVolume.ps1'
+    $workspace = & $workspaceAudit -Scenario opencv_build_ninja -ExpectedFileSystem $WorkspaceFileSystem
+    $srcDir = $workspace.Source
+    $buildDir = $workspace.Build
+    $workDir = Split-Path $buildDir -Parent
+    $dataDir = Join-Path ([IO.Path]::GetPathRoot($PSScriptRoot)) 'hobl_data'
+    $env:OPENCV_DOWNLOAD_PATH = Join-Path $srcDir '.cache'
+}
 $opencvCommit = '71d3237a093b60a27601c20e9ee6c3e52154e8b1' # OpenCV 4.10.0
 if (-not (Test-Path -LiteralPath $dataDir -PathType Container)) { throw " ERROR - No HOBL data directory: $dataDir" }
 

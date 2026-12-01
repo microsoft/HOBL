@@ -3,10 +3,19 @@
 
 param(
     [string]$logFile = "",
-    [string]$startTime = (Get-Date).ToString("o")
+    [string]$startTime = (Get-Date).ToString("o"),
+    [ValidateSet('NTFS', 'ReFS')][string]$WorkspaceFileSystem
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
+$buildDir = "$scriptDrive\opencv\build_msvc"
+if ($WorkspaceFileSystem) {
+    $ErrorActionPreference = 'Stop'
+    $workspaceAudit = Join-Path $PSScriptRoot 'Get-OpenCvWorkspaceVolume.ps1'
+    $workspace = & $workspaceAudit -Scenario opencv_build -ExpectedFileSystem $WorkspaceFileSystem
+    $buildDir = $workspace.Build
+    & $workspaceAudit -BuildDirectory $buildDir -ExpectedFileSystem $WorkspaceFileSystem -ExpectedDriveLetter $workspace.DriveLetter
+}
 
 if (-not (Test-Path "$scriptDrive\hobl_data")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_data" -ForegroundColor Red
@@ -116,12 +125,12 @@ foreach ($cmd in @('cmake')) {
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Clean build files" | log
 
-if (-not (Test-Path "$scriptDrive\opencv\build_msvc")) {
+if (-not (Test-Path -LiteralPath $buildDir)) {
     " ERROR - build_msvc directory does not exist. Prep script must be run first." | log
     Exit 1
 }
 
-Set-Location "$scriptDrive\opencv\build_msvc"
+Set-Location -LiteralPath $buildDir -ErrorAction Stop
 # Redirect cmake output to per-phase logs preserved in hobl_data. Without
 # redirection, stdout goes only to the RPC buffer (lost on timeout); inside
 # Measure-Command, stdout is silently discarded entirely.
@@ -170,7 +179,14 @@ $time = Get-Date -Format "HH:mm:ss"
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Confirm build by running opencv_version.exe" | log
-./install/x64/vc17/bin/opencv_version.exe
+if ($WorkspaceFileSystem) {
+    $receipt = & $workspaceAudit -BuildDirectory $buildDir -ExpectedFileSystem $WorkspaceFileSystem -ExpectedDriveLetter $workspace.DriveLetter -AfterInstall
+    $receipt | Set-Content -LiteralPath "$logDir\opencv_build_workspace.json" -Encoding utf8 -ErrorAction Stop
+    $versionExe = ($receipt | ConvertFrom-Json).paths.version_program.path
+    & $versionExe
+} else {
+    ./install/x64/vc17/bin/opencv_version.exe
+}
 check($lastexitcode)
 
 # Print metrics summary

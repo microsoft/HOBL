@@ -9,6 +9,7 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 from datetime import datetime
+from pathlib import Path
 
 class OpencvBuild(core.app_scenario.Scenario):
 
@@ -20,29 +21,67 @@ class OpencvBuild(core.app_scenario.Scenario):
     # Set default parameters
     Params.setDefault(module, 'loops', '1')
 
+    def _select_workspace(self):
+        labels = {'cv_ms_ntfs': ('opencv_build', 'NTFS'), 'cv_ms_refs': ('opencv_build', 'ReFS'),
+                  'cv_nj_ntfs': ('opencv_build_ninja', 'NTFS'), 'cv_nj_refs': ('opencv_build_ninja', 'ReFS')}
+        name = Params.get('global', 'module_name').strip().lower()
+        if name not in labels:
+            if name.startswith(('cv_ms_', 'cv_nj_')):
+                raise ValueError(f'Unknown OpenCV placement: {name}')
+            return ''
+        module, filesystem = labels[name]
+        if self.module != module:
+            raise ValueError(f'{name} requires scenario {module}, not {self.module}.')
+        return filesystem
+
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
 
-        self.target = f"{self.dut_exec_path}\\{self.resources}"
+        filesystem = self._select_workspace()
+        self.workspace_args = f" -WorkspaceFileSystem {filesystem}" if filesystem else ""
+        upload_dir = self.dut_exec_path
+        marker = self.prep_version
+        if filesystem:
+            # Isolate staged scripts as well as CMake trees and markers from other rows and old deployments.
+            upload_dir += f"\\opencv_placement_{filesystem.lower()}"
+            marker += f"_placement1_{filesystem.lower()}"
+        self.target = f"{upload_dir}\\{self.resources}"
 
-        # Test if already set up
-        if self.checkPrepStatus([self.module + self.prep_version]):
+        if filesystem:
+            audit_script = f"{self.target}\\Get-OpenCvWorkspaceVolume.ps1"
+            ready = (self._check_remote_file_exists(f"prep_status\\{self.module}{marker}") and
+                     self._check_remote_file_exists(audit_script, in_exec_path=False))
+            if ready:
+                status = self._call(["pwsh", f'-NoProfile -File "{audit_script}" -Scenario {self.module} '
+                                      f'-ExpectedFileSystem {filesystem} -CheckPrepared']).strip()
+                if status not in ('ready', 'missing'):
+                    raise ValueError(f'Unexpected OpenCV workspace readiness: {status!r}')
+                ready = status == 'ready'
+            needs_prep = not ready
+        else:
+            needs_prep = self.checkPrepStatus([self.module + marker])
+        if needs_prep:
             logging.info("Preparing for first use.")
 
             # Copy over resources to DUT
             logging.info(f"Uploading test files to {self.target}")
-            self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", self.dut_exec_path)
+            if filesystem:
+                self._remote_make_dir(upload_dir)
+            self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", upload_dir)
+            if filesystem:
+                auditor = Path(__file__).resolve().parents[1] / 'opencv_build_ninja' / 'Get-OpenCvWorkspaceVolume.ps1'
+                self._upload(str(auditor), self.target, check_modified=False)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
             try:
-                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1"])
+                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.workspace_args}"])
             finally:
                 self._copy_data_from_remote(self.result_dir)
-            self.createPrepStatusControlFile(self.prep_version)
+            self.createPrepStatusControlFile(marker)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
@@ -52,7 +91,7 @@ class OpencvBuild(core.app_scenario.Scenario):
         start_time = datetime.now().astimezone().isoformat()
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
-            self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}"], timeout = 3600)
+            self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}{self.workspace_args}"], timeout = 3600)
 
     def tearDown(self):
         logging.info("Performing teardown.")

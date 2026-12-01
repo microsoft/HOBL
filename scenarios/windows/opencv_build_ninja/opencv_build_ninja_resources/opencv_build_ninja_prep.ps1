@@ -1,6 +1,8 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+param([ValidateSet('NTFS', 'ReFS')][string]$WorkspaceFileSystem)
+
 . (Join-Path $PSScriptRoot 'opencv_build_ninja_common.ps1')
 if (-not (Test-Path -LiteralPath $srcDir)) {
     New-Item -ItemType Directory -Force -Path $workDir | Out-Null
@@ -40,3 +42,6 @@ if ($arch -eq 'arm64') {
     "-DCMAKE_LINKER=$($tools['lld-link'])" '-DCMAKE_LINKER_TYPE=LLD' `
     "-DCMAKE_AR=$($tools['llvm-ar'])" "-DCMAKE_RANLIB=$($tools['llvm-ranlib'])" @options
 if ($LASTEXITCODE -ne 0) { throw ' ERROR - OpenCV Ninja/LLVM configuration failed.' }
+if ($WorkspaceFileSystem) {
+    & $workspaceAudit -BuildDirectory $buildDir -ExpectedFileSystem $WorkspaceFileSystem -ExpectedDriveLetter $workspace.DriveLetter
+}

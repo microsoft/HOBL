@@ -2,10 +2,20 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [ValidateSet('NTFS', 'ReFS')][string]$WorkspaceFileSystem
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
+$sourceDir = "$scriptDrive\opencv"
+$buildDir = "$sourceDir\build_msvc"
+if ($WorkspaceFileSystem) {
+    $ErrorActionPreference = 'Stop'
+    $workspaceAudit = Join-Path $PSScriptRoot 'Get-OpenCvWorkspaceVolume.ps1'
+    $workspace = & $workspaceAudit -Scenario opencv_build -ExpectedFileSystem $WorkspaceFileSystem
+    $sourceDir = $workspace.Source
+    $buildDir = $workspace.Build
+}
 if (-not (Test-Path "$scriptDrive\hobl_data")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_data" -ForegroundColor Red
     Exit 1
@@ -539,18 +549,33 @@ checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 "-- Cloning git repo" | log
-checkSetLocation "$scriptDrive\"
-git clone https://github.com/opencv/opencv.git
-checkGitClone $lastexitcode "$scriptDrive\opencv"
+if ($WorkspaceFileSystem) {
+    if (-not (Test-Path -LiteralPath (Join-Path $sourceDir '.git') -PathType Container)) {
+        git clone --branch 4.10.0 https://github.com/opencv/opencv.git $sourceDir
+        check($LASTEXITCODE)
+    }
+    $head = git -C $sourceDir rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0 -or $head -ne '71d3237a093b60a27601c20e9ee6c3e52154e8b1') {
+        throw " ERROR - Expected the OpenCV 4.10.0 checkout at $sourceDir; refusing to replace it."
+    }
+    $changes = git -C $sourceDir status --porcelain --untracked-files=no
+    if ($LASTEXITCODE -ne 0 -or $changes) { throw " ERROR - Modified checkout at $sourceDir." }
+} else {
+    checkSetLocation "$scriptDrive\"
+    git clone https://github.com/opencv/opencv.git
+    checkGitClone $lastexitcode $sourceDir
+}
 
 "-- Checkout" | log
-checkSetLocation "$scriptDrive\opencv"
-git checkout tags/4.10.0
-check($lastexitcode)
+checkSetLocation $sourceDir
+if (-not $WorkspaceFileSystem) {
+    git checkout tags/4.10.0
+    check($lastexitcode)
+}
 
 "-- Configure" | log
-New-Item -ItemType Directory -Path "$scriptDrive\opencv\build_msvc" -Force | Out-Null
-checkSetLocation "$scriptDrive\opencv\build_msvc"
+New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
+checkSetLocation $buildDir
 
 # Define CMake arguments as a hashtable
 $cmakeArgs = @(
@@ -584,8 +609,14 @@ $cmakeArgs = @(
 
 "Running cmake to generate VS Project..." | log
 # Configure OpenCV project
+if ($WorkspaceFileSystem) {
+    $cmakeArgs += "-DOPENCV_DOWNLOAD_PATH=$sourceDir\.cache", "-DCMAKE_INSTALL_PREFIX=$buildDir\install"
+}
 cmake @cmakeArgs
 check($lastexitcode)
+if ($WorkspaceFileSystem) {
+    & $workspaceAudit -BuildDirectory $workspace.Build -ExpectedFileSystem $WorkspaceFileSystem -ExpectedDriveLetter $workspace.DriveLetter
+}
 
 "-- opencv prep completed ($logSuffix version)" | log
 Exit 0

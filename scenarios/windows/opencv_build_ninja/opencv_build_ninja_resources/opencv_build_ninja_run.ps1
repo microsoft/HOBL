@@ -1,7 +1,8 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-param([string]$startTime = (Get-Date).ToString('o'))
+param([string]$startTime = (Get-Date).ToString('o'),
+      [ValidateSet('NTFS', 'ReFS')][string]$WorkspaceFileSystem)
 
 . (Join-Path $PSScriptRoot 'opencv_build_ninja_common.ps1')
 # Keep the same ETW provider, event payload and stage boundaries as opencv_build.
@@ -19,6 +20,9 @@ function Write-RunPhaseMarker([string]$marker) {
 }
 Write-RunPhaseMarker 'phase.run_prep.start'
 Assert-OpenCvSource
+if ($WorkspaceFileSystem) {
+    & $workspaceAudit -BuildDirectory $buildDir -ExpectedFileSystem $WorkspaceFileSystem -ExpectedDriveLetter $workspace.DriveLetter
+}
 Set-Location -LiteralPath $buildDir
 $cache = Get-Content -LiteralPath 'CMakeCache.txt'
 $cxxPath = (Join-Path $llvmBin 'clang++.exe').Replace('\', '/')
@@ -43,6 +47,10 @@ Write-RunPhaseMarker 'phase.run_results.start'
 
 & $cmake --build . --target install --config Release *> "${prefix}_install.log"
 if ($LASTEXITCODE -ne 0) { throw " ERROR - Install failed; see ${prefix}_install.log" }
+if ($WorkspaceFileSystem) {
+    & $workspaceAudit -BuildDirectory $buildDir -ExpectedFileSystem $WorkspaceFileSystem -ExpectedDriveLetter $workspace.DriveLetter -AfterInstall |
+        Set-Content -LiteralPath "${prefix}_workspace.json" -Encoding utf8
+}
 $exe = @(Get-Content -LiteralPath 'install_manifest.txt' | Where-Object { (Split-Path $_ -Leaf) -eq 'opencv_version.exe' })
 if ($exe.Count -ne 1) { throw ' ERROR - Expected exactly one installed opencv_version.exe.' }
 $version = & $exe[0]
