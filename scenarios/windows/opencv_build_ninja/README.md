@@ -5,10 +5,10 @@ The existing Windows and macOS scenarios keep their main-branch behavior.
 
 | Device and tool stack | Workspace | HOBL checkout | Scenario | Example short report name |
 |---|---|---|---|---|
-| Windows N1X, MSBuild + MSVC | NTFS | Unmodified [main `b31b5a5`](https://github.com/microsoft/HOBL/commit/b31b5a512a0587f7df4b52d7685f65363ec7be3a) | `opencv_build` | `cv_ms_ntfs` |
-| Same N1X, MSBuild + MSVC | ReFS | Same unmodified main | `opencv_build` | `cv_ms_refs` |
-| Same N1X, Ninja + LLVM | NTFS | This PR | `opencv_build_ninja` | `cv_nj_ntfs` |
-| Same N1X, Ninja + LLVM | ReFS | Same PR head | `opencv_build_ninja` | `cv_nj_refs` |
+| Windows N1X, MSBuild + MSVC | NTFS (`C:`) | Unmodified [main `b31b5a5`](https://github.com/microsoft/HOBL/commit/b31b5a512a0587f7df4b52d7685f65363ec7be3a) | `opencv_build` | `cv_ms_ntfs` |
+| Same N1X, MSBuild + MSVC | ReFS (`E:`) | Same unmodified main | `opencv_build` | `cv_ms_refs` |
+| Same N1X, Ninja + LLVM | NTFS (`C:`) | This PR | `opencv_build_ninja` | `cv_nj_ntfs` |
+| Same N1X, Ninja + LLVM | ReFS (`E:`) | Same PR head | `opencv_build_ninja` | `cv_nj_refs` |
 | Mac M5 Pro, default Make / system compiler | APFS | Same unmodified main | `mac_opencv_build` | `cv_mac_apfs` |
 
 Use the existing device profiles. For each row set `global:iterations=5`,
@@ -36,21 +36,25 @@ backing (physical disk or VHDX) and Dev Drive/Defender mode if applicable.
 Do not move just the result archive. These are **workspace placements**, not
 a full toolchain relocation or an isolated filesystem speedup.
 
-The normal Windows HOBL runner stages scripts in `C:\hobl_bin`. Unmodified
-`opencv_build` derives `C:\opencv` from its script drive; this PR's scenario
-uses `C:\hobl_bin\opencv_build_ninja_work`. Neither selects a filesystem by
-report name. On a dedicated, approved lab profile, provision the **work root**
-below as a fresh directory backed by the intended volume **before prep**.
-One option is a lab-managed directory junction to a private per-stack directory
-on the selected local volume. Use an isolated profile snapshot for each
-placement, with the corresponding prep marker absent. If the stock ReFS
-placement cannot be provisioned without disturbing an existing checkout,
-leave that row pending rather than changing the stock scenario.
+On the N1X test machine, **`C:` is the NTFS workspace and `E:` is the ReFS
+workspace**. The Windows scenarios still open their usual paths on `C:`. For
+NTFS, let prep use those paths directly. For ReFS, stage only the indicated
+work root as a directory junction to its empty `E:` backing directory before
+prep. Leave the HOBL scripts and logs on `C:`.
 
-| Windows scenario | Logical work root | Directory to pass to the volume check |
-|---|---|---|
-| `opencv_build` (main) | `C:\opencv` | `C:\opencv\build_msvc` |
-| `opencv_build_ninja` | `C:\hobl_bin\opencv_build_ninja_work` | `C:\hobl_bin\opencv_build_ninja_work\build` |
+| Windows scenario | Path HOBL opens (also the NTFS work root) | ReFS backing directory | Build subdirectory |
+|---|---|---|---|
+| `opencv_build` (main) | `C:\opencv` | `E:\opencv` | `build_msvc` |
+| `opencv_build_ninja` | `C:\hobl_bin\opencv_build_ninja_work` | `E:\hobl_bin\opencv_build_ninja_work` | `build` |
+
+Use the corresponding line only on a fresh, approved ReFS profile with the
+empty backing directory prepared, the logical work root absent and no cached
+prep marker for that scenario. Do not replace an existing checkout or junction.
+
+```powershell
+New-Item -ItemType Junction -Path 'C:\opencv' -Target 'E:\opencv'
+New-Item -ItemType Junction -Path 'C:\hobl_bin\opencv_build_ninja_work' -Target 'E:\hobl_bin\opencv_build_ninja_work'
+```
 
 Copy [Get-OpenCvWorkspaceVolume.ps1](Get-OpenCvWorkspaceVolume.ps1) to the DUT
 as an **external, read-only** check for either checkout. For example, after prep:
@@ -60,9 +64,8 @@ as an **external, read-only** check for either checkout. For example, after prep
 ```
 
 Save the JSON with the run; repeat with `-AfterInstall` to check the installed
-version executable. Use `NTFS` for the NTFS row. The check reads the CMake cache
-and resolves paths through junctions; missing data, mixed volumes or the wrong
-filesystem fail the check. It neither creates volumes nor changes HOBL. On
+version executable. Check that the resolved workspace paths are on `E:` for
+ReFS, or on `C:` with `-ExpectedFileSystem NTFS` for the control. On
 macOS record the mounted volume and filesystem for the actual source and
 build paths (e.g. `df` and `diskutil info`) and confirm APFS before reporting.
 Keep internal job/archive links in the authorized lab tracker; publish only
