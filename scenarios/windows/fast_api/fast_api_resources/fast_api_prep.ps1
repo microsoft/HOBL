@@ -5,7 +5,7 @@ param(
     [string]$logFile = "",
     [string]$WorkloadDrive = "",
     [string]$ExpectedVolumeId = "",
-    [ValidatePattern('\Afast_api[0-9]+_drive_[A-Z]_[a-f0-9-]{36}\.ready\z')][string]$PrepReceipt
+    [ValidatePattern('\Afast_api[0-9]+_drive_v2_[A-Z]_[a-f0-9-]{36}\.ready\z')][string]$PrepReceipt
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -440,7 +440,7 @@ set
 
 Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix version)"
 $layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
-$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId }
+$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId; PythonVersion = $pythonVersion }
 if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
 checkSetLocation $PSScriptRoot
 
@@ -561,9 +561,6 @@ try {
 } finally {
     if (Test-Path -LiteralPath $pyenvInstaller) { Remove-Item -LiteralPath $pyenvInstaller -ErrorAction Stop }
 }
-
-# Fix Windows Store Python PATH issue by prioritizing pyenv paths permanently
-"Optimizing Python PATH priority permanently..." | log
 
 $pyenvPaths = @(
     "$env:USERPROFILE\.pyenv\pyenv-win\shims",
@@ -751,8 +748,13 @@ function Set-OptimizedPathOrder {
     }
 }
 
-# Optimize PATH permanently
-Set-OptimizedPathOrder
+if ($WorkloadDrive) {
+    # pyenv only supplies the seed interpreter for this prep.
+    $env:PATH = ($pyenvPaths + $env:PATH) -join ';'
+} else {
+    "Optimizing Python PATH priority permanently..." | log
+    Set-OptimizedPathOrder
+}
 
 # Additional PATH verification for troubleshooting
 "=== POST-OPTIMIZATION PATH VERIFICATION ===" | log
@@ -774,9 +776,11 @@ if ($installedVersions -notcontains $pythonVersion) {
     "Python $pythonVersion already installed via pyenv — preserving existing install" | log
 }
 
-"Setting Python $pythonVersion as global version..." | log
-pyenv global $pythonVersion
-check($lastexitcode)
+if (-not $WorkloadDrive) {
+    "Setting Python $pythonVersion as global version..." | log
+    pyenv global $pythonVersion
+    check($lastexitcode)
+}
 # Override the release's .python-version (3.11) for this process.
 $env:PYENV_VERSION = $pythonVersion
 
@@ -861,20 +865,6 @@ if ((git rev-parse -q --verify "refs/tags/$targetVersion" 2>$null) -and $LASTEXI
 
 "-- Installing dependencies" | log
 
-# Final verification that correct Python version is active
-"Final Python version verification before installing dependencies..." | log
-$currentPythonVersion = & python --version 2>&1
-"Current Python version: $currentPythonVersion" | log
-
-$expectedVersionPattern = $pythonVersion -replace "-arm", ""
-if ($currentPythonVersion -like "*$expectedVersionPattern*") {
-    "Correct Python version ($pythonVersion) is active" | log
-} else {
-    " ERROR - Wrong Python version active. Expected: $pythonVersion, Got: $currentPythonVersion" | log
-    "Please check pyenv configuration" | log
-    Exit 1
-}
-
 # --- Create per-scenario venv ---
 # Packages live in this scenario's private venv directory, NOT in the shared pyenv
 # site-packages. This isolates fast_api's packages from any future `pyenv install`
@@ -891,13 +881,26 @@ if (-not (Test-Path $pyenvPython)) {
     Exit 1
 }
 "Base pyenv python: $pyenvPython" | log
+$basePython = $pyenvPython
+if ($WorkloadDrive) {
+    $runtimeTool = Join-Path $PSScriptRoot 'fast_api_runtime.py'
+    & $pyenvPython -I -S -B $runtimeTool stage $workload.Runtime $pythonVersion 2>&1 | log
+    check($LASTEXITCODE)
+    $basePython = Join-Path $workload.Runtime 'python.exe'
+} else {
+    $currentPythonVersion = & $basePython --version
+    if ($currentPythonVersion -ne "Python $($pythonVersion -replace '-arm$', '')") {
+        " ERROR - Wrong pyenv Python version: $currentPythonVersion (expected $pythonVersion)." | log
+        Exit 1
+    }
+}
 
 if (Test-Path -LiteralPath $venvDir) {
     "Removing existing venv to ensure clean rebuild: $venvDir" | log
     Remove-Item -LiteralPath $venvDir -Recurse -Force -ErrorAction Stop
 }
 "Creating venv at: $venvDir" | log
-& $pyenvPython -m venv $venvDir
+& $basePython -m venv $venvDir
 check($lastexitcode)
 
 $venvPython = Join-Path $venvDir "Scripts\python.exe"
@@ -907,6 +910,12 @@ if (-not (Test-Path $venvPython)) {
     Exit 1
 }
 "Venv python: $venvPython" | log
+if ($WorkloadDrive) {
+    $env:VIRTUAL_ENV = $venvDir
+    $env:PATH = "$venvDir\Scripts;$($workload.Runtime);$env:PATH"
+    & $venvPython -I -B $runtimeTool verify $workload.Runtime $pythonVersion --venv $venvDir 2>&1 | log
+    check($LASTEXITCODE)
+}
 
 # Microsoft-managed devices block direct access to public PyPI (CISO Central Feed
 # Services policy). Install through the approved Microsoft package feed proxy instead.

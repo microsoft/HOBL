@@ -22,7 +22,7 @@ class FastApi(core.app_scenario.Scenario):
     # Set default parameters
     Params.setDefault(module, 'loops', '5')
     Params.setDefault(module, 'workers', 'auto')
-    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the FastAPI checkout, venv, uv cache and temporary files (e.g. E:).")
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the FastAPI checkout, base Python, venv, uv cache and temporary files (e.g. E:).")
 
 
     def setUp(self):
@@ -47,7 +47,7 @@ class FastApi(core.app_scenario.Scenario):
             if not match:
                 raise RuntimeError(f"Cannot identify the FastAPI workload volume mounted at {drive}: {mount!r}")
             volume_id = match[1].lower()
-            prep_suffix += f"_drive_{drive[0]}_{volume_id}"
+            prep_suffix += f"_drive_v2_{drive[0]}_{volume_id}"
             self.drive_arg = f" -WorkloadDrive {drive} -ExpectedVolumeId {volume_id}"
             receipt_name = f"{self.module}{prep_suffix}.ready"
             volume_receipt = fr"{drive}\hobl_workloads\fast_api\.venv\{receipt_name}"
@@ -62,6 +62,8 @@ class FastApi(core.app_scenario.Scenario):
 
         # A directory upload would delete the default .venv when preparing another drive.
         files = ["fast_api_workload.ps1", f"{self.module}_run.ps1"]
+        if drive:
+            files.append("fast_api_runtime.py")
         if needs_prep:
             self._remote_make_dir(self.target)
             files.extend([f"{self.module}_prep.ps1", ".vsconfig_arm64", ".vsconfig_x64"])

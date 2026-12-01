@@ -4,6 +4,7 @@
 # Use a process-local PSDrive backed by a temporary directory, not a real DUT volume.
 $ErrorActionPreference = 'Stop'
 $helper = Join-Path $PSScriptRoot '..\fast_api_resources\fast_api_workload.ps1'
+$pinned = @{ PythonVersion = '3.12.10-arm' }
 $messages = [Collections.Generic.List[string]]::new()
 function log {
     param([Parameter(ValueFromPipeline)]$msg)
@@ -16,7 +17,7 @@ function Assert-Rejected([scriptblock]$Action, [string]$Expected) {
 }
 
 $before = @{}
-foreach ($name in 'UV_CACHE_DIR', 'TEMP', 'TMP', 'TMPDIR') {
+foreach ($name in 'UV_CACHE_DIR', 'TEMP', 'TMP', 'TMPDIR', 'PYTHONHOME', 'PYTHONPATH') {
     $before[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 $letter = 90..65 | ForEach-Object { [char]$_ } | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
@@ -45,13 +46,13 @@ try {
     foreach ($name in $before.Keys) {
         if ([Environment]::GetEnvironmentVariable($name) -cne $before[$name]) { throw " ERROR - Unconfigured workload changed $name." }
     }
-    Assert-Rejected { & $helper "${drive}\somewhere" } 'Expected a drive letter'
-    Assert-Rejected { & $helper $drive } 'mounted local filesystem'
+    Assert-Rejected { & $helper "${drive}\somewhere" @pinned } 'Expected a drive letter'
+    Assert-Rejected { & $helper $drive @pinned } 'mounted local filesystem'
 
     $testDrive = New-PSDrive -Name $letter -PSProvider FileSystem -Root $fixture.FullName -Scope Script
     $root = "$drive\hobl_workloads\fast_api"
-    Assert-Rejected { & $helper $drive -ExpectedVolumeId ([guid]::NewGuid()) } 'changed after HOBL checked prep'
-    $null = & $helper $drive -ExpectedVolumeId $volumeId -ValidateOnly
+    Assert-Rejected { & $helper $drive @pinned -ExpectedVolumeId ([guid]::NewGuid()) } 'changed after HOBL checked prep'
+    $null = & $helper $drive @pinned -ExpectedVolumeId $volumeId -ValidateOnly
     foreach ($name in $before.Keys) {
         if ([Environment]::GetEnvironmentVariable($name) -cne $before[$name]) { throw " ERROR - Machine setup would inherit workload $name." }
     }
@@ -59,27 +60,29 @@ try {
 
     New-Item -ItemType Directory -Path $root -Force | Out-Null
     $differentVolumeAt = (Get-Item -LiteralPath "$drive\hobl_workloads").FullName
-    Assert-Rejected { & $helper $drive } 'different volume'
+    Assert-Rejected { & $helper $drive @pinned } 'different volume'
     if (Test-Path -LiteralPath "$root\tmp") { throw " ERROR - Created temp under a redirected parent." }
     $differentVolumeAt = $null
     New-Item -ItemType File -Path "$root\tmp" | Out-Null
-    Assert-Rejected { & $helper $drive } 'Expected a directory'
+    Assert-Rejected { & $helper $drive @pinned } 'Expected a directory'
     Remove-Item -LiteralPath "$root\tmp"
 
-    foreach ($leaf in 'fastapi', '.venv', 'uv-cache', 'tmp') {
+    foreach ($leaf in 'fastapi', '.venv', "python-$($pinned.PythonVersion)", 'uv-cache', 'tmp') {
         $dir = New-Item -ItemType Directory -Path "$root\$leaf"
         $differentVolumeAt = $dir.FullName
-        Assert-Rejected { & $helper $drive } 'different volume'
+        Assert-Rejected { & $helper $drive @pinned } 'different volume'
     }
     $differentVolumeAt = $null
-    $paths = & $helper $drive -ExpectedVolumeId $volumeId
-    if ($paths.Checkout -ne "$root\fastapi" -or $paths.Venv -ne "$root\.venv" -or
+    $env:PYTHONHOME = $env:PYTHONPATH = 'must-not-override-the-private-runtime'
+    $paths = & $helper $drive @pinned -ExpectedVolumeId $volumeId
+    if ($paths.Checkout -ne "$root\fastapi" -or $paths.Venv -ne "$root\.venv" -or $paths.Runtime -ne "$root\python-$($pinned.PythonVersion)" -or
+        $env:PYTHONHOME -or $env:PYTHONPATH -or
         $env:UV_CACHE_DIR -ne "$root\uv-cache" -or $env:TEMP -ne "$root\tmp" -or
         $env:TMP -ne $env:TEMP -or $env:TMPDIR -ne $env:TEMP) { throw " ERROR - Workload paths were not redirected together." }
     foreach ($dir in $env:TEMP, $env:UV_CACHE_DIR) {
         if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw " ERROR - Missing workload directory: $dir" }
     }
-    foreach ($value in 'ReFS', $volumePath, $paths.Checkout, $paths.Venv, $env:UV_CACHE_DIR, $env:TEMP) {
+    foreach ($value in 'ReFS', $volumePath, $paths.Checkout, $paths.Venv, $paths.Runtime, $env:UV_CACHE_DIR, $env:TEMP) {
         if (-not $messages[-1].Contains($value)) { throw " ERROR - Missing from workload log: $value" }
     }
     Write-Host "PASS: inherited toolchain temp, volume identity, redirected directories, workload cache/temp and logging."

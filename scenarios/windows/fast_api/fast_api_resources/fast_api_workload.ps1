@@ -1,7 +1,7 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-param([string]$WorkloadDrive, [string]$ExpectedVolumeId, [switch]$ValidateOnly)
+param([string]$WorkloadDrive, [string]$ExpectedVolumeId, [string]$PythonVersion, [switch]$ValidateOnly)
 
 if (-not $WorkloadDrive) {
     $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -10,6 +10,7 @@ if (-not $WorkloadDrive) {
 
 try {
     if ($WorkloadDrive -cnotmatch '\A[A-Za-z]:\z') { throw "Expected a drive letter such as 'E:'." }
+    if ($PythonVersion -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-arm)?\z') { throw "Expected a pinned pyenv-win version." }
     $WorkloadDrive = $WorkloadDrive.ToUpperInvariant()
     $volume = Get-Volume -DriveLetter $WorkloadDrive[0] -ErrorAction Stop
     if ($volume.DriveType -notin 'Fixed', 'Removable' -or -not $volume.FileSystem -or -not $volume.UniqueId -or
@@ -22,11 +23,11 @@ try {
 
     $parent = "$WorkloadDrive\hobl_workloads"
     $root = "$parent\fast_api"
-    $paths = @{ Checkout = "$root\fastapi"; Venv = "$root\.venv" }
+    $paths = @{ Checkout = "$root\fastapi"; Venv = "$root\.venv"; Runtime = "$root\python-$PythonVersion" }
     $cache = "$root\uv-cache"
     $temp = "$root\tmp"
     # Check existing ancestors as well: a new directory inherits its parent's volume.
-    foreach ($dir in "$WorkloadDrive\", $parent, $root, $paths.Checkout, $paths.Venv, $cache, $temp) {
+    foreach ($dir in "$WorkloadDrive\", $parent, $root, $paths.Checkout, $paths.Venv, $paths.Runtime, $cache, $temp) {
         if (Test-Path -LiteralPath $dir -ErrorAction Stop) {
             $item = Get-Item -LiteralPath $dir -Force -ErrorAction Stop
             if (-not $item.PSIsContainer) { throw "Expected a directory: $dir" }
@@ -50,5 +51,7 @@ try {
 
 $env:UV_CACHE_DIR = $cache
 $env:TEMP = $env:TMP = $env:TMPDIR = $temp
-"FastAPI workload drive: $WorkloadDrive ($($volume.FileSystem)); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); uv cache: $cache; temp: $temp" | log
+[Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'Process')
+[Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'Process')
+"FastAPI workload drive: $WorkloadDrive ($($volume.FileSystem)); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); base Python: $($paths.Runtime); uv cache: $cache; temp: $temp" | log
 return $paths

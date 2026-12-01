@@ -10,22 +10,7 @@ their sum as the scenario runtime — a proxy for Python package build + test pe
 - Python 3.12.10 via pyenv (isolated venv)
 - Visual Studio 2022 C++ build tools (for native extension builds)
 - Git (winget)
-- Clones `https://github.com/fastapi/fastapi.git` to `<drive>\fastapi`
-
-## Choose a workload drive (Windows HOBL)
-
-To use a mounted, writable local drive on the **DUT**, set this in the study profile:
-
-```ini
-[fast_api]
-workload_drive = E:
-```
-
-FastAPI uses `E:\hobl_workloads\fast_api\` for its checkout (`fastapi`), private venv (`.venv`), uv cache (`uv-cache`) and temporary files (`tmp`). Use a workspace writable only by trusted accounts. Logs identify the volume, filesystem and paths. A junction or mount point that redirects a workload directory to another volume is rejected.
-
-Only FastAPI operations and their children use the workload temp/cache. Git, Visual Studio and pyenv installation use the original temp. The venv still uses the shared pyenv Python and its standard library; selecting `E:` does not move all disk I/O there. Framework resources, plugins, logs and results stay in their usual locations.
-
-Leave the setting empty or omit it to keep the original paths and prep marker (`fast_api11`). With prep checks enabled and an explicit drive, HOBL requires both a DUT marker keyed by drive letter and volume GUID, and a matching receipt in the private venv. Replacing the disk at `E:` or losing the receipt triggers prep. Existing drive-letter-only setups re-prep once; the unconfigured default does not.
+- Clones `https://github.com/fastapi/fastapi.git` to `<drive>\fastapi` by default
 
 ## Run it standalone (Windows)
 
@@ -52,6 +37,7 @@ python -m pytest -n auto --dist loadgroup --cov --cov-context=test tests scripts
 
 ## Notes
 
+- On Windows, set `workload_drive = E:` in `[fast_api]` to put the checkout, base Python, venv, uv cache and temporary files on a trusted local DUT volume; omit it to keep the default paths.
 - The PEP 517 build spins up its own isolated environment. On a proxied corporate network,
   set `$env:UV_DEFAULT_INDEX` (uv) and `$env:PIP_INDEX_URL` (pip) to your approved PyPI mirror.
 - HOBL default: 5 loops (each loop = build + test). Works on x64 and ARM64.
