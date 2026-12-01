@@ -14,13 +14,13 @@ from datetime import datetime
 class SpringPetClinic(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "8"
+    prep_version = "9"
     resources = module + "_resources"
 
 
     # Set default parameters
     Params.setDefault(module, 'loops', '5')
-    Params.setDefault(module, 'workspace_drive', '')
+    Params.setDefault(module, 'workspace_drive', 'E')
 
 
     def setUp(self):
@@ -28,11 +28,11 @@ class SpringPetClinic(core.app_scenario.Scenario):
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
         drive = Params.get(self.module, 'workspace_drive')
-        if drive and not re.fullmatch(r'[A-Za-z]:?', drive):
+        if not re.fullmatch(r'[A-Za-z]:?', drive):
             raise ValueError('workspace_drive must be a local drive letter, e.g. E')
         drive = drive[:1].upper()
-        self.drive_arg = f' -workspaceDrive {drive}' if drive else ''
-        prep_suffix = self.prep_version + (f'-volume-{drive}' if drive else '')
+        self.drive_arg = f' -workspaceDrive {drive}'
+        prep_suffix = f'{self.prep_version}-volume-{drive}'
 
         self.target = f"{self.dut_exec_path}\\{self.resources}"
 

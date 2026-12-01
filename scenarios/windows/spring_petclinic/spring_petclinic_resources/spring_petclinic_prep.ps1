@@ -3,7 +3,7 @@
 
 param(
     [string]$logFile = "",
-    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive
+    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive = 'E'
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -48,8 +48,7 @@ function checkCmd {
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- spring_petclinic prep started"
-$workspace = "$scriptDrive\spring-petclinic"
-$repo = "$scriptDrive\temp\m2-spring-petclinic"
+. "$PSScriptRoot\spring_petclinic_volume.ps1"
 
 # --- Remove the msstore source before any winget install so a broken pinned
 # certificate on that source cannot fail the command (winget 0x8a15005e /
@@ -85,16 +84,13 @@ if (Test-Path $microsoftJdkBase) {
 }
 
 if ($javaHome -and (Test-Path $javaHome)) {
-    if ($workspaceDrive) {
-        . "$PSScriptRoot\spring_petclinic_volume.ps1"
-        $root = Set-PetClinicVolume $workspaceDrive -Prep
-        $workspace = "$root\spring-petclinic"
-        $repo = "$root\m2\repository"
-        "Staging JDK from $javaHome to $root\jdk" | log
-        robocopy $javaHome "$root\jdk" /E /XJ /R:1 /W:1 /NFL /NDL /NP | Out-Null
-        if ($LASTEXITCODE -ge 8) { throw " ERROR - JDK staging failed: $LASTEXITCODE" }
-        $javaHome = "$root\jdk"
-    }
+    $root = Set-PetClinicVolume $workspaceDrive -Prep
+    $workspace = "$root\spring-petclinic"
+    $repo = "$root\m2\repository"
+    "Staging JDK from $javaHome to $root\jdk" | log
+    robocopy $javaHome "$root\jdk" /E /XJ /R:1 /W:1 /NFL /NDL /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw " ERROR - JDK staging failed: $LASTEXITCODE" }
+    $javaHome = "$root\jdk"
     $Env:JAVA_HOME = $javaHome
     "Set JAVA_HOME to: $javaHome" | log
 } else {
@@ -114,7 +110,7 @@ java -version 2>&1 | log
 $javaExe = "$Env:JAVA_HOME\bin\java.exe"
 if (Test-Path $javaExe) {
     try {
-        $rule = if ($workspaceDrive) { "HOBL PetClinic $workspaceDrive OpenJDK" } else { "OpenJDK Platform binary" }
+        $rule = "HOBL PetClinic $workspaceDrive OpenJDK"
         Get-NetFirewallRule -DisplayName "$rule (Inbound *)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
         
         # Add firewall rules for Java on both private and public networks
@@ -140,10 +136,6 @@ git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
 check($LASTEXITCODE)
 
 "-- Setting up Maven local repository" | log
-if (!$workspaceDrive -and (Test-Path "$scriptDrive\temp\m2-spring-petclinic")) {
-    Remove-Item -Path "$scriptDrive\temp\m2-spring-petclinic" -Recurse -Force
-    "Removed existing Maven repository" | log
-}
 New-Item -ItemType Directory -Force -Path $repo -ErrorAction Stop | Out-Null
 "Using Maven repository: $repo" | log
 

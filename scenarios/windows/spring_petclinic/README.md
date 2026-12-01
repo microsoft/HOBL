@@ -14,11 +14,12 @@ Maven developer inner-loop benchmark.
 
 ## Select a workload volume on Windows
 
-Set `spring_petclinic:workspace_drive=E` (or `E:`) to place the checkout,
+Without a parameter, HOBL uses the DUT's `E:` drive for the checkout,
 `target`, staged JDK, Maven wrapper and dependency cache, user home and temp
-under `E:\hobl-petclinic-volume` on the DUT. Use an existing local fixed
-volume; no drive is created or formatted. Prep runs once per drive letter.
-Omit the parameter to keep the default layout. HOBL logs and results remain
+under `E:\hobl-petclinic-volume`. To override it, set
+`spring_petclinic:workspace_drive=D` (or `D:`). The selected drive must be
+a ready local fixed volume; there is no fallback, creation, or formatting.
+Prep runs once per drive letter. HOBL logs and results remain
 on the original HOBL drive. macOS does not take this parameter.
 
 ### Reference benchmark (1 December 2026)

@@ -4,7 +4,7 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive
+    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive = 'E'
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -94,39 +94,17 @@ Write-RunPhaseMarker "phase.run_prep.start"
 
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-# Find the Microsoft JDK 25 installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
-
-$workspace = "$scriptDrive\spring-petclinic"
-$repo = "$scriptDrive\temp\m2-spring-petclinic"
-if ($workspaceDrive) {
-    . "$PSScriptRoot\spring_petclinic_volume.ps1"
-    $root = Set-PetClinicVolume $workspaceDrive
-    $javaHome = "$root\jdk"
-    $workspace = "$root\spring-petclinic"
-    $repo = "$root\m2\repository"
-    foreach ($path in "$javaHome\bin\java.exe", "$workspace\mvnw.cmd", $repo, $env:TEMP, $env:USERPROFILE) {
-        if (!(Test-Path -LiteralPath $path)) { throw " ERROR - Missing $path; re-prep the selected volume" }
-    }
-} elseif (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
-    }
+. "$PSScriptRoot\spring_petclinic_volume.ps1"
+$root = Set-PetClinicVolume $workspaceDrive
+$javaHome = "$root\jdk"
+$workspace = "$root\spring-petclinic"
+$repo = "$root\m2\repository"
+foreach ($path in "$javaHome\bin\java.exe", "$workspace\mvnw.cmd", $repo, $env:TEMP, $env:USERPROFILE) {
+    if (!(Test-Path -LiteralPath $path)) { throw " ERROR - Missing $path; re-prep the selected volume" }
 }
-
-if ($javaHome -and (Test-Path $javaHome)) {
-    $Env:JAVA_HOME = $javaHome
-    # Refresh PATH to include new Java
-    $Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
-    "Set JAVA_HOME to: $javaHome" | log
-} else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
-    Exit 1
-}
+$Env:JAVA_HOME = $javaHome
+$Env:Path = "$javaHome\bin;" + $Env:Path
+"Set JAVA_HOME to: $javaHome" | log
 
 Set-Location -LiteralPath $workspace -ErrorAction Stop
 
