@@ -1,0 +1,1 @@
+from .opencv_build_ninja import OpencvBuildNinja
