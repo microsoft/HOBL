@@ -2,7 +2,9 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$WorkloadDrive = "",
+    [string]$ExpectedVolumeId = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -12,9 +14,9 @@ if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_teardown.log"
 
 # Refresh PATH from Machine+User environment so dotnet (installed via winget during prep)
 # is visible to this session. The HOBL RPC service started before prep ran, so the inherited
-# PATH is stale and does not include C:\Program Files\dotnet without this refresh.
+# PATH is stale and does not include the newly installed SDK without this refresh.
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-$dotnetDir = "C:\Program Files\dotnet"
+$dotnetDir = Join-Path $env:ProgramFiles "dotnet"
 if ((Test-Path "$dotnetDir\dotnet.exe") -and (";$env:Path;" -notlike "*;$dotnetDir;*")) {
     $env:Path = "$dotnetDir;$env:Path"
 }
@@ -50,9 +52,18 @@ function log {
 
 Set-Content -Path $logFile -encoding utf8 "-- net_aspire teardown started ($logSuffix version)"
 
-if (Test-Path "$scriptDrive\aspire") {
+$workload = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ExpectedVolumeId $ExpectedVolumeId
+$aspireDir = $workload.Checkout
+$dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
+if (-not $dotnetCmd) {
+    " ERROR - dotnet not found on PATH. Prep may not have completed." | log
+    Exit 1
+}
+$env:DOTNET_INSTALL_DIR = Split-Path -Parent $dotnetCmd.Source
+
+if (Test-Path $aspireDir) {
     "-- Cleaning Aspire build artifacts" | log
-    Set-Location $scriptDrive\aspire
+    Set-Location $aspireDir
     dotnet clean Aspire.slnx 2>&1 | Out-Null
     "   Clean completed" | log
 } else {

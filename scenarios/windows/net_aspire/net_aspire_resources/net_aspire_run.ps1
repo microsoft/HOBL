@@ -3,7 +3,9 @@
 
 param(
     [string]$logFile = "",
-    [string]$startTime = (Get-Date).ToString("o")
+    [string]$startTime = (Get-Date).ToString("o"),
+    [string]$WorkloadDrive = "",
+    [string]$ExpectedVolumeId = ""
 )
 
 # Require PowerShell > 7
@@ -53,12 +55,12 @@ $scriptDrive = Split-Path -Qualifier $PSScriptRoot
 
 # Refresh PATH from Machine+User environment so dotnet (installed via winget during prep)
 # is visible to this session. The HOBL RPC service started before prep ran, so the inherited
-# PATH is stale and does not include C:\Program Files\dotnet without this refresh.
+# PATH is stale and does not include the newly installed SDK without this refresh.
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 # Fallback: ensure the default dotnet install directory is on PATH even if the env var
 # was not updated (e.g. dotnet installed by a non-winget installer that did not update PATH).
-$dotnetDir = "C:\Program Files\dotnet"
+$dotnetDir = Join-Path $env:ProgramFiles "dotnet"
 if ((Test-Path "$dotnetDir\dotnet.exe") -and (";$env:Path;" -notlike "*;$dotnetDir;*")) {
     $env:Path = "$dotnetDir;$env:Path"
 }
@@ -75,7 +77,6 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_run.log" }
 $metricsFile = "$scriptDrive\hobl_data\net_aspire_results.csv"
 $traceFile = "$scriptDrive\hobl_data\net_aspire_results.trace"
-$aspireDir = "$scriptDrive\aspire"
 
 # Ensure log directory exists
 $logDir = Split-Path $logFile -Parent
@@ -104,6 +105,9 @@ function check {
 "-- net_aspire run started" | log
 Write-RunPhaseMarker "phase.run_prep.start"
 
+$workload = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ExpectedVolumeId $ExpectedVolumeId
+$aspireDir = $workload.Checkout
+
 # Change to aspire directory
 if (-not (Test-Path $aspireDir)) {
     " ERROR - Aspire directory not found: $aspireDir" | log
@@ -119,30 +123,16 @@ if (-not (Test-Path ".\Aspire.slnx")) {
     Exit 1
 }
 
-# ARM64 workaround: Redirect the Arcade SDK's runtime bootstrap to the system SDK.
-#
-# The Aspire repo uses Microsoft's Arcade SDK, which includes an MSBuild task called
-# InstallDotNetCore. This task runs DURING the build (not before it) and downloads
-# additional .NET runtimes into a local .dotnet directory (e.g. C:\aspire\.dotnet\).
-# The problem: those downloaded runtimes are x64-only, which causes hostpolicy.dll
-# load failures (HRESULT 0x800700C1 = bad image format) on ARM64 hosts.
-#
-# Setting DOTNET_INSTALL_DIR tells the Arcade SDK "the .NET install lives here" —
-# so instead of creating C:\aspire\.dotnet\ with x64 binaries, it points at
-# C:\Program Files\dotnet where the correct ARM64 SDK and runtimes were installed
-# during prep. The Arcade bootstrap sees the runtimes already exist and skips the
-# x64 download entirely.
-#
-# This must be set in every process because HOBL launches run in a separate shell
-# that doesn't inherit env vars set during prep.
-$env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
-"-- DOTNET_INSTALL_DIR set to '$($env:DOTNET_INSTALL_DIR)' (prevents Arcade SDK from downloading x64 runtimes)" | log
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
 if (-not $dotnetCmd) {
     " ERROR - dotnet not found on PATH. Prep may not have completed, or PATH was not refreshed." | log
     " ERROR - PATH: $env:Path" | log
     Exit 1
 }
+# Keep Arcade on the installed native SDK rather than its x64-only runtime bootstrap.
+# Each run is a new process and must set this independently of prep.
+$env:DOTNET_INSTALL_DIR = Split-Path -Parent $dotnetCmd.Source
+"-- DOTNET_INSTALL_DIR set to '$($env:DOTNET_INSTALL_DIR)' (prevents Arcade SDK from downloading x64 runtimes)" | log
 "-- dotnet on PATH: $($dotnetCmd.Source)" | log
 "-- Active SDK version: $(dotnet --version 2>&1)" | log
 "-- All installed SDKs:" | log
