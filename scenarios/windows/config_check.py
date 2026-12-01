@@ -34,6 +34,7 @@ class ConfigCheck(core.app_scenario.Scenario):
     Params.setOverride("global", "config_check", "0")
     Params.setOverride("global", "callback_test_begin", "")
     Params.setOverride("global", "callback_test_end", "")
+    Params.setOverride("global", "callback_data_ready", "")
     Params.setOverride("global", "tools", "")
 
     # Local parameters
