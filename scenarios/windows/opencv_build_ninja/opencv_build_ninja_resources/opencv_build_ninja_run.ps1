@@ -4,6 +4,20 @@
 param([string]$startTime = (Get-Date).ToString('o'))
 
 . (Join-Path $PSScriptRoot 'opencv_build_ninja_common.ps1')
+# Keep the same ETW provider, event payload and stage boundaries as opencv_build.
+Add-Type -TypeDefinition @'
+using System.Diagnostics.Tracing;
+[EventSource(Name = "HOBL-Scenario-Phases", Guid = "9f0f6e2e-8d06-4d2f-b8f5-6f1f2d5a1c01")]
+public sealed class HoblRunPhaseProvider : EventSource {
+    public static readonly HoblRunPhaseProvider Log = new HoblRunPhaseProvider();
+    [Event(1, Level = EventLevel.Informational)]
+    public void Phase(string marker, string scenario) { WriteEvent(1, marker, scenario); }
+}
+'@
+function Write-RunPhaseMarker([string]$marker) {
+    [HoblRunPhaseProvider]::Log.Phase($marker, 'opencv_build_ninja')
+}
+Write-RunPhaseMarker 'phase.run_prep.start'
 Assert-OpenCvSource
 Set-Location -LiteralPath $buildDir
 $cache = Get-Content -LiteralPath 'CMakeCache.txt'
@@ -19,9 +33,13 @@ $prefix = Join-Path $dataDir 'opencv_build_ninja'
 if ($LASTEXITCODE -ne 0) { throw " ERROR - Clean failed; see ${prefix}_clean.log" }
 
 # Match opencv_build on main: only the Release build is inside the wall-clock timer.
+Write-RunPhaseMarker 'phase.run_prep.end'
+Write-RunPhaseMarker 'phase.run_build.start'
 $duration = Measure-Command { & $cmake --build . --config Release *> "${prefix}_build.log" }
 if ($LASTEXITCODE -ne 0) { throw " ERROR - Build failed; see ${prefix}_build.log" }
 $seconds = [math]::Round($duration.TotalSeconds, 2)
+Write-RunPhaseMarker 'phase.run_build.end'
+Write-RunPhaseMarker 'phase.run_results.start'
 
 & $cmake --build . --target install --config Release *> "${prefix}_install.log"
 if ($LASTEXITCODE -ne 0) { throw " ERROR - Install failed; see ${prefix}_install.log" }
@@ -36,3 +54,4 @@ $trace = "${prefix}_results.trace"
 if (-not (Test-Path -LiteralPath $trace)) { Set-Content -LiteralPath $trace -Value 'Timestamp,opencv_build_time' -Encoding utf8 }
 $elapsed = ((Get-Date) - [datetime]$startTime).TotalSeconds
 Add-Content -LiteralPath $trace -Value "$elapsed,$seconds" -Encoding utf8
+Write-RunPhaseMarker 'phase.run_results.end'

@@ -29,5 +29,7 @@ under `hobl_bin\opencv_build_ninja_work`.
 
 The Windows LLVM job uses GNU-style Clang drivers and the Windows MSVC ABI,
 not `clang-cl`. On ARM64 it selects standard C++ template lookup for OpenCV
-4.10.0's NEON code. The comparison retains each platform's historical recipe:
+4.10.0's NEON code. On x64 the C compiler targets SSE4.1, required by the
+bundled WebP C kernels; use an SSE4.1-capable x64 device. The comparison
+retains each platform's historical recipe:
 the macOS control still builds examples, and is not a Mac Ninja measurement.

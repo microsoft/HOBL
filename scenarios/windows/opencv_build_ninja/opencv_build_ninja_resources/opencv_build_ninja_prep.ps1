@@ -31,6 +31,9 @@ $options = @(
 if ($arch -eq 'arm64') {
     # OpenCV 4.10's softfloat typedefs otherwise shadow Clang's NEON scalar types during delayed parsing.
     $options += '-DCMAKE_CXX_FLAGS=-fno-delayed-template-parsing'
+} else {
+    # Bundled WebP selects its SSE4.1 C kernels for the Windows x64 ABI even with the GNU Clang driver.
+    $options += '-DCMAKE_C_FLAGS=-msse4.1'
 }
 & $cmake --fresh -S $srcDir -B $buildDir -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" `
     "-DCMAKE_C_COMPILER=$clang" "-DCMAKE_CXX_COMPILER=$($tools['clang++'])" `
