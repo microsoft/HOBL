@@ -105,9 +105,6 @@ function log {
     }
 }
 Set-Content -Path $logFile -encoding utf8 "-- fast_api run started"
-$layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
-$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId; PythonVersion = $pythonVersion }
-if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
 Set-Location -LiteralPath $PSScriptRoot -ErrorAction Stop
 
 $pyenvPaths = @(
@@ -301,7 +298,7 @@ if (-not $WorkloadDrive) {
     }
 }
 
-$workload = & $layoutScript @layoutArgs
+$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive -ExpectedVolumeId $ExpectedVolumeId -PythonVersion $pythonVersion
 if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
 $reprep = "Remove this configuration's FastAPI marker (see hobl.log) from $scriptDrive\hobl_bin\prep_status on the DUT and re-run."
 if (-not (Test-Path -LiteralPath $workload.Checkout -PathType Container)) {

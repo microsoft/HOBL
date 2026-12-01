@@ -5,7 +5,9 @@ param(
     [string]$logFile = "",
     [string]$WorkloadDrive = "",
     [string]$ExpectedVolumeId = "",
-    [ValidatePattern('\Afast_api[0-9]+_drive_v2_[A-Z]_[a-f0-9-]{36}\.ready\z')][string]$PrepReceipt
+    # The host names the receipt; only accept a safe Windows basename here.
+    [ValidatePattern('\A(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\.)[a-zA-Z0-9_-]{1,249}\.ready\z')]
+    [string]$PrepReceipt
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot

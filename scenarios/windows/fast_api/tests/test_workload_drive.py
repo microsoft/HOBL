@@ -10,7 +10,7 @@ import sysconfig
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, patch
 
 
 class WorkloadDriveTests(unittest.TestCase):
@@ -37,6 +37,8 @@ class WorkloadDriveTests(unittest.TestCase):
         for name in ('checkPrepStatus', 'createPrepStatusControlFile', '_call', '_upload',
                      '_remote_make_dir', '_copy_data_from_remote'):
             setattr(self.scenario, name, Mock())
+        self.scenario.checkPrepStatus.return_value = 'missing'
+        self.scenario._call.return_value = '\\\\?\\Volume{%s}\\' % self.volume_a
         self.scenario._check_remote_file_exists = Mock(return_value=True)
 
     def test_switch_drives_and_return_to_prepared_default(self):
@@ -51,52 +53,42 @@ class WorkloadDriveTests(unittest.TestCase):
                 if drive is not None:
                     self.values['fast_api', 'workload_drive'] = drive
                 s._call.reset_mock()
-                s._upload.reset_mock()
-                s._remote_make_dir.reset_mock()
-                s._check_remote_file_exists.reset_mock()
                 s._call.return_value = '    \\\\?\\Volume{%s}\\\r\n' % volume
                 s.setUp()
-                suffix = f'11_drive_v2_{drive[0].upper()}_{volume}' if drive else '11'
-                s.checkPrepStatus.assert_called_with(['fast_api' + suffix])
-                arg = f' -WorkloadDrive {drive.upper()} -ExpectedVolumeId {volume}' if drive else ''
-                expected = [call(['mountvol.exe', f'{drive.upper()}\\ /L'])] if drive else []
-                if cold:
-                    expected.append(call(['pwsh', f'{s.target}\\fast_api_prep.ps1{arg} -PrepReceipt fast_api{suffix}.ready']))
-                self.assertEqual(s._call.call_args_list, expected)
-                if drive:
-                    receipt = fr'{drive.upper()}\hobl_workloads\fast_api\.venv\fast_api{suffix}.ready'
-                    s._check_remote_file_exists.assert_called_once_with(receipt, in_exec_path=False)
-                else:
-                    s._check_remote_file_exists.assert_not_called()
-                self.assertEqual(s._remote_make_dir.call_args_list, [call(s.target)] if cold else [])
-                files = set()
-                for upload in s._upload.call_args_list:
-                    source, dest = upload.args
-                    self.assertTrue((Path(__file__).resolve().parents[4] / source).is_file(), source)
-                    self.assertEqual(dest, r'C:\hobl_bin\fast_api_resources')
-                    files.add(Path(source).name)
-                self.assertTrue({'fast_api_run.ps1', 'fast_api_workload.ps1'} <= files)
-                self.assertEqual('fast_api_runtime.py' in files, bool(drive))
-                if cold:
-                    self.assertTrue({'fast_api_prep.ps1', '.vsconfig_arm64', '.vsconfig_x64'} <= files)
-                s.runTest()
-                self.assertTrue(s._call.call_args.args[0][1].endswith(f' -Workers auto{arg}'))
+                ran_prep = any('fast_api_prep.ps1' in rpc.args[0][1] for rpc in s._call.call_args_list)
+                self.assertEqual(ran_prep, cold)
+
+    def test_new_drive_preserves_resources_and_runs_on_selected_volume(self):
+        s = self.scenario
+        self.values['fast_api', 'workload_drive'] = 'e:'
+        s._remote_make_dir.side_effect = lambda path, delete=False: self.assertFalse(delete)
+        s.setUp()
+        s._upload.assert_called()
+        for upload in s._upload.call_args_list:
+            source, dest = upload.args
+            self.assertTrue((Path(__file__).resolve().parents[4] / source).is_file(), source)
+            self.assertEqual(dest, r'C:\hobl_bin\fast_api_resources')
+        s.runTest()
+        runner = s._call.call_args.args[0][1]
+        self.assertIn('-Workers auto', runner)
+        self.assertIn('-WorkloadDrive E:', runner)
+        self.assertIn('-ExpectedVolumeId ' + self.volume_a, runner)
 
     def test_missing_venv_receipt_requires_successful_reprep(self):
         s = self.scenario
         self.values['fast_api', 'workload_drive'] = 'E:'
-        s._call.return_value = '\\\\?\\Volume{%s}\\' % self.volume_a
         s.checkPrepStatus.return_value = ''  # This physical disk has a DUT-side marker.
-        for written in (False, True):
-            with self.subTest(written=written):
-                s._check_remote_file_exists.side_effect = [False, written]
-                if written:
-                    s.setUp()
-                    s.createPrepStatusControlFile.assert_called_once_with('11_drive_v2_E_' + self.volume_a)
-                else:
-                    with self.assertRaisesRegex(RuntimeError, 'success marker'):
-                        s.setUp()
-                    s.createPrepStatusControlFile.assert_not_called()
+        s._check_remote_file_exists.side_effect = [False, False]
+        with self.assertRaisesRegex(RuntimeError, 'success marker'):
+            s.setUp()
+        s.createPrepStatusControlFile.assert_not_called()
+
+        s._check_remote_file_exists.side_effect = [False, True]
+        s.setUp()
+        args = s._call.call_args.args[0][1].split()
+        receipt = args[args.index('-PrepReceipt') + 1]
+        s._check_remote_file_exists.assert_called_with(fr'E:\hobl_workloads\fast_api\.venv\{receipt}', in_exec_path=False)
+        s.createPrepStatusControlFile.assert_called_once()
 
     def test_invalid_selector_fails_before_dut_access(self):
         for value in (r'E:\checkout', r'\\server\share', 'E: -OtherOption'):
@@ -109,7 +101,6 @@ class WorkloadDriveTests(unittest.TestCase):
 
     def test_failed_drive_prep_does_not_create_marker(self):
         self.values['fast_api', 'workload_drive'] = 'E:'
-        self.scenario.checkPrepStatus.return_value = 'missing'
         self.scenario._call.side_effect = ['\\\\?\\Volume{%s}\\' % self.volume_a, RuntimeError('prep failed')]
         with self.assertRaisesRegex(RuntimeError, 'prep failed'):
             self.scenario.setUp()

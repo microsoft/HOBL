@@ -16,6 +16,14 @@ function Assert-Rejected([scriptblock]$Action, [string]$Expected) {
     if (-not $failure.Contains($Expected)) { throw " ERROR - Expected '$Expected', got '$failure'." }
 }
 
+# Exercise the real parameter binder without running machine prep.
+$prep = Get-Command (Join-Path $PSScriptRoot '..\fast_api_resources\fast_api_prep.ps1')
+$bind = [scriptblock]::Create($prep.ScriptBlock.Ast.ParamBlock.Extent.Text)
+& $bind -PrepReceipt 'next-layout.ready'
+foreach ($invalid in '..\other.ready', 'E:\other.ready', 'other.ready:stream', 'NUL.ready', 'other.txt') {
+    Assert-Rejected { & $bind -PrepReceipt $invalid } 'PrepReceipt'
+}
+
 $before = @{}
 foreach ($name in 'UV_CACHE_DIR', 'TEMP', 'TMP', 'TMPDIR', 'PYTHONHOME', 'PYTHONPATH') {
     $before[$name] = [Environment]::GetEnvironmentVariable($name)
