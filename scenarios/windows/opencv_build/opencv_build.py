@@ -8,26 +8,26 @@
 import logging
 import core.app_scenario
 from core.parameters import Params
-from scenarios.common.opencv_resources.versions import measurements, prepared_commit, selected_versions
+from scenarios.common.opencv_resources.results import defaults, hobl_commit, measure, settings
+from scenarios.common.opencv_resources.versions import prepared_group
 from datetime import datetime
 
 class OpencvBuild(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "8"
+    prep_version = "9"
     resources = module + "_resources"
 
 
     # Set default parameters
-    Params.setDefault(module, 'loops', '1')
-    Params.setDefault(module, 'opencv_version', 'both', desc='both (4.x and 5.x), one branch, a release, or a full commit SHA')
+    defaults(Params, module, windows=True)
 
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
-        self.loops = int(Params.get(self.module, 'loops'))
-        versions = selected_versions(Params.get(self.module, 'opencv_version'))
+        self.config = settings(lambda key: Params.get(self.module, key), windows=True)
+        self.revision = hobl_commit(Params.get(self.module, 'hobl_commit'))
 
         self.target = f"{self.dut_exec_path}\\{self.resources}"
 
@@ -38,7 +38,8 @@ class OpencvBuild(core.app_scenario.Scenario):
             # Copy over resources to DUT
             logging.info(f"Uploading test files to {self.target}")
             self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", self.dut_exec_path)
-            self._upload(r"scenarios\common\opencv_resources\prepare.cmake", self.target, check_modified=False)
+            for name in ('prepare.cmake', 'recipes.cmake', 'inventory.cmake'):
+                self._upload(rf"scenarios\common\opencv_resources\{name}", self.target, check_modified=False)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
@@ -48,10 +49,12 @@ class OpencvBuild(core.app_scenario.Scenario):
                 self._copy_data_from_remote(self.result_dir)
             self.createPrepStatusControlFile(self.prep_version)
 
-        self.revisions = {}
-        for version in versions:
-            output = self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_prep.ps1" -OpenCVVersion {version}'])
-            self.revisions[version] = prepared_commit(output)
+        c = self.config
+        self.groups = {}
+        for version in c['versions']:
+            args = f"-OpenCVVersion {version} -BuildConfig {c['build_config']} -BuildTool {c['build_tool']} -Compiler {c['compiler']}"
+            output = self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_prep.ps1" {args}'])
+            self.groups[version] = prepared_group(output)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
@@ -59,12 +62,15 @@ class OpencvBuild(core.app_scenario.Scenario):
 
     def runTest(self):
         start_time = datetime.now().astimezone().isoformat()
-        for version, commit, loop, suffix in measurements(self.revisions, self.loops):
-            logging.info(f"Building OpenCV {version} at {commit}, loop {loop}")
-            args = f'-OpenCVVersion {version} -Commit {commit} -Loop {loop} -startTime {start_time}'
-            if suffix:
-                args += f' -Suffix {suffix}'
-            self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_run.ps1" {args}'], timeout=3600)
+
+        def invoke(ref, group, phase, loop):
+            args = (f"-OpenCVVersion {ref} -Commit {group['opencv_commit']} -Group {group['group']} "
+                    f"-Phase {phase} -Loop {loop} -StartTime {start_time}")
+            return self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_run.ps1" {args}'],
+                              timeout=3600, expected_exit_code="")
+
+        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.revision,
+                self.config, self.groups, invoke)
 
     def tearDown(self):
         logging.info("Performing teardown.")

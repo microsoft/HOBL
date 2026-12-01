@@ -8,25 +8,25 @@
 import logging
 import core.app_scenario
 from core.parameters import Params
-from scenarios.common.opencv_resources.versions import measurements, prepared_commit, selected_versions
+from scenarios.common.opencv_resources.results import defaults, hobl_commit, measure, settings
+from scenarios.common.opencv_resources.versions import prepared_group
 
 class MacOpencvBuild(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "8"
+    prep_version = "9"
     resources = module + "_resources"
 
 
     # Set default parameters
-    Params.setDefault(module, 'loops', '1')
-    Params.setDefault(module, 'opencv_version', 'both', desc='both (4.x and 5.x), one branch, a release, or a full commit SHA')
+    defaults(Params, module, windows=False)
 
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
-        self.loops = int(Params.get(self.module, 'loops'))
-        versions = selected_versions(Params.get(self.module, 'opencv_version'))
+        self.config = settings(lambda key: Params.get(self.module, key), windows=False)
+        self.revision = hobl_commit(Params.get(self.module, 'hobl_commit'))
 
         self.target = f"{self.dut_exec_path}/{self.resources}"
 
@@ -41,7 +41,8 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             # Copy over resources to DUT
             logging.info(f"Uploading test files to {self.target}")
             self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
-            self._upload(r"scenarios\common\opencv_resources\prepare.cmake", self.target, check_modified=False)
+            for name in ('prepare.cmake', 'recipes.cmake', 'inventory.cmake'):
+                self._upload(rf"scenarios\common\opencv_resources\{name}", self.target, check_modified=False)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
@@ -51,19 +52,25 @@ class MacOpencvBuild(core.app_scenario.Scenario):
                 self._copy_data_from_remote(self.result_dir)
             self.createPrepStatusControlFile(self.prep_version)
 
-        self.revisions = {}
-        for version in versions:
-            output = self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {version}'])
-            self.revisions[version] = prepared_commit(output)
+        c = self.config
+        self.groups = {}
+        for version in c['versions']:
+            args = f"{version} {c['build_config']} {c['build_tool']} {c['compiler']}"
+            output = self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}'])
+            self.groups[version] = prepared_group(output)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
 
 
     def runTest(self):
-        for version, commit, loop, suffix in measurements(self.revisions, self.loops):
-            logging.info(f"Building OpenCV {version} at {commit}, loop {loop}")
-            self._call(["zsh", f'"{self.target}/{self.module}_run.sh" {version} {commit} {loop} {suffix}'.rstrip()])
+        def invoke(ref, group, phase, loop):
+            args = f"{ref} {group['opencv_commit']} {group['group']} {phase} {loop}"
+            return self._call(["zsh", f'"{self.target}/{self.module}_run.sh" {args}'],
+                              timeout=3600, expected_exit_code="")
+
+        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.revision,
+                self.config, self.groups, invoke)
 
 
     def tearDown(self):

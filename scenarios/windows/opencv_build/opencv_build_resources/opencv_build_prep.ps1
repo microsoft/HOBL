@@ -3,8 +3,22 @@
 
 param(
     [string]$logFile = "",
-    [string]$OpenCVVersion
+    [string]$OpenCVVersion,
+    [ValidateSet('compare', 'legacy')][string]$BuildConfig = 'compare',
+    [ValidateSet('ninja', 'msbuild')][string]$BuildTool = 'ninja',
+    [ValidateSet('clang-cl', 'msvc')][string]$Compiler = 'clang-cl'
 )
+
+if ($OpenCVVersion) {
+    $ErrorActionPreference = 'Stop'
+    $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+    . (Join-Path $PSScriptRoot 'opencv_build_env.ps1')
+    $jobs = if ($BuildConfig -eq 'legacy') { 'default' } else { [Environment]::ProcessorCount }
+    cmake "-DVERSION_LABEL=$OpenCVVersion" "-DBUILD_CONFIG=$BuildConfig" "-DBUILD_TOOL=$BuildTool" `
+        "-DCOMPILER=$Compiler" "-DARCH=$nativeArch" "-DJOBS=$jobs" -P (Join-Path $PSScriptRoot 'prepare.cmake')
+    if ($LASTEXITCODE -ne 0) { throw " ERROR - OpenCV setup failed: $OpenCVVersion/$BuildConfig/$BuildTool/$Compiler/$nativeArch" }
+    exit 0
+}
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
 if (-not (Test-Path "$scriptDrive\hobl_data")) {
@@ -16,14 +30,6 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\opencv_prep.log" }
-
-if ($OpenCVVersion) {
-    $ErrorActionPreference = 'Stop'
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    cmake "-DVERSION_LABEL=$OpenCVVersion" -P (Join-Path $PSScriptRoot 'prepare.cmake')
-    if ($LASTEXITCODE -ne 0) { throw " ERROR - OpenCV setup failed for $OpenCVVersion." }
-    exit 0
-}
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 

@@ -1,7 +1,12 @@
-# macOS OpenCV build
+# macOS OpenCV Release build
 
-This scenario times the Release `make` build with examples enabled. It builds `4.x` and
-`5.x` separately by default. To reproduce the historical source, append
-`mac_opencv_build:opencv_version=4.10.0` to the HOBL invocation.
-See the [shared selection and result guide](../../windows/opencv_build/README.md#choose-the-source-windows-and-macos)
-for branch refresh, commit replay, result filenames and comparison limits.
+This scenario defaults to Ninja + Apple Clang and the shared Windows/macOS
+`compare` recipe. See the [common operator guide](../../windows/opencv_build/README.md)
+for source pins, independent compiler/generator selection, per-loop data,
+report naming and Excel summaries. To replay the historical Mac workload:
+
+```text
+mac_opencv_build:opencv_version=4.10.0 mac_opencv_build:build_config=legacy mac_opencv_build:build_tool=make mac_opencv_build:compiler=apple-clang
+```
+
+The historical Make result is a separate configuration from a Ninja build.

@@ -23,9 +23,14 @@ def prepared_commit(output):
     return commits[0]
 
 
-def measurements(revisions, loops):
-    for loop in range(1, loops + 1):
-        for version, commit in revisions.items():
-            # Keep the canonical result filename for a single-version, single-loop job.
-            suffix = '' if len(revisions) == loops == 1 else f'_{version}_loop{loop}'
-            yield version, commit, loop, suffix
+def prepared_group(output):
+    def field(name, pattern):
+        values = re.findall(rf'^HOBL_OPENCV_{name}=({pattern})\r?$', output, re.MULTILINE)
+        if len(values) != 1:
+            raise ValueError(f'OpenCV setup did not report exactly one {name}.')
+        return values[0]
+
+    return dict(opencv_commit=prepared_commit(output), group=field('GROUP', '[0-9a-f]{16}'),
+                workload_id=field('WORKLOAD', '[0-9a-f]{64}'), architecture=field('ARCH', 'x64|arm64|x86_64'),
+                device_hostname=field('HOST', r'[^\r\n]+'), parallel_jobs=field('JOBS', 'default|[1-9][0-9]*'),
+                c_compiler=field('CC', r'[^\r\n]+'), cxx_compiler=field('CXX', r'[^\r\n]+'))

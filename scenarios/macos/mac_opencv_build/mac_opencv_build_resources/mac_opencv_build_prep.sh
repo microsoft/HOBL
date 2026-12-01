@@ -7,19 +7,20 @@ BIN_DIR="/Users/Shared/hobl_bin"
 export SUDO_ASKPASS=$BIN_DIR/get_password.sh
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_opencv_build_prep.log"
-mkdir -p "$LOG_DIR"
-
-if [ "$#" -eq 1 ]; then
+if [ "$#" -gt 0 ]; then
+    if [ "$#" -ne 4 ]; then echo "Expected version, recipe, build tool and compiler" >&2; exit 1; fi
     source ~/.zprofile || exit 1
     export PYENV_VERSION=3.12.10
-    FFMPEG6_PREFIX="$(/opt/homebrew/bin/brew --prefix ffmpeg@6)" || exit 1
-    if [ ! -d "$FFMPEG6_PREFIX/lib/pkgconfig" ]; then
-        echo " ERROR - ffmpeg@6 pkg-config directory not found" >&2
-        exit 1
+    if [ "$2" = legacy ]; then
+        FFMPEG6_PREFIX="$(/opt/homebrew/bin/brew --prefix ffmpeg@6)" || exit 1
+        [ -d "$FFMPEG6_PREFIX/lib/pkgconfig" ] || { echo "Missing ffmpeg@6 pkg-config directory" >&2; exit 1; }
+        export PKG_CONFIG_PATH="$FFMPEG6_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+        pkg-config --modversion libavcodec || exit 1
     fi
-    export PKG_CONFIG_PATH="$FFMPEG6_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
-    pkg-config --modversion libavcodec || exit 1
-    exec cmake "-DVERSION_LABEL=$1" -P "$(dirname "$0")/prepare.cmake"
+    mkdir -p "$LOG_DIR" || exit 1
+    jobs=$(sysctl -n hw.ncpu) || exit 1
+    exec cmake "-DVERSION_LABEL=$1" "-DBUILD_CONFIG=$2" "-DBUILD_TOOL=$3" "-DCOMPILER=$4" \
+        "-DARCH=$(uname -m)" "-DJOBS=$jobs" -P "$(dirname "$0")/prepare.cmake"
 fi
 
 log() {
@@ -155,8 +156,8 @@ fi
 log "✓ Python version confirmed: $PYTHON_VERSION"
 
 log "-- Installing CMake and FFmpeg 6"
-brew install cmake ffmpeg@6
-check_status "CMake and FFmpeg 6 installation"
+brew install cmake ninja ffmpeg@6
+check_status "CMake, Ninja and FFmpeg 6 installation"
 check_command "cmake" || exit 1
 
 log ""
