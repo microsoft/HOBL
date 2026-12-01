@@ -1,10 +1,10 @@
 [
     {
-        "author": "jewilder",
-        "capture_device": "Surface Laptop 7 15in,  light theme, 150% scaling",
+        "author": "dasashu",
+        "capture_device": "HP Omnibook X",
         "children": [],
-        "create_date": "2025-02-15",
-        "description": "Browse Google Images for London",
+        "create_date": "2026-10-15",
+        "description": "Bidirectional Scroll",
         "enabled": true,
         "id": "U015LL",
         "type": "Information"
@@ -12,7 +12,7 @@
     {
         "children": [],
         "delay": "0.0",
-        "description": "",
+        "description": "No of scroll up",
         "enabled": true,
         "id": "1U94R68",
         "name": "[up_count]",
@@ -23,7 +23,7 @@
     {
         "children": [],
         "delay": "0.0",
-        "description": "",
+        "description": "Number of scroll down",
         "enabled": true,
         "id": "1U94RJ3",
         "name": "[down_count]",
