@@ -68,8 +68,10 @@ version executable. Check that the resolved workspace paths are on `E:` for
 ReFS, or on `C:` with `-ExpectedFileSystem NTFS` for the control. On
 macOS record the mounted volume and filesystem for the actual source and
 build paths (e.g. `df` and `diskutil info`) and confirm APFS before reporting.
-Keep internal job/archive links in the authorized lab tracker; publish only
-approved references.
+Keep individual measurements, summaries, comparisons, job IDs and result
+artifacts in the authorized internal lab tracker. Public PRs document the
+scenario and procedure only; do not post test data, logs, screenshots or
+internal result links in PR descriptions, comments, commits or attachments.
 
 ### Ninja job prerequisites
 
