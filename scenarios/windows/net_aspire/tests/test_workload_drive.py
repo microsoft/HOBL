@@ -3,10 +3,13 @@
 
 """Exercise drive selection without RPC, installers, or a lab DUT."""
 import importlib.util
+import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -140,6 +143,57 @@ class WorkloadDriveTests(unittest.TestCase):
         result = subprocess.run([shutil.which('pwsh'), '-NoProfile', '-File', str(script)],
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        if shutil.which('git'):
+            line = next(line for line in result.stdout.splitlines()
+                        if line.startswith('SELECTED_CLONE_ARGUMENTS='))
+            self._assert_long_path_clone(json.loads(line.split('=', 1)[1]))
+
+    def _assert_long_path_clone(self, clone_args):
+        temp = tempfile.TemporaryDirectory(prefix='hobl-aspire-path-', dir='\\\\?\\' + tempfile.gettempdir())
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name.removeprefix('\\\\?\\'))
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=str(root / 'gitconfig'),
+                   GIT_CONFIG_COUNT='0', GIT_TERMINAL_PROMPT='0')
+        (root / 'gitconfig').write_text('', encoding='utf-8')
+
+        def git(*args):
+            result = subprocess.run([shutil.which('git'), *map(str, args)], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout.strip()
+
+        upstream = root / 'upstream'
+        git('init', '--quiet', '--initial-branch=main', upstream)
+        git('-C', upstream, 'config', 'user.name', 'HOBL test')
+        git('-C', upstream, 'config', 'user.email', 'hobl-test@example.invalid')
+        git('-C', upstream, 'config', 'core.longpaths', 'true')
+        relative = Path('snapshots') / ('snapshot-' + 'x' * 170 + '.txt')
+        (upstream / relative.parent).mkdir()
+        Path('\\\\?\\' + str(upstream / relative)).write_text('pinned snapshot', encoding='utf-8')
+        git('-C', upstream, 'add', '.')
+        git('-C', upstream, 'commit', '--quiet', '-m', 'Pinned snapshot')
+        git('-C', upstream, 'tag', 'v9.4.2')
+        (upstream / 'main-only.txt').write_text('Not part of the workload tag', encoding='utf-8')
+        git('-C', upstream, 'add', '.')
+        git('-C', upstream, 'commit', '--quiet', '-m', 'Newer main')
+
+        target = root / ('nested-' + 'x' * 40) / 'hobl_workloads' / 'net_aspire' / 'aspire'
+        self.assertGreater(len(str(target / relative)), 260)
+        control = subprocess.run([shutil.which('git'), 'clone', str(upstream), str(target) + '-control'],
+                                 cwd=root, env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(control.returncode, 0)
+        self.assertIn('Filename too long', control.stderr)
+        clone_args[-2:] = [str(upstream), str(target)]
+        git(*clone_args)
+        git('-C', target, 'checkout', 'v9.4.2')
+        self.assertEqual(git('-C', target, 'rev-parse', 'HEAD'),
+                         git('-C', upstream, 'rev-parse', 'v9.4.2'))
+        self.assertEqual(git('-C', target, 'ls-tree', '-r', 'HEAD'),
+                         git('-C', upstream, 'ls-tree', '-r', 'v9.4.2'))
+        self.assertEqual(git('-C', target, 'config', '--local', '--get', 'core.longpaths'), 'true')
+        self.assertEqual(Path('\\\\?\\' + str(target / relative)).read_text(encoding='utf-8'),
+                         'pinned snapshot')
 
 
 if __name__ == '__main__':

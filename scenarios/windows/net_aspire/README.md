@@ -32,6 +32,10 @@ inside the checkout. Selecting a new or reformatted volume triggers prep without
 invalidating the existing default-drive prep. Run and teardown use the same paths;
 teardown preserves the checkout and caches. A missing, changed or unwritable volume
 fails explicitly instead of falling back to another drive.
+Selected-drive prep enables repository-local Git long-path support and keeps the
+original clone-then-checkout flow and `v9.4.2` tag. If an earlier failed clone left
+an incomplete checkout, rename that checkout to keep a backup before retrying prep;
+prep never force-resets it.
 Omit `workload_drive` to retain the original `<script drive>\aspire` checkout,
 environment/cache defaults and prep marker. No global prep-version bump is needed.
 macOS is unchanged.

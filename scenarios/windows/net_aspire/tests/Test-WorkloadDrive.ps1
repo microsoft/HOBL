@@ -23,6 +23,9 @@ function Reset-State {
         CrossVolume = ""
         Unwritable = $false
         FailBuild = $false
+        RepoExists = $false
+        CloneExitCode = 0
+        CheckoutExitCode = 0
         Location = ""
         Created = [Collections.Generic.List[string]]::new()
         Removed = [Collections.Generic.List[string]]::new()
@@ -49,6 +52,7 @@ function Get-Volume {
 }
 function Test-Path {
     [CmdletBinding()] param([string]$Path, [string]$LiteralPath, [string]$PathType)
+    if ($LiteralPath -like "*\aspire\.git") { return $global:HoblAspireDriveTest.RepoExists }
     return $true
 }
 function Get-Item {
@@ -106,7 +110,14 @@ function Stop-Process { throw " ERROR - A test must never terminate a real proce
 function winget { $global:LASTEXITCODE = 0 }
 function git {
     $global:HoblAspireDriveTest.Commands.Add(@{ Tool = "git"; Args = @($args) })
-    $global:LASTEXITCODE = 0
+    $global:LASTEXITCODE = switch ($args[0]) {
+        "clone" {
+            $global:HoblAspireDriveTest.RepoExists = $true
+            $global:HoblAspireDriveTest.CloneExitCode
+        }
+        "checkout" { $global:HoblAspireDriveTest.CheckoutExitCode }
+        default { 0 }
+    }
 }
 function dotnet {
     $global:HoblAspireDriveTest.Commands.Add(@{
@@ -181,6 +192,11 @@ try {
         $commands = $global:HoblAspireDriveTest.Commands
         $clone = @($commands | Where-Object { $_.Tool -eq "git" -and $_.Args[0] -eq "clone" })
         Assert ($clone.Count -eq 1 -and $clone[0].Args[-1] -eq $checkout) "Prep cloned to the wrong drive."
+        if ($selected) {
+            Write-Output ("SELECTED_CLONE_ARGUMENTS=" + ($clone[0].Args | ConvertTo-Json -Compress))
+        } else {
+            Assert ($clone[0].Args.Count -eq 3) "Default clone command changed."
+        }
         $builds = @($commands | Where-Object { $_.Tool -eq "dotnet" -and $_.Args[0] -in "clean", "restore", "build" })
         Assert ($builds.Count -eq 6) "Prep/run/teardown did not execute all build phases."
         foreach ($command in $builds) {
@@ -206,6 +222,28 @@ try {
     & (Join-Path $resources "net_aspire_prep.ps1") -WorkloadDrive "E:" -PrepReceipt $receipt -logFile (Join-Path $testDir "failed-prep.log")
     Assert ($LASTEXITCODE -ne 0) "Failed prep was reported as successful."
     Assert (-not $global:HoblAspireDriveTest.Writes.ContainsKey("E:\hobl_workloads\net_aspire\aspire\$receipt")) "Failed prep wrote a success receipt."
+
+    foreach ($failure in @("clone", "existing-checkout")) {
+        Reset-State
+        if ($failure -eq "clone") {
+            $global:HoblAspireDriveTest.CloneExitCode = 128
+        } else {
+            $global:HoblAspireDriveTest.RepoExists = $true
+            $global:HoblAspireDriveTest.CheckoutExitCode = 1
+        }
+        & (Join-Path $resources "net_aspire_prep.ps1") -WorkloadDrive "E:" -PrepReceipt $receipt -logFile (Join-Path $testDir "$failure.log")
+        Assert ($LASTEXITCODE -ne 0) "Failed $failure was reported as successful."
+        $commands = $global:HoblAspireDriveTest.Commands
+        Assert (@($commands | Where-Object { $_.Tool -eq "dotnet" -and $_.Args[0] -in "restore", "build" }).Count -eq 0) "Failed $failure continued to build."
+        Assert (-not $global:HoblAspireDriveTest.Writes.ContainsKey("E:\hobl_workloads\net_aspire\aspire\$receipt")) "Failed $failure wrote a success receipt."
+        if ($failure -eq "clone") {
+            Assert (@($commands | Where-Object { $_.Args[0] -eq "checkout" }).Count -eq 0) "Failed clone was treated as an existing repository."
+        } else {
+            $config = @($commands | Where-Object { $_.Args -contains "core.longpaths" })
+            Assert ($config.Count -eq 1 -and $config[0].Args -contains "--local") "Existing checkout did not enable repository-local long paths."
+        }
+        Assert (@($commands | Where-Object { $_.Args -contains "--force" -or $_.Args[0] -in "reset", "clean" }).Count -eq 0) "Failed checkout was destructively reset."
+    }
     Write-Host "Workload-drive helper and lifecycle tests passed."
 } finally {
     foreach ($name in $envNames) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name], "Process") }

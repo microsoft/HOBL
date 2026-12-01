@@ -193,13 +193,34 @@ check($lastexitcode)
 # Clone and checkout Aspire repo
 # -------------------------------------------------------------------
 "-- Cloning dotnet/aspire repository" | log
-git clone https://github.com/dotnet/aspire.git $aspireDir
-checkGitClone $lastexitcode $aspireDir
+if ($WorkloadDrive) {
+    if (Test-Path -LiteralPath "$aspireDir\.git") {
+        "-- Reusing Aspire repository at: $aspireDir" | log
+        git -C $aspireDir config --local core.longpaths true
+        check($lastexitcode)
+    } else {
+        git clone --config core.longpaths=true https://github.com/dotnet/aspire.git $aspireDir
+        $cloneExitCode = $lastexitcode
+        if ($cloneExitCode -ne 0) {
+            " ERROR - Aspire clone failed at: $aspireDir" | log
+            " ERROR - If a partial checkout was created, preserve or rename it before re-running prep." | log
+            Exit $cloneExitCode
+        }
+    }
+} else {
+    git clone https://github.com/dotnet/aspire.git $aspireDir
+    checkGitClone $lastexitcode $aspireDir
+}
 
 "-- Checking out tag v9.4.2" | log
 checkSetLocation $aspireDir
 git checkout v9.4.2
-check($lastexitcode)
+$checkoutExitCode = $lastexitcode
+if ($checkoutExitCode -ne 0 -and $WorkloadDrive) {
+    " ERROR - Aspire checkout failed at: $aspireDir" | log
+    " ERROR - If this is an incomplete clone from a failed prep, rename the directory to keep a backup and re-run prep." | log
+}
+check($checkoutExitCode)
 
 # -------------------------------------------------------------------
 # ARM64 workaround: remove incompatible .NET Core 2.0.9 runtime
