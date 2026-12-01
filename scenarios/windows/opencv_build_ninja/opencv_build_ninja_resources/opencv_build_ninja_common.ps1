@@ -23,10 +23,18 @@ if ($WorkspaceFileSystem) {
 $opencvCommit = '71d3237a093b60a27601c20e9ee6c3e52154e8b1' # OpenCV 4.10.0
 if (-not (Test-Path -LiteralPath $dataDir -PathType Container)) { throw " ERROR - No HOBL data directory: $dataDir" }
 
-# The prep and timed run are separate RPC processes. Preserve the selected LLVM
-# and CMake paths before loading VS's headers, libraries and Windows SDK.
-$cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop).Source
-$clang = (Get-Command clang.exe -CommandType Application -ErrorAction Stop).Source
+# A long-lived RPC host can predate a tool installation. Keep explicit process
+# paths first, then consult the installed PATHs and standard tool locations.
+$toolPaths = @(
+    $env:Path
+    [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    [Environment]::GetEnvironmentVariable('Path', 'User')
+    (Join-Path $env:ProgramFiles 'CMake\bin')
+    (Join-Path $env:ProgramFiles 'LLVM\bin')
+)
+$env:Path = ($toolPaths -split ';' | Where-Object { $_ } | Select-Object -Unique) -join ';'
+$cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$clang = (Get-Command clang.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $llvmBin = Split-Path $clang
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $component = if ($arch -eq 'arm64') { 'ARM64' } else { 'x86.x64' }
@@ -36,7 +44,7 @@ $env:Path += ';' + (Split-Path $vswhere)
 Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll') -ErrorAction Stop
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-no_logo -arch=$arch -host_arch=$arch"
 $env:Path = "$llvmBin;$env:Path"
-$ninja = (Get-Command ninja.exe -CommandType Application -ErrorAction Stop).Source
+$ninja = (Get-Command ninja.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $triple = & $clang -dumpmachine
 if ($LASTEXITCODE -ne 0 -or $triple -notmatch "^${targetCPU}-[^\s]*windows-msvc") {
     throw " ERROR - Expected native Windows $arch LLVM; $clang reports '$triple'."

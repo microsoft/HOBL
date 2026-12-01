@@ -51,10 +51,13 @@ class OpencvBuild(core.app_scenario.Scenario):
         self.target = f"{upload_dir}\\{self.resources}"
 
         if filesystem:
-            audit_script = f"{self.target}\\Get-OpenCvWorkspaceVolume.ps1"
+            auditor = Path(__file__).resolve().parents[1] / 'opencv_build_ninja' / 'Get-OpenCvWorkspaceVolume.ps1'
+            audit_script = f"{self.target}\\{auditor.name}"
             ready = (self._check_remote_file_exists(f"prep_status\\{self.module}{marker}") and
                      self._check_remote_file_exists(audit_script, in_exec_path=False))
             if ready:
+                # The build cache can outlive the host revision of its read-only workspace check.
+                self._upload(str(auditor), self.target, check_modified=False)
                 status = self._call(["pwsh", f'-NoProfile -File "{audit_script}" -Scenario {self.module} '
                                       f'-ExpectedFileSystem {filesystem} -CheckPrepared']).strip()
                 if status not in ('ready', 'missing'):
@@ -72,7 +75,6 @@ class OpencvBuild(core.app_scenario.Scenario):
                 self._remote_make_dir(upload_dir)
             self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", upload_dir)
             if filesystem:
-                auditor = Path(__file__).resolve().parents[1] / 'opencv_build_ninja' / 'Get-OpenCvWorkspaceVolume.ps1'
                 self._upload(str(auditor), self.target, check_modified=False)
 
             # Excute prep script

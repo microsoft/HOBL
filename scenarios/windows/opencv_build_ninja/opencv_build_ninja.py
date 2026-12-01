@@ -8,6 +8,6 @@ from scenarios.windows.opencv_build.opencv_build import OpencvBuild
 class OpencvBuildNinja(OpencvBuild):
     module = __module__.split('.')[-1]
     resources = module + '_resources'
-    prep_version = '1'
+    prep_version = '2'
 
     Params.setDefault(module, 'loops', '1')

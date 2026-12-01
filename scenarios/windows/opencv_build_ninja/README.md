@@ -66,8 +66,10 @@ internal result links in PR descriptions, comments, commits or attachments.
 
 Git, PowerShell 7, CMake 4.1.1, Ninja, a VS 2022
 native C++ installation with the Windows SDK, and an approved native LLVM
-distribution for the DUT. Make CMake and LLVM's `bin` visible on the HOBL
-execution account's PATH. Supply `clang.exe`, `clang++.exe`, `lld-link.exe`,
+distribution for the DUT. Prep and run prefer the HOBL process's existing
+PATH, then search the machine and execution account's persisted PATH and the
+standard `CMake\bin` and `LLVM\bin` directories under Program Files.
+Supply `clang.exe`, `clang++.exe`, `lld-link.exe`,
 `llvm-ar.exe` and `llvm-ranlib.exe` from the same LLVM distribution. Ninja can
 also come from the VS developer environment. Prep fetches the OpenCV tag and
 its normal configuration dependencies; it does not install compilers or change

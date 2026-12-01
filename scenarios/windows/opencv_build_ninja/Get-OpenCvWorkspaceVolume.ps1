@@ -16,7 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 function Get-BackingVolume([string]$Path) {
     # Resolve each component: a real file below a junction is not itself a link.
-    $item = Get-Item -LiteralPath $Path
+    $item = Get-Item -LiteralPath $Path -Force
     $root = [IO.Path]::GetPathRoot($item.FullName)
     if ($root -notmatch '^[A-Za-z]:\\$') { throw " ERROR - Expected a local drive path: $Path" }
     $actual = $root
