@@ -5,7 +5,8 @@ param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
     [string]$Workers = "auto",
-    [string]$WorkloadDrive = ""
+    [string]$WorkloadDrive = "",
+    [string]$ExpectedVolumeId = ""
 )
 # Require PowerShell > 7
 $required = [version]"7.0"
@@ -104,8 +105,10 @@ function log {
     }
 }
 Set-Content -Path $logFile -encoding utf8 "-- fast_api run started"
-$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive
-if (-not $workload) { throw " ERROR - Could not load FastAPI workload paths from $PSScriptRoot." }
+$layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
+$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId }
+if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
+Set-Location -LiteralPath $PSScriptRoot -ErrorAction Stop
 
 # Fix Windows Store Python PATH issue by prioritizing pyenv paths permanently
 "Optimizing Python PATH priority permanently..." | log
@@ -298,13 +301,6 @@ foreach ($cmd in @('pyenv', 'python')) {
     "Found ${cmd}: $($resolved.Source)" | log
 }
 
-$reprep = "Remove this configuration's FastAPI marker (see hobl.log) from $scriptDrive\hobl_bin\prep_status on the DUT and re-run."
-if (-not (Test-Path -LiteralPath $workload.Checkout -PathType Container)) {
-    " ERROR - FastAPI checkout missing at $($workload.Checkout). $reprep" | log
-    Exit 1
-}
-Set-Location -LiteralPath $workload.Checkout -ErrorAction Stop
-
 "Setting Python global version to $pythonVersion..." | log
 pyenv global $pythonVersion
 if ($LASTEXITCODE -ne 0) {
@@ -312,6 +308,15 @@ if ($LASTEXITCODE -ne 0) {
     "Run the FastAPI prep script first to install the correct Python version." | log
     Exit 1
 }
+
+$workload = & $layoutScript @layoutArgs
+if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
+$reprep = "Remove this configuration's FastAPI marker (see hobl.log) from $scriptDrive\hobl_bin\prep_status on the DUT and re-run."
+if (-not (Test-Path -LiteralPath $workload.Checkout -PathType Container)) {
+    " ERROR - FastAPI checkout missing at $($workload.Checkout). $reprep" | log
+    Exit 1
+}
+Set-Location -LiteralPath $workload.Checkout -ErrorAction Stop
 
 # --- Validate per-scenario venv and required packages ---
 # Use the prepared venv directly, even if another scenario changed pyenv or PATH.

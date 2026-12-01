@@ -3,7 +3,9 @@
 
 param(
     [string]$logFile = "",
-    [string]$WorkloadDrive = ""
+    [string]$WorkloadDrive = "",
+    [string]$ExpectedVolumeId = "",
+    [ValidatePattern('\Afast_api[0-9]+_drive_[A-Z]_[a-f0-9-]{36}\.ready\z')][string]$PrepReceipt
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -437,8 +439,10 @@ set
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix version)"
-$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive
-if (-not $workload) { throw " ERROR - Could not load FastAPI workload paths from $PSScriptRoot." }
+$layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
+$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId }
+if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
+checkSetLocation $PSScriptRoot
 
 "Detected architecture: $arch (Processor: $processorArch)" | log
 "Using Visual Studio $vsProduct for $logSuffix" | log
@@ -460,32 +464,6 @@ try {
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-
-"-- Cloning git repo" | log
-git clone https://github.com/fastapi/fastapi.git $workload.Checkout
-checkGitClone $lastexitcode $workload.Checkout
-
-"-- Checkout" | log
-checkSetLocation $workload.Checkout
-$targetVersion = "0.162.5"
-
-# Ensure tags are available for checkout when repo already exists
-git fetch --tags --force 2>$null | Out-Null
-
-if (-not (Test-Path ".git")) {
-    " ERROR - $($workload.Checkout) is not a git repository" | log
-    Exit 1
-}
-
-if ((git rev-parse -q --verify "refs/tags/$targetVersion" 2>$null) -and $LASTEXITCODE -eq 0) {
-    git checkout "tags/$targetVersion"
-    check($lastexitcode)
-} else {
-    " ERROR - FastAPI tag not found: $targetVersion" | log
-    "Available matching tags:" | log
-    git tag -l "*$targetVersion*" | Select-Object -Last 20 | ForEach-Object { "  $_" | log }
-    Exit 1
-}
 
 # Check Visual Studio version before installation
 "Checking Visual Studio version before installation..." | log
@@ -572,13 +550,16 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 
 "-- Installing python environment" | log
 "Installing pyenv-win for Python version management..." | log
+$pyenvInstaller = Join-Path $env:TEMP ("hobl-pyenv-{0}.ps1" -f [guid]::NewGuid())
 try {
-    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pyenv-win/pyenv-win/master/pyenv-win/install-pyenv-win.ps1" -OutFile "./install-pyenv-win.ps1"
-    & "./install-pyenv-win.ps1"
+    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pyenv-win/pyenv-win/master/pyenv-win/install-pyenv-win.ps1" -OutFile $pyenvInstaller -ErrorAction Stop
+    & $pyenvInstaller
     "pyenv-win installation completed" | log
 } catch {
     " ERROR - Failed to install pyenv-win: $($_.Exception.Message)" | log
     Exit 1
+} finally {
+    if (Test-Path -LiteralPath $pyenvInstaller) { Remove-Item -LiteralPath $pyenvInstaller -ErrorAction Stop }
 }
 
 # Fix Windows Store Python PATH issue by prioritizing pyenv paths permanently
@@ -849,8 +830,36 @@ if ($whichPython) {
 "Verifying Python installation..." | log
 pyenv versions | log
 
-"-- Installing dependencies" | log
+# Machine-level installation is complete. Only FastAPI operations use the workload temp/cache.
+$workload = & $layoutScript @layoutArgs
+if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
+"-- Cloning git repo" | log
+git clone https://github.com/fastapi/fastapi.git $workload.Checkout
+checkGitClone $lastexitcode $workload.Checkout
+
+"-- Checkout" | log
 checkSetLocation $workload.Checkout
+$targetVersion = "0.162.5"
+
+# Ensure tags are available for checkout when repo already exists
+git fetch --tags --force 2>$null | Out-Null
+
+if (-not (Test-Path ".git")) {
+    " ERROR - $($workload.Checkout) is not a git repository" | log
+    Exit 1
+}
+
+if ((git rev-parse -q --verify "refs/tags/$targetVersion" 2>$null) -and $LASTEXITCODE -eq 0) {
+    git checkout "tags/$targetVersion"
+    check($lastexitcode)
+} else {
+    " ERROR - FastAPI tag not found: $targetVersion" | log
+    "Available matching tags:" | log
+    git tag -l "*$targetVersion*" | Select-Object -Last 20 | ForEach-Object { "  $_" | log }
+    Exit 1
+}
+
+"-- Installing dependencies" | log
 
 # Final verification that correct Python version is active
 "Final Python version verification before installing dependencies..." | log
@@ -923,6 +932,9 @@ check($lastexitcode)
 & $venvPip install --index-url $pypiIndexUrl --no-deps --editable .
 check($lastexitcode)
 
+if ($PrepReceipt) {
+    New-Item -ItemType File -Path (Join-Path $venvDir $PrepReceipt) -ErrorAction Stop | Out-Null
+}
 "-- FastAPI prep completed ($logSuffix version)" | log
 "Python version: $pythonVersion installed successfully" | log
 Exit 0

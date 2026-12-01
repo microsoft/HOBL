@@ -21,9 +21,11 @@ To use a mounted, writable local drive on the **DUT**, set this in the study pro
 workload_drive = E:
 ```
 
-FastAPI uses `E:\hobl_workloads\fast_api\` for its checkout (`fastapi`), private venv (`.venv`), uv cache (`uv-cache`) and temporary files (`tmp`). The cache and temp overrides apply only to prep/run processes and their children. The prep and run logs record the selected filesystem and paths. Framework resources, plugins, logs and results stay in their usual locations.
+FastAPI uses `E:\hobl_workloads\fast_api\` for its checkout (`fastapi`), private venv (`.venv`), uv cache (`uv-cache`) and temporary files (`tmp`). Use a workspace writable only by trusted accounts. Logs identify the volume, filesystem and paths. A junction or mount point that redirects a workload directory to another volume is rejected.
 
-Leave the setting empty or omit it to keep the original checkout, venv, cache/temp settings and prep marker (`fast_api11`). Each selected drive has a separate marker (e.g. `fast_api11_drive_E`), so switching back reuses the previously prepared environment.
+Only FastAPI operations and their children use the workload temp/cache. Git, Visual Studio and pyenv installation use the original temp. The venv still uses the shared pyenv Python and its standard library; selecting `E:` does not move all disk I/O there. Framework resources, plugins, logs and results stay in their usual locations.
+
+Leave the setting empty or omit it to keep the original paths and prep marker (`fast_api11`). With prep checks enabled and an explicit drive, HOBL requires both a DUT marker keyed by drive letter and volume GUID, and a matching receipt in the private venv. Replacing the disk at `E:` or losing the receipt triggers prep. Existing drive-letter-only setups re-prep once; the unconfigured default does not.
 
 ## Run it standalone (Windows)
 
