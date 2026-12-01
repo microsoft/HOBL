@@ -64,13 +64,6 @@ $env:DOTNET_INSTALL_DIR = Split-Path -Parent $dotnetCmd.Source
 if (Test-Path $aspireDir) {
     "-- Cleaning Aspire build artifacts" | log
     Set-Location $aspireDir
-    if ($workload.SdkVersion) {
-        try {
-            & "$PSScriptRoot\net_aspire_sdk.ps1" -Checkout $aspireDir -SdkVersion $workload.SdkVersion | Out-Null
-        } catch {
-            Exit 1
-        }
-    }
     dotnet clean Aspire.slnx 2>&1 | Out-Null
     "   Clean completed" | log
 } else {

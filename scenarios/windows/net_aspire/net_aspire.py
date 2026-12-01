@@ -21,7 +21,7 @@ class NetAspire(core.app_scenario.Scenario):
 
     # Set default parameters
     Params.setDefault(module, 'loops', '4')
-    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the isolated .NET 11 Aspire build (e.g. E: uses E:\\aspire\\dotnet11).")
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, NuGet caches and temporary files (e.g. E:).")
 
 
     def setUp(self):
@@ -43,10 +43,10 @@ class NetAspire(core.app_scenario.Scenario):
             if not match:
                 raise RuntimeError(f"Cannot identify the Aspire workload volume mounted at {drive}: {mount!r}")
             volume_id = match[1].lower()
-            prep_suffix += f"_dotnet11_drive_v1_{drive[0]}_{volume_id}"
+            prep_suffix += f"_drive_v1_{drive[0]}_{volume_id}"
             self.drive_arg = f" -WorkloadDrive {drive} -ExpectedVolumeId {volume_id}"
             receipt_name = f"{self.module}{prep_suffix}.ready"
-            volume_receipt = fr"{drive}\aspire\dotnet11\{receipt_name}"
+            volume_receipt = fr"{drive}\hobl_workloads\net_aspire\aspire\{receipt_name}"
             prep_arg = f" -PrepReceipt {receipt_name}"
 
         self.target = f"{self.dut_exec_path}\\{self.resources}"
@@ -58,8 +58,7 @@ class NetAspire(core.app_scenario.Scenario):
         # Refresh scripts even when a previous prep is reused; preserve prepared files.
         self._remote_make_dir(self.target)
         source = os.path.join("scenarios", "windows", self.module, self.resources)
-        files = ["net_aspire_workload.ps1", "net_aspire_sdk.ps1",
-                 f"{self.module}_run.ps1", f"{self.module}_teardown.ps1"]
+        files = ["net_aspire_workload.ps1", f"{self.module}_run.ps1", f"{self.module}_teardown.ps1"]
         if needs_prep:
             files.append(f"{self.module}_prep.ps1")
         for name in files:
