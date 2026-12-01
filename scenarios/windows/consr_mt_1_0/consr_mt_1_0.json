@@ -86,6 +86,24 @@
     {
         "children": [
             {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1YJ4EP6",
+                "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\misc\\taskmanager_setup",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1N9WNHN",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_setup",
+                "type": "Include"
+            },
+            {
                 "children": [
                     {
                         "children": [],
@@ -127,43 +145,6 @@
                 "description": "",
                 "enabled": true,
                 "id": "1EN189W",
-                "type": "End If"
-            },
-            {
-                "children": [
-                    {
-                        "children": [],
-                        "delay": "0.0",
-                        "description": "",
-                        "enabled": true,
-                        "id": "19V8920",
-                        "name": "[teams:number_of_bots]",
-                        "type": "Set",
-                        "value": "4"
-                    },
-                    {
-                        "children": [],
-                        "delay": "0",
-                        "description": "",
-                        "enabled": true,
-                        "id": "19K4CEU",
-                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_setup",
-                        "type": "Include"
-                    }
-                ],
-                "description": "",
-                "enabled": true,
-                "eval_method": "==",
-                "id": "19K41HR",
-                "left_term": "[background_teams]",
-                "right_term": "1",
-                "type": "If"
-            },
-            {
-                "children": [],
-                "description": "",
-                "enabled": true,
-                "id": "19K41HT",
                 "type": "End If"
             },
             {
@@ -225,22 +206,41 @@
                 "type": "End If"
             },
             {
-                "children": [],
-                "delay": "0",
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19V8920",
+                        "name": "[teams:number_of_bots]",
+                        "type": "Set",
+                        "value": "4"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19K4CEU",
+                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_setup",
+                        "type": "Include"
+                    }
+                ],
                 "description": "",
                 "enabled": true,
-                "id": "1YJ4EP6",
-                "include_path": "scenarios\\windows\\consr_mt_1_0\\lib\\misc\\taskmanager_setup",
-                "type": "Include"
+                "eval_method": "==",
+                "id": "19K41HR",
+                "left_term": "[background_teams]",
+                "right_term": "1",
+                "type": "If"
             },
             {
                 "children": [],
-                "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "1N9WNHN",
-                "include_path": "scenarios\\windows\\_library\\productivity\\prod_setup",
-                "type": "Include"
+                "id": "19K41HT",
+                "type": "End If"
             }
         ],
         "description": "",
@@ -310,7 +310,7 @@
             },
             {
                 "children": [],
-                "delay": "10",
+                "delay": "5",
                 "description": "",
                 "enabled": true,
                 "id": "1A4X1TN",

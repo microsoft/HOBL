@@ -335,6 +335,65 @@
     },
     {
         "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1L8MWJH",
+        "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_open",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "3",
+        "description": "",
+        "enabled": true,
+        "id": "1X6T99L",
+        "type": "Delay"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1FXHU97",
+        "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_run",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1L8MXVP",
+        "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_open",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "5",
+        "description": "",
+        "enabled": true,
+        "id": "1HEPN1V",
+        "type": "Delay"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1YUNLHX",
+        "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_run",
+        "params": [
+            {
+                "name": "[short_typing]",
+                "val_options": "0,1",
+                "value": "1"
+            }
+        ],
+        "type": "Include"
+    },
+    {
+        "children": [],
         "delay": "3",
         "description": "",
         "enabled": true,
@@ -346,8 +405,51 @@
         "delay": "0",
         "description": "",
         "enabled": true,
-        "id": "1FXJTXM",
-        "include_path": "scenarios\\windows\\_library\\web\\web_switchto",
+        "id": "1YUT2NV",
+        "include_path": "scenarios\\windows\\_library\\misc\\start_launch",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "Start Search Microsoft 365 Copilot",
+        "enabled": true,
+        "id": "1YUT5MY",
+        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+        "params": [
+            {
+                "name": "[event_tag]",
+                "val_options": "",
+                "value": "Microsoft365Copilot"
+            }
+        ],
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "7",
+        "description": "Microsoft 365 Copilot",
+        "enabled": true,
+        "id": "1YUT7KV",
+        "text": "Microsoft\ue00d365\ue00dCopilot",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "3",
+        "description": "Result Render Time",
+        "enabled": true,
+        "id": "1YUT63P",
+        "type": "Delay"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1YUT2TP",
+        "include_path": "scenarios\\windows\\_library\\misc\\start_launch",
         "type": "Include"
     },
     {
@@ -355,15 +457,8 @@
         "delay": "0",
         "description": "",
         "enabled": true,
-        "id": "1U7VFC3",
-        "include_path": "scenarios\\windows\\_library\\enterprise_collab\\type_to_search",
-        "params": [
-            {
-                "name": "[app_name]",
-                "val_options": "",
-                "value": "Microsoft 365 Copilot"
-            }
-        ],
+        "id": "1X5F4LP",
+        "include_path": "scenarios\\windows\\_library\\web\\web_switchto",
         "type": "Include"
     },
     {
@@ -435,6 +530,100 @@
         "description": "",
         "enabled": true,
         "id": "13JW938",
+        "type": "End If"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "5",
+                "description": "",
+                "enabled": true,
+                "id": "1V9CTMV",
+                "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1X53J1F",
+                "include_path": "scenarios\\windows\\_library\\Teams\\teams_leave_meeting",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "5",
+                "description": "",
+                "enabled": true,
+                "id": "1X6T934",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1YFT02X",
+                "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "10",
+                "description": "Wait for Teams to launch",
+                "enabled": true,
+                "id": "1YFVUTA",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0.0",
+                "description": "Maximize Teams Window",
+                "enabled": true,
+                "id": "1YFT0FW",
+                "type": "Window Maximize"
+            },
+            {
+                "children": [],
+                "delay": "3",
+                "description": "",
+                "enabled": true,
+                "id": "1YFT1NL",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1YULW3E",
+                "include_path": "scenarios\\windows\\_library\\web\\web_switchto",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "3",
+                "description": "",
+                "enabled": true,
+                "id": "1YULW72",
+                "type": "Delay"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "eval_method": "==",
+        "id": "1X53HF1",
+        "left_term": "[background_teams]",
+        "right_term": "1",
+        "type": "If"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "1X53HF2",
         "type": "End If"
     },
     {
@@ -574,161 +763,6 @@
         "enabled": true,
         "id": "13JWAA7",
         "type": "End If"
-    },
-    {
-        "children": [
-            {
-                "children": [],
-                "delay": "5",
-                "description": "",
-                "enabled": true,
-                "id": "1V9CTMV",
-                "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
-                "type": "Include"
-            },
-            {
-                "children": [],
-                "delay": "0",
-                "description": "",
-                "enabled": true,
-                "id": "1X53J1F",
-                "include_path": "scenarios\\windows\\_library\\Teams\\teams_leave_meeting",
-                "type": "Include"
-            },
-            {
-                "children": [],
-                "delay": "5",
-                "description": "",
-                "enabled": true,
-                "id": "1X6T934",
-                "type": "Delay"
-            },
-            {
-                "children": [],
-                "delay": "0",
-                "description": "",
-                "enabled": true,
-                "id": "1YFT02X",
-                "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
-                "type": "Include"
-            },
-            {
-                "children": [],
-                "delay": "10",
-                "description": "Wait for team to launch",
-                "enabled": true,
-                "id": "1YFVUTA",
-                "type": "Delay"
-            },
-            {
-                "children": [],
-                "delay": "0.0",
-                "description": "Maximize Teams Window",
-                "enabled": true,
-                "id": "1YFT0FW",
-                "type": "Window Maximize"
-            },
-            {
-                "children": [],
-                "delay": "3",
-                "description": "",
-                "enabled": true,
-                "id": "1YFT1NL",
-                "type": "Delay"
-            }
-        ],
-        "description": "",
-        "enabled": true,
-        "eval_method": "==",
-        "id": "1X53HF1",
-        "left_term": "[background_teams]",
-        "right_term": "1",
-        "type": "If"
-    },
-    {
-        "children": [],
-        "description": "",
-        "enabled": true,
-        "id": "1X53HF2",
-        "type": "End If"
-    },
-    {
-        "children": [],
-        "delay": "0",
-        "description": "",
-        "enabled": true,
-        "id": "1L8MWJH",
-        "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_open",
-        "type": "Include"
-    },
-    {
-        "children": [],
-        "delay": "3",
-        "description": "",
-        "enabled": true,
-        "id": "1X6T99L",
-        "type": "Delay"
-    },
-    {
-        "children": [],
-        "delay": "0",
-        "description": "",
-        "enabled": true,
-        "id": "1FXHU97",
-        "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_run",
-        "type": "Include"
-    },
-    {
-        "children": [],
-        "delay": "3",
-        "description": "3",
-        "enabled": true,
-        "id": "1HEPN1V",
-        "type": "Delay"
-    },
-    {
-        "children": [],
-        "delay": "0",
-        "description": "",
-        "enabled": true,
-        "id": "1L8MXVP",
-        "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_open",
-        "type": "Include"
-    },
-    {
-        "children": [
-            {
-                "children": [],
-                "delay": "5",
-                "description": "",
-                "enabled": true,
-                "id": "1H6X7Y5",
-                "type": "Delay"
-            }
-        ],
-        "delay": "0",
-        "description": "",
-        "enabled": true,
-        "id": "1H28KCM",
-        "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_run",
-        "type": "Include"
-    },
-    {
-        "children": [],
-        "delay": "3",
-        "description": "",
-        "enabled": true,
-        "id": "1X5F4NU",
-        "type": "Delay"
-    },
-    {
-        "children": [],
-        "delay": "0",
-        "description": "",
-        "enabled": true,
-        "id": "1X5F4LP",
-        "include_path": "scenarios\\windows\\_library\\web\\web_switchto",
-        "type": "Include"
     },
     {
         "children": [],
@@ -1764,15 +1798,51 @@
         "delay": "0",
         "description": "",
         "enabled": true,
-        "id": "1ULF3LR",
-        "include_path": "scenarios\\windows\\_library\\enterprise_collab\\type_to_search",
+        "id": "1YUT3PK",
+        "include_path": "scenarios\\windows\\_library\\misc\\start_launch",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "Start Search Microsoft Store",
+        "enabled": true,
+        "id": "1YUT3YR",
+        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
         "params": [
             {
-                "name": "[app_name]",
+                "name": "[event_tag]",
                 "val_options": "",
-                "value": "Microsoft Store"
+                "value": "MicrosoftStore"
             }
         ],
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "6",
+        "description": "Microsoft Store",
+        "enabled": true,
+        "id": "1YUTC1J",
+        "text": "Microsoft\ue00dStore",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "3",
+        "description": "Result Render Time",
+        "enabled": true,
+        "id": "1YUT6FN",
+        "type": "Delay"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1YUT3U8",
+        "include_path": "scenarios\\windows\\_library\\misc\\start_launch",
         "type": "Include"
     },
     {
