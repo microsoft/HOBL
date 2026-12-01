@@ -21,16 +21,19 @@ try {
     }
 
     $parent = "$WorkloadDrive\hobl_workloads"
-    $root = "$parent\net_aspire"
+    $scenarioRoot = "$parent\net_aspire"
+    $root = "$scenarioRoot\dotnet11"
     $paths = @{
-        Checkout = "$root\aspire"
+        Checkout = "$WorkloadDrive\aspire\dotnet11"
+        SdkVersion = "11.0.100"
         Packages = "$root\nuget-packages"
         HttpCache = "$root\nuget-http-cache"
         PluginsCache = "$root\nuget-plugins-cache"
         Temp = "$root\tmp"
         DotnetHome = "$root\dotnet-home"
     }
-    foreach ($dir in (@("$WorkloadDrive\", $parent, $root) + @($paths.Values))) {
+    foreach ($dir in "$WorkloadDrive\", "$WorkloadDrive\aspire", $parent, $scenarioRoot, $root,
+        $paths.Checkout, $paths.Packages, $paths.HttpCache, $paths.PluginsCache, $paths.Temp, $paths.DotnetHome) {
         if (Test-Path -LiteralPath $dir -ErrorAction Stop) {
             $item = Get-Item -LiteralPath $dir -Force -ErrorAction Stop
             if (-not $item.PSIsContainer) { throw "Expected a directory: $dir" }
@@ -56,5 +59,5 @@ $env:NUGET_PLUGINS_CACHE_PATH = $paths.PluginsCache
 $env:NUGET_SCRATCH = Join-Path $paths.Temp "NuGetScratch"
 $env:DOTNET_CLI_HOME = $paths.DotnetHome
 $env:TEMP = $env:TMP = $env:TMPDIR = $paths.Temp
-"Aspire workload drive: $WorkloadDrive ($($volume.FileSystem)); volume: $($volume.UniqueId); checkout: $($paths.Checkout); NuGet packages: $($paths.Packages); HTTP cache: $($paths.HttpCache); plugins cache: $($paths.PluginsCache); .NET CLI home: $($paths.DotnetHome); temp: $($paths.Temp)" | log
+"Aspire workload drive: $WorkloadDrive ($($volume.FileSystem)); volume: $($volume.UniqueId); checkout: $($paths.Checkout); required SDK: $($paths.SdkVersion); NuGet packages: $($paths.Packages); HTTP cache: $($paths.HttpCache); plugins cache: $($paths.PluginsCache); .NET CLI home: $($paths.DotnetHome); temp: $($paths.Temp)" | log
 return $paths

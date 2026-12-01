@@ -139,8 +139,13 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
-"-- Installing .NET SDK 10.0 - 10.0.100-preview.5.25277.114 same version that's in restore.cmd" | log
-winget install --id Microsoft.DotNet.SDK.Preview --source winget --version 10.0.100-preview.5.25277.114 --accept-source-agreements --accept-package-agreements
+if ($workload.SdkVersion) {
+    "-- Installing .NET SDK $($workload.SdkVersion) for the isolated build" | log
+    winget install --id Microsoft.DotNet.SDK.11 --source winget --version $workload.SdkVersion --accept-source-agreements --accept-package-agreements
+} else {
+    "-- Installing .NET SDK 10.0 - 10.0.100-preview.5.25277.114 same version that's in restore.cmd" | log
+    winget install --id Microsoft.DotNet.SDK.Preview --source winget --version 10.0.100-preview.5.25277.114 --accept-source-agreements --accept-package-agreements
+}
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
@@ -256,6 +261,15 @@ $env:DOTNET_INSTALL_DIR = $dotnetDir
 # -------------------------------------------------------------------
 $env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT = "300000"
 "-- Set PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000 (5 minutes)" | log
+
+if ($workload.SdkVersion) {
+    try {
+        $activeSdk = & "$PSScriptRoot\net_aspire_sdk.ps1" -Checkout $aspireDir -SdkVersion $workload.SdkVersion -Configure
+    } catch {
+        Exit 1
+    }
+    "-- Active SDK version: $activeSdk" | log
+}
 
 # -------------------------------------------------------------------
 # Initial restore (so run iterations only need build)

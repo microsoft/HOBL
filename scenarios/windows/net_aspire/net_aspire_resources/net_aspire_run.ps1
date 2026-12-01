@@ -134,7 +134,16 @@ if (-not $dotnetCmd) {
 $env:DOTNET_INSTALL_DIR = Split-Path -Parent $dotnetCmd.Source
 "-- DOTNET_INSTALL_DIR set to '$($env:DOTNET_INSTALL_DIR)' (prevents Arcade SDK from downloading x64 runtimes)" | log
 "-- dotnet on PATH: $($dotnetCmd.Source)" | log
-"-- Active SDK version: $(dotnet --version 2>&1)" | log
+if ($workload.SdkVersion) {
+    try {
+        $activeSdk = & "$PSScriptRoot\net_aspire_sdk.ps1" -Checkout $aspireDir -SdkVersion $workload.SdkVersion
+    } catch {
+        Exit 1
+    }
+} else {
+    $activeSdk = dotnet --version 2>&1
+}
+"-- Active SDK version: $activeSdk" | log
 "-- All installed SDKs:" | log
 dotnet --list-sdks 2>&1 | ForEach-Object { "   $_" | log }
 

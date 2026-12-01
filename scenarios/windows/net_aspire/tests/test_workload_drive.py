@@ -81,7 +81,8 @@ class WorkloadDriveTests(unittest.TestCase):
 
     def test_switching_drives_and_reformatted_volume_keeps_independent_prep(self):
         s = self.scenario
-        markers = {s.module + s.prep_version}
+        markers = {s.module + s.prep_version,
+                   s.module + s.prep_version + '_drive_v1_E_' + self.volume_a}
         s.checkPrepStatus.side_effect = lambda names: names[0] not in markers
         s.createPrepStatusControlFile.side_effect = lambda suffix: markers.add(s.module + suffix)
         for drive, volume, cold in [('', None, False), ('E:', self.volume_a, True),
@@ -109,7 +110,7 @@ class WorkloadDriveTests(unittest.TestCase):
         arguments = s._call.call_args.args[0][1].split()
         receipt = arguments[arguments.index('-PrepReceipt') + 1]
         s._check_remote_file_exists.assert_called_with(
-            fr'E:\hobl_workloads\net_aspire\aspire\{receipt}', in_exec_path=False)
+            fr'E:\aspire\dotnet11\{receipt}', in_exec_path=False)
         s.createPrepStatusControlFile.assert_called_once()
 
     def test_invalid_drive_is_rejected_before_dut_access(self):
@@ -147,6 +148,37 @@ class WorkloadDriveTests(unittest.TestCase):
             line = next(line for line in result.stdout.splitlines()
                         if line.startswith('SELECTED_CLONE_ARGUMENTS='))
             self._assert_long_path_clone(json.loads(line.split('=', 1)[1]))
+
+    @unittest.skipUnless(sys.platform == 'win32' and shutil.which('pwsh'), 'Requires Windows PowerShell 7')
+    def test_sdk_pin_changes_only_experiment_metadata(self):
+        helper = Path(__file__).parents[1] / 'net_aspire_resources' / 'net_aspire_sdk.ps1'
+        original = {
+            'sdk': {'version': '10.0.100-preview.5.25277.114', 'rollForward': 'major', 'allowPrerelease': True},
+            'tools': {'dotnet': '10.0.100-preview.5.25277.114', 'runtimes': {'dotnet/arm64': ['8.0.0']}},
+            'msbuild-sdks': {'Microsoft.DotNet.Arcade.Sdk': '10.0.0-beta.25351.1'},
+        }
+        with tempfile.TemporaryDirectory(prefix='hobl-aspire-sdk-') as temp:
+            baseline, experiment = Path(temp) / 'baseline', Path(temp) / 'dotnet11'
+            for checkout in (baseline, experiment):
+                checkout.mkdir()
+                (checkout / 'global.json').write_text(json.dumps(original), encoding='utf-8')
+            quote = lambda value: "'" + str(value).replace("'", "''") + "'"
+            command = (
+                "function log { param([Parameter(ValueFromPipeline)]$msg) process {} }; "
+                "function dotnet { $global:LASTEXITCODE = 0; '11.0.100' }; "
+                f"& {quote(helper)} -Checkout {quote(experiment)} -SdkVersion 11.0.100 -Configure"
+            )
+            result = subprocess.run([shutil.which('pwsh'), '-NoProfile', '-Command', command],
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((baseline / 'global.json').read_text(encoding='utf-8'), json.dumps(original))
+            configured = json.loads((experiment / 'global.json').read_text(encoding='utf-8'))
+            self.assertEqual(configured['sdk'], {
+                'version': '11.0.100', 'rollForward': 'disable', 'allowPrerelease': False,
+            })
+            self.assertEqual(configured['tools']['dotnet'], '11.0.100')
+            self.assertEqual(configured['tools']['runtimes'], original['tools']['runtimes'])
+            self.assertEqual(configured['msbuild-sdks'], original['msbuild-sdks'])
 
     def _assert_long_path_clone(self, clone_args):
         temp = tempfile.TemporaryDirectory(prefix='hobl-aspire-path-', dir='\\\\?\\' + tempfile.gettempdir())
