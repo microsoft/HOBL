@@ -105,10 +105,14 @@ order of same-machine A/B runs and include repeated baseline A/A jobs.
 `toolchains.json` identifies the actual C/C++ compilers and versions;
 `configuration.txt` records the generator, build tool/version and job limit.
 The host CSV includes a `workload_id` over the module and target inventories.
-Different values mean **different workloads**: list the differences before
-reporting a ratio. For example, OpenCV adds `opencv_version_win32` on Windows;
-CPU dispatch objects and platform backends can also differ. Matching inventories
-do not establish identical implementation, dependencies or CPU instructions.
+Different values mean the **inventories differ**. Inspect the types: OpenCV
+adds the `opencv_version_win32` executable on Windows, but an extra CMake
+object-library target does not necessarily mean more source files were compiled.
+For example, [OpenCV 4.10.0's CPU dispatch rules](https://github.com/opencv/opencv/blob/71d3237a093b60a27601c20e9ee6c3e52154e8b1/cmake/OpenCVCompilerOptimizations.cmake#L786-L819)
+use object libraries for Visual Studio and can attach flags to individual
+files for Ninja. Inspect the compiled sources and dispatch settings before
+interpreting that difference. Matching inventories alone do not establish
+identical implementations, dependencies or CPU instructions.
 
 From the HOBL checkout, point the offline comparison check at two extracted
 `opencv_raw/<group>` directories, each still inside its original run archive:

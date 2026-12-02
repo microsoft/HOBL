@@ -67,6 +67,6 @@ if __name__ == '__main__':
     except (OSError, KeyError, ValueError, csv.Error) as error:
         parser.exit(1, f'Cannot verify the comparison: {error}\n')
     if differences:
-        parser.exit(1, 'Not a matched comparison:\n' + '\n'.join(differences) + '\n')
+        parser.exit(1, 'Matched comparison not established:\n' + '\n'.join(differences) + '\n')
     print('Source, HOBL revision, loop protocol and module/target inventories match. '
           'Review toolchains, dependencies, storage and machine conditions before interpreting times.')
