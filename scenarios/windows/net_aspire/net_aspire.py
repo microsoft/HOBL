@@ -21,58 +21,36 @@ class NetAspire(core.app_scenario.Scenario):
 
     # Set default parameters
     Params.setDefault(module, 'loops', '4')
-    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, NuGet caches and temporary files (e.g. E:).")
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, NuGet caches and TEMP (e.g. E: builds in E:\\aspire). Default: the HOBL script drive.")
 
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
-
-        drive = Params.get(self.module, 'workload_drive').strip()
-        prep_suffix = self.prep_version
-        volume_receipt = None
-        self.drive_arg = ""
-        prep_arg = ""
-        if drive:
-            if not re.fullmatch(r'[A-Za-z]:', drive):
-                raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:'.")
-            drive = drive.upper()
-            mount = self._call(["mountvol.exe", f"{drive}\\ /L"]).strip()
-            match = re.fullmatch(r'\\\\\?\\Volume\{([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\}\\', mount, re.I)
-            if not match:
-                raise RuntimeError(f"Cannot identify the Aspire workload volume mounted at {drive}: {mount!r}")
-            volume_id = match[1].lower()
-            prep_suffix += f"_drive_v1_{drive[0]}_{volume_id}"
-            self.drive_arg = f" -WorkloadDrive {drive} -ExpectedVolumeId {volume_id}"
-            receipt_name = f"{self.module}{prep_suffix}.ready"
-            volume_receipt = fr"{drive}\hobl_workloads\net_aspire\aspire\{receipt_name}"
-            prep_arg = f" -PrepReceipt {receipt_name}"
+        drive = Params.get(self.module, 'workload_drive').strip().upper()
+        if drive and not re.fullmatch(r'[A-Z]:', drive):
+            raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:'.")
+        self.drive_arg = f" -WorkloadDrive {drive}" if drive else ""
+        prep_suffix = self.prep_version + (f"_{drive[0]}" if drive else "")
 
         self.target = f"{self.dut_exec_path}\\{self.resources}"
-        logging.info("Aspire prep marker: %s%s", self.module, prep_suffix)
-        needs_prep = self.checkPrepStatus([self.module + prep_suffix])
-        if volume_receipt and not needs_prep and self.prep_status_enable:
-            needs_prep = not self._check_remote_file_exists(volume_receipt, in_exec_path=False)
 
-        # Refresh scripts even when a previous prep is reused; preserve prepared files.
-        self._remote_make_dir(self.target)
-        source = os.path.join("scenarios", "windows", self.module, self.resources)
-        files = ["net_aspire_workload.ps1", f"{self.module}_run.ps1", f"{self.module}_teardown.ps1"]
-        if needs_prep:
-            files.append(f"{self.module}_prep.ps1")
-        for name in files:
-            self._upload(os.path.join(source, name), self.target, check_modified=False)
+        # Upload every time: prep is tracked per drive, but the DUT scripts are shared,
+        # so a reused prep must not run scripts left behind by another drive or branch.
+        logging.info(f"Uploading test files to {self.target}")
+        self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", self.dut_exec_path)
 
-        if needs_prep:
+        # Test if already set up
+        if self.checkPrepStatus([self.module + prep_suffix]):
+            logging.info("Preparing for first use.")
+
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
             try:
-                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg}{prep_arg}"])
+                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg}"])
             finally:
                 self._copy_data_from_remote(self.result_dir)
-            if volume_receipt and not self._check_remote_file_exists(volume_receipt, in_exec_path=False):
-                raise RuntimeError(f"Aspire prep did not leave its success marker at {volume_receipt}.")
             self.createPrepStatusControlFile(prep_suffix)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment

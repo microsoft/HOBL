@@ -3,20 +3,20 @@
 
 param(
     [string]$logFile = "",
-    [string]$WorkloadDrive = "",
-    [string]$ExpectedVolumeId = ""
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
+$aspireDir = "$(if ($WorkloadDrive) { $WorkloadDrive } else { $scriptDrive })\aspire"
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_teardown.log" }
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Refresh PATH from Machine+User environment so dotnet (installed via winget during prep)
 # is visible to this session. The HOBL RPC service started before prep ran, so the inherited
-# PATH is stale and does not include the newly installed SDK without this refresh.
+# PATH is stale and does not include C:\Program Files\dotnet without this refresh.
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-$dotnetDir = Join-Path $env:ProgramFiles "dotnet"
+$dotnetDir = "C:\Program Files\dotnet"
 if ((Test-Path "$dotnetDir\dotnet.exe") -and (";$env:Path;" -notlike "*;$dotnetDir;*")) {
     $env:Path = "$dotnetDir;$env:Path"
 }
@@ -51,15 +51,6 @@ function log {
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- net_aspire teardown started ($logSuffix version)"
-
-$workload = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ExpectedVolumeId $ExpectedVolumeId
-$aspireDir = $workload.Checkout
-$dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
-if (-not $dotnetCmd) {
-    " ERROR - dotnet not found on PATH. Prep may not have completed." | log
-    Exit 1
-}
-$env:DOTNET_INSTALL_DIR = Split-Path -Parent $dotnetCmd.Source
 
 if (Test-Path $aspireDir) {
     "-- Cleaning Aspire build artifacts" | log

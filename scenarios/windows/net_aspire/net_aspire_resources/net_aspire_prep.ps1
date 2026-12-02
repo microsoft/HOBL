@@ -3,10 +3,7 @@
 
 param(
     [string]$logFile = "",
-    [string]$WorkloadDrive = "",
-    [string]$ExpectedVolumeId = "",
-    [ValidatePattern('\A[A-Za-z0-9_.-]+\.ready\z')]
-    [string]$PrepReceipt = ""
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -117,13 +114,6 @@ function checkSetLocation {
 
 Set-Content -Path $logFile -encoding utf8 "-- net_aspire prep started ($logSuffix version)"
 
-$workload = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ExpectedVolumeId $ExpectedVolumeId
-$aspireDir = $workload.Checkout
-if ($PrepReceipt) {
-    $receiptPath = Join-Path $aspireDir $PrepReceipt
-    if (Test-Path -LiteralPath $receiptPath) { Remove-Item -LiteralPath $receiptPath -Force -ErrorAction Stop }
-}
-
 # -------------------------------------------------------------------
 # Install .NET SDK
 # -------------------------------------------------------------------
@@ -156,7 +146,6 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 $dotnetExe = Get-Command dotnet -ErrorAction SilentlyContinue
 if ($dotnetExe) {
     "Found dotnet at: $($dotnetExe.Source)" | log
-    $dotnetDir = Split-Path -Parent $dotnetExe.Source
     dotnet --version 2>&1 | log
 } else {
     " ERROR - dotnet not found on PATH after installation" | log
@@ -192,41 +181,22 @@ check($lastexitcode)
 # -------------------------------------------------------------------
 # Clone and checkout Aspire repo
 # -------------------------------------------------------------------
+$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive
 "-- Cloning dotnet/aspire repository" | log
-if ($WorkloadDrive) {
-    if (Test-Path -LiteralPath "$aspireDir\.git") {
-        "-- Reusing Aspire repository at: $aspireDir" | log
-        git -C $aspireDir config --local core.longpaths true
-        check($lastexitcode)
-    } else {
-        git clone --config core.longpaths=true https://github.com/dotnet/aspire.git $aspireDir
-        $cloneExitCode = $lastexitcode
-        if ($cloneExitCode -ne 0) {
-            " ERROR - Aspire clone failed at: $aspireDir" | log
-            " ERROR - If a partial checkout was created, preserve or rename it before re-running prep." | log
-            Exit $cloneExitCode
-        }
-    }
-} else {
-    git clone https://github.com/dotnet/aspire.git $aspireDir
-    checkGitClone $lastexitcode $aspireDir
-}
+Set-Location (Split-Path -Parent $aspireDir)
+git clone https://github.com/dotnet/aspire.git
+checkGitClone $lastexitcode $aspireDir
 
 "-- Checking out tag v9.4.2" | log
 checkSetLocation $aspireDir
 git checkout v9.4.2
-$checkoutExitCode = $lastexitcode
-if ($checkoutExitCode -ne 0 -and $WorkloadDrive) {
-    " ERROR - Aspire checkout failed at: $aspireDir" | log
-    " ERROR - If this is an incomplete clone from a failed prep, rename the directory to keep a backup and re-run prep." | log
-}
-check($checkoutExitCode)
+check($lastexitcode)
 
 # -------------------------------------------------------------------
 # ARM64 workaround: remove incompatible .NET Core 2.0.9 runtime
 # -------------------------------------------------------------------
 if ($isARM64) {
-    $net20RuntimePath = Join-Path $dotnetDir "shared\Microsoft.NETCore.App\2.0.9"
+    $net20RuntimePath = "C:\Program Files\dotnet\shared\Microsoft.NETCore.App\2.0.9"
     if (Test-Path $net20RuntimePath) {
         # Workaround: .NET Core 2.0.9 runtime does not have ARM64 Windows binaries (EOL Oct 2018).
         # The Azure Functions ExtensionsMetadataGenerator v4.0.1 targets netcoreapp2.0 and fails
@@ -248,7 +218,7 @@ if ($isARM64) {
 # native binaries on ARM64 hosts, causing hostpolicy.dll load failures (0x800700C1).
 # Setting DOTNET_INSTALL_DIR to the system SDK tells the Arcade bootstrap to skip
 # installing its own SDK, and using 'dotnet' directly bypasses build.cmd entirely.
-$env:DOTNET_INSTALL_DIR = $dotnetDir
+$env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
 "-- Set DOTNET_INSTALL_DIR=$($env:DOTNET_INSTALL_DIR) to use system SDK" | log
 
 # -------------------------------------------------------------------
@@ -278,8 +248,5 @@ dotnet build Aspire.slnx --no-incremental /p:UpdateConfigurationSchema=true
 check($lastexitcode)
 "   ConfigurationSchema regeneration completed" | log
 
-if ($PrepReceipt) {
-    Set-Content -LiteralPath $receiptPath -Value "Aspire prep completed" -Encoding utf8 -ErrorAction Stop
-}
 "-- net_aspire prep completed ($logSuffix version)" | log
 Exit 0
