@@ -150,7 +150,9 @@ class VersionTests(unittest.TestCase):
                     pin.write_text(str(root / 'other-vs'))
                     check = run(*cmd, check=False)
                     self.assertNotEqual(check.returncode, 0)
-                    self.assertIn('does not match the prepared build', check.stderr)
+                    self.assertIn('Provisioned VS instance', check.stderr)
+                    self.assertIn('other-vs', check.stderr)
+                    self.assertNotIn('HOBL_OPENCV_LOOP=', check.stdout)
                     pin.unlink()
                 if g == primary:
                     check = run(*cmd, check=False, HOBL_FIXTURE_BAD_PRODUCT='1')
