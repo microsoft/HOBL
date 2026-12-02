@@ -18,7 +18,7 @@ workload_drive = E:
 
 The checkout moves to `E:\aspire`, and NuGet packages, the NuGet HTTP cache and TEMP move
 to `E:\aspire_cache`. The .NET SDK, HOBL scripts, logs and results stay where they were.
-Prep is tracked separately for each drive. Leave `workload_drive` empty for the original
+`E`, `e:` and `E:\` are accepted as `E:`. Prep is tracked separately for each drive. Leave `workload_drive` empty for the original
 behavior (`<script drive>\aspire` with default caches).
 
 ## Run it standalone (Windows)

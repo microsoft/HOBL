@@ -28,9 +28,13 @@ class NetAspire(core.app_scenario.Scenario):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
-        drive = Params.get(self.module, 'workload_drive').strip().upper()
-        if drive and not re.fullmatch(r'[A-Z]:', drive):
-            raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:'.")
+        drive = Params.get(self.module, 'workload_drive').strip()
+        if drive:
+            # Accept "E", "e:", "E:\" etc.; always pass "E:" to the DUT scripts.
+            match = re.fullmatch(r'([A-Za-z]):?\\?', drive)
+            if not match:
+                raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:', got {drive!r}.")
+            drive = match[1].upper() + ":"
         self.drive_arg = f" -WorkloadDrive {drive}" if drive else ""
         prep_suffix = self.prep_version + (f"_{drive[0]}" if drive else "")
 
