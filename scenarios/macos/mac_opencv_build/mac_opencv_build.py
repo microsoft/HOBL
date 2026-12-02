@@ -8,8 +8,8 @@
 import logging
 import core.app_scenario
 from core.parameters import Params
+from scenarios.common.opencv_resources.deployment import prepare_groups, stage_resources
 from scenarios.common.opencv_resources.results import defaults, hobl_commit, measure, settings
-from scenarios.common.opencv_resources.versions import prepared_group
 
 class MacOpencvBuild(core.app_scenario.Scenario):
 
@@ -28,7 +28,7 @@ class MacOpencvBuild(core.app_scenario.Scenario):
         self.config = settings(lambda key: Params.get(self.module, key), windows=False)
         self.revision = hobl_commit(Params.get(self.module, 'hobl_commit'))
 
-        self.target = f"{self.dut_exec_path}/{self.resources}"
+        self.target = stage_resources(self, windows=False)
 
         # Test if already set up
         if self.checkPrepStatus([self.module + self.prep_version]):
@@ -37,12 +37,6 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             # Create SUDO_ASKPASS helper script to automate sudo password entry
             self._call(["zsh", f"-c \"echo '#!/bin/sh\necho {self.password}' > {self.dut_exec_path}/get_password.sh\""])
             self._call(["zsh", f"-c \"chmod 700 {self.dut_exec_path}/get_password.sh\""])
-
-            # Copy over resources to DUT
-            logging.info(f"Uploading test files to {self.target}")
-            self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
-            for name in ('prepare.cmake', 'recipes.cmake', 'inventory.cmake'):
-                self._upload(rf"scenarios\common\opencv_resources\{name}", self.target, check_modified=False)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
@@ -53,11 +47,11 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             self.createPrepStatusControlFile(self.prep_version)
 
         c = self.config
-        self.groups = {}
-        for version in c['versions']:
+        def configure(version):
             args = f"{version} {c['build_config']} {c['build_tool']} {c['compiler']}"
-            output = self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}'])
-            self.groups[version] = prepared_group(output)
+            return self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}'])
+
+        self.groups = prepare_groups(self, configure)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
@@ -65,7 +59,7 @@ class MacOpencvBuild(core.app_scenario.Scenario):
 
     def runTest(self):
         def invoke(ref, group, phase, loop):
-            args = f"{ref} {group['opencv_commit']} {group['group']} {phase} {loop}"
+            args = f"{ref} {group['opencv_commit']} {group['group']} {phase} {loop} {self.config['workspace_volume']}"
             return self._call(["zsh", f'"{self.target}/{self.module}_run.sh" {args}'],
                               timeout=3600, expected_exit_code="")
 

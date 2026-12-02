@@ -3,8 +3,10 @@
 
 """Run from the repo root: python -m unittest scenarios.common.opencv_resources.test_versions"""
 from pathlib import Path
+import json
 import os
 import platform
+import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -44,11 +46,12 @@ class VersionTests(unittest.TestCase):
                 return subprocess.run(cmd, cwd=origin, env={**env, **extra_env}, capture_output=True,
                                       text=True, errors='replace', check=check)
 
-            def prep(version, tool=None, compiler=None, recipe=None, success=True):
+            def prep(version, tool=None, compiler=None, recipe=None, success=True, volume=None):
                 if win:
                     cmd = ['pwsh', '-NoProfile', '-File', resources / (module + '_prep.ps1'),
                            '-OpenCVVersion', version]
-                    for flag, value in (('-BuildTool', tool), ('-Compiler', compiler), ('-BuildConfig', recipe)):
+                    for flag, value in (('-BuildTool', tool), ('-Compiler', compiler), ('-BuildConfig', recipe),
+                                        ('-WorkspaceVolume', volume)):
                         if value is not None:
                             cmd.extend((flag, value))
                 else:
@@ -59,6 +62,7 @@ class VersionTests(unittest.TestCase):
                 if success:
                     return prepared_group(p.stdout)
                 self.assertNotIn('HOBL_OPENCV_COMMIT=', p.stdout)
+                return p.stdout + p.stderr
 
             run('git', 'config', '--global', f'url.{origin.as_uri()}.insteadOf', url)
             run('git', 'init', '-b', '4.x')
@@ -96,11 +100,22 @@ class VersionTests(unittest.TestCase):
                 # Specify only one switch: the complementary platform default must remain active.
                 builds += [prep(original, compiler='msvc'), prep(original, tool='msbuild')]
                 self.assertEqual(len({g['group'] for g in builds}), 4)
+                drive = root.drive[0].upper()
+                fs = run('pwsh', '-NoProfile', '-Command', f'(Get-Volume -DriveLetter {drive}).FileSystem').stdout.strip()
+                if fs in ('NTFS', 'ReFS'):
+                    wrong = 'ReFS' if fs == 'NTFS' else 'NTFS'
+                    self.assertIn('No fallback', prep(original, volume=f'{drive}-{wrong}', success=False))
+                    volume = f'{drive}-{fs}'
+                    placed = prep(original, volume=volume)
+                    self.assertNotEqual(primary['group'], placed['group'])
+                    builds.append(placed)
             for g in builds:
                 if win:
                     cmd = ['pwsh', '-NoProfile', '-File', resources / (module + '_run.ps1'),
                            '-OpenCVVersion', original, '-Commit', original, '-Group', g['group'],
                            '-Phase', 'measured', '-Loop', '1']
+                    if fs in ('NTFS', 'ReFS') and g == placed:
+                        cmd.extend(('-WorkspaceVolume', volume))
                 else:
                     cmd = ['zsh', resources / (module + '_run.sh'), original, original, g['group'], 'measured', '1']
                 p = run(*cmd, check=False)
@@ -109,6 +124,34 @@ class VersionTests(unittest.TestCase):
                 logs = root / 'hobl_data' / 'opencv_raw' / g['group']
                 self.assertTrue((logs / 'measured_1_check.log').is_file())
                 self.assertIn('EXECUTABLE opencv_version', (logs / 'targets.txt').read_text())
+                if not win and g == baseline:
+                    device = run('df', '-P', str(work)).stdout.splitlines()[-1].split()[0]
+                    volume_info = plistlib.loads(run('diskutil', 'info', '-plist', device).stdout.encode())
+                    checked = run(*cmd, 'APFS', check=False)
+                    self.assertEqual(checked.returncode == 0, volume_info.get('FilesystemType') == 'apfs',
+                                     checked.stdout + checked.stderr)
+                    self.assertTrue((logs / 'measured_1_workspace.log').is_file())
+                if win and fs in ('NTFS', 'ReFS') and g == placed:
+                    placement = json.loads((logs / 'measured_1_workspace.json').read_text(encoding='utf-8-sig'))
+                    self.assertEqual((placement['drive'], placement['filesystem']), (drive, fs))
+                    self.assertTrue(Path(placement['paths']['program']).is_file())
+                    self.assertTrue(Path(placement['paths']['git']).is_dir())
+                    cache = Path(placement['paths']['download_cache'])
+                    cache.rmdir()
+                    run('pwsh', '-NoProfile', '-Command',
+                        'New-Item -ItemType Junction -Path $env:CACHE -Target $env:FIXTURE_TARGET | Out-Null',
+                        CACHE=str(cache), FIXTURE_TARGET=str(origin))
+                    try:
+                        self.assertIn('Redirected OpenCV workspace', prep(original, volume=volume, success=False))
+                    finally:
+                        cache.rmdir()
+                    pin = resources.parent / 'prep_status' / 'opencv_build_vs2022.txt'
+                    pin.parent.mkdir(exist_ok=True)
+                    pin.write_text(str(root / 'other-vs'))
+                    check = run(*cmd, check=False)
+                    self.assertNotEqual(check.returncode, 0)
+                    self.assertIn('does not match the prepared build', check.stderr)
+                    pin.unlink()
                 if g == primary:
                     check = run(*cmd, check=False, HOBL_FIXTURE_BAD_PRODUCT='1')
                     self.assertNotEqual(check.returncode, 0)
@@ -125,5 +168,5 @@ class VersionTests(unittest.TestCase):
                     self.assertIsNone(failed['seconds'])
 
             (work / '4.x' / 'src' / 'version.c').write_text('modified\n')
-            prep('4.x', success=False)
+            self.assertIn('local changes', prep('4.x', success=False))
             self.assertEqual((work / '4.x' / 'src' / 'version.c').read_text(), 'modified\n')

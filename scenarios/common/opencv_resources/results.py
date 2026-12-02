@@ -26,6 +26,9 @@ def defaults(params, module, windows):
         ('hobl_commit', '', 'Full HOBL revision for a deployed host without a Git checkout'),
     ):
         params.setDefault(module, key, value, desc=desc)
+    params.setDefault(module, 'workspace_volume', 'default', desc=(
+        'OpenCV working volume: default, or a fixed drive and filesystem (C-NTFS, E-ReFS)' if windows else
+        'default, or APFS to require and record one local APFS source/build volume'))
 
 
 def settings(get, windows):
@@ -41,7 +44,11 @@ def settings(get, windows):
             raise ValueError(f'{key} must be an integer >= {minimum}; got {value!r}.')
         return int(value)
 
-    return dict(versions=selected_versions(get('opencv_version')),
+    pattern = '[A-Z]-(NTFS|ReFS)' if windows else 'APFS'
+    volume = get('workspace_volume')
+    if volume != 'default' and not re.fullmatch(pattern, volume):
+        raise ValueError(f'workspace_volume={volume!r}: expected default or {pattern}.')
+    return dict(versions=selected_versions(get('opencv_version')), workspace_volume=volume,
                 build_config=choice('build_config', ('compare', 'legacy')),
                 build_tool=choice('build_tool', ('ninja', 'msbuild') if windows else ('ninja', 'make')),
                 compiler=choice('compiler', ('clang-cl', 'msvc') if windows else ('apple-clang',)),
@@ -136,11 +143,16 @@ def measure(directory, module, run_id, device, revision, config, groups, invoke)
         writer.writerows((('opencv_report_name', name), ('opencv_report_series', series)))
         for ref, group in groups.items():
             good = [r for r in rows[ref] if r['phase'] == 'measured' and r['status'] == 'passed']
-            times = [r['seconds'] for r in good]
+            warm = sum(r['phase'] == 'warmup' and r['status'] == 'passed' for r in rows[ref])
+            if warm != config['warmup_loops']:
+                no_score.append(f"{ref}: passed {warm}/{config['warmup_loops']} requested warm-ups")
+            elif not good:
+                no_score.append(f'{ref}: No valid measured builds')
+            times = [r['seconds'] for r in good] if warm == config['warmup_loops'] else []
             score = aggregate(times) if times else 'NA'
             metrics = {k: v for k, v in config.items() if k != 'versions'}
             metrics.update(group, opencv_ref=ref, hobl_commit=revision, device=device, run_id=run_id,
-                           raw_records=f"opencv_raw/{group['group']}", valid_loops=len(times),
+                           raw_records=f"opencv_raw/{group['group']}", valid_warmup_loops=warm, valid_loops=len(good),
                            scenario_runtime=score, min_seconds=min(times) if times else 'NA',
                            max_seconds=max(times) if times else 'NA')
             if module == 'opencv_build':
@@ -148,14 +160,12 @@ def measure(directory, module, run_id, device, revision, config, groups, invoke)
             else:
                 metrics['build_real'] = score
                 for key in ('build_user', 'build_sys', 'build_cputime'):
-                    metrics[key] = aggregate([r[key] for r in good]) if good else 'NA'
+                    metrics[key] = aggregate([r[key] for r in good]) if times else 'NA'
             if config['loops'] == 1:
                 metrics['loop'] = 1
-            if not good:
-                no_score.append(ref)
             # Keep canonical one-group fields. In a multiple-version job no two
             # groups (including two refs at the same commit) may share a metric.
             prefix = '' if len(groups) == 1 else f"{ref}_{group['group']}_{method}_"
             writer.writerows((prefix + key, value) for key, value in metrics.items())
     if no_score:
-        raise RuntimeError('No valid measured OpenCV builds: ' + ', '.join(no_score))
+        raise RuntimeError('No OpenCV score: ' + '; '.join(no_score))

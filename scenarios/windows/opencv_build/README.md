@@ -17,6 +17,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
 | `hobl_commit` | Read the host HOBL checkout's HEAD | On a packaged host without Git metadata, supply the deployed HOBL commit SHA. |
+| `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: drive and required type, e.g. `C-NTFS` or `E-ReFS`. Mac: `APFS` requires the source and build on the same local APFS volume. |
 
 Each setup fetches the requested refs on the DUT. Inner loops reuse that
 selection; the next setup may see a newer branch tip. A missing ref, tool or
@@ -24,6 +25,52 @@ unsupported combination fails setup. Windows needs VS 2022 native tools, SDK,
 CMake, Ninja and the selected compiler (VS ClangCL toolset for MSBuild with
 Clang). macOS uses Xcode command line tools, Homebrew and CMake; the legacy
 recipe also uses `ffmpeg@6`. Provisioning uses the existing scenario prep step.
+
+## Run from a lab plan
+
+Select an authorized Windows device profile and deploy the **host checkout of
+this PR**. Deploy the same HOBL commit on the Mac host. The profile's checkout
+selects the scenario implementation; `opencv_version` selects the OpenCV
+source on the DUT. Setting `hobl_commit` alone does not deploy anything.
+
+For a first pass, set `global:iterations=1 global:attempts=1`; use the
+scenario once per row (no repeat suffix). The following row arguments can be
+pasted as written. They pin OpenCV 4.10.0, use the shared `compare` recipe,
+and request zero warm-ups and one measured Release build. Replace that SHA
+in **every** row and use new report names when testing a different revision.
+
+| Plan / scenario | Row parameters |
+|---|---|
+| Windows / `opencv_build` | `global:module_name=cv4_nc_ntfs opencv_build:opencv_version=71d3237a093b60a27601c20e9ee6c3e52154e8b1 opencv_build:build_tool=ninja opencv_build:compiler=clang-cl opencv_build:workspace_volume=C-NTFS` |
+| Windows / `opencv_build` | `global:module_name=cv4_mm_ntfs opencv_build:opencv_version=71d3237a093b60a27601c20e9ee6c3e52154e8b1 opencv_build:build_tool=msbuild opencv_build:compiler=msvc opencv_build:workspace_volume=C-NTFS` |
+| Windows / `opencv_build` | `global:module_name=cv4_nc_refs opencv_build:opencv_version=71d3237a093b60a27601c20e9ee6c3e52154e8b1 opencv_build:build_tool=ninja opencv_build:compiler=clang-cl opencv_build:workspace_volume=E-ReFS` |
+| Windows / `opencv_build` | `global:module_name=cv4_mm_refs opencv_build:opencv_version=71d3237a093b60a27601c20e9ee6c3e52154e8b1 opencv_build:build_tool=msbuild opencv_build:compiler=msvc opencv_build:workspace_volume=E-ReFS` |
+| Separate Mac plan / `mac_opencv_build` | `global:module_name=cv4_mac_apfs mac_opencv_build:opencv_version=71d3237a093b60a27601c20e9ee6c3e52154e8b1 mac_opencv_build:build_tool=ninja mac_opencv_build:compiler=apple-clang mac_opencv_build:workspace_volume=APFS` |
+
+Select the four Windows rows in the intended order on the same device; submit
+the Mac row separately. **The scenario parameter selects the volume, not the
+report name.** With the usual DUT execution directory, the Windows work root
+is `C:\hobl_bin\opencv_build_work` or `E:\hobl_bin\opencv_build_work`.
+Source, dependency cache, build and installation move together; the toolchain,
+TEMP and result collection stay in place. No manual junction or drive switch
+is needed. A missing, redirected or incorrectly formatted workspace fails.
+The Mac row verifies the existing mount; it does not move or format storage.
+
+If a row fails, open the individual run archive and read the first DUT error
+in `hobl.log`, then `opencv_raw/<group>/configure.log` or the named phase
+log. A final RPC exit code or the portal's total scenario duration is not a
+build time. Windows checks the tools visible to the **RPC execution account**
+before configuring: CMake and Git, the requested Ninja or MSBuild, and
+`clang-cl` or MSVC with the native VS tools/SDK. For MSBuild + Clang also
+provision the VS ClangCL toolset. Prep and build use the provisioned VS
+instance; new scenario scripts are staged even when installation is cached.
+Resolve missing tools in that account rather than substituting another stack.
+
+For each passing row, retain the job/run identifier, actual HOBL/OpenCV SHAs,
+`.PASS`, `<scenario>_results.csv` and `opencv_raw` in the authorized results
+store. Read `scenario_runtime` from the scenario CSV. For a selected volume,
+check the per-loop `*_workspace.json` (Windows) or `*_workspace.log` and
+`*_volume.plist` (Mac). Report a one-loop job as a single observation.
 
 ## Compare the same work
 
@@ -63,6 +110,20 @@ reporting a ratio. For example, OpenCV adds `opencv_version_win32` on Windows;
 CPU dispatch objects and platform backends can also differ. Matching inventories
 do not establish identical implementation, dependencies or CPU instructions.
 
+From the HOBL checkout, point the offline comparison check at two extracted
+`opencv_raw/<group>` directories, each still inside its original run archive:
+
+```powershell
+python -m scenarios.common.opencv_resources.compare $windowsGroup $macGroup
+```
+
+It requires passing runs, the same source and HOBL commits, the same complete
+loop protocol/statistic, and matching enabled modules and Release targets.
+It checks each inventory against its recorded hash and lists one-sided targets
+or modules on mismatch. The Windows-only `opencv_version_win32` executable
+is additional work, not an automatic exception. Keep individual valid times;
+do not report them as a matched ratio when the check fails.
+
 ## Replay a historical recipe
 
 The historical Windows recipe selects `opencv_world`, the VS generator and
@@ -90,10 +151,13 @@ directory, ref/SHA, device, recipe, tools, HOBL revision, phase, index,
 elapsed time (if available) and failures identify each sample.
 
 The host writes **one** `<scenario>_results.csv` in the run directory before
-report callbacks. Only successful measured rounds contribute. Each group has
+report callbacks. All requested warm-ups must pass. Only successful measured rounds contribute. Each group has
 its selected statistic, min/max seconds, warm-up/measured/valid counts and the
-raw directory. With zero valid samples, the three times are `NA`, the count is
-zero and the job fails. Interrupted RPCs abort explicitly; partial receipts
+raw directory. `warmup_loops` and `valid_warmup_loops` distinguish requested
+and successful warm-ups; `loops` and `valid_loops` do the same for measured
+builds. With a failed warm-up or no valid measured builds, the group's score,
+range and platform timing metrics are `NA`; counts and raw samples are kept
+and the job fails. Interrupted RPCs abort explicitly; partial receipts
 are diagnostic data. Standard study reports include passing jobs.
 
 A single version keeps the canonical metric names, including `build_time`

@@ -8,9 +8,10 @@ commit=$2
 group=$3
 phase=$4
 iteration=$5
+volume=${6:-default}
 if ! [[ "$version" =~ ^([45]\.x|[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?|[0-9a-f]{40})$ &&
         "$commit" =~ ^[0-9a-f]{40}$ && "$group" =~ ^[0-9a-f]{16}$ &&
-        "$phase" =~ ^(warmup|measured)$ && "$iteration" =~ ^[1-9][0-9]*$ ]]; then
+        "$phase" =~ ^(warmup|measured)$ && "$iteration" =~ ^[1-9][0-9]*$ && "$volume" =~ ^(default|APFS)$ ]]; then
     echo "Invalid OpenCV run selection" >&2
     exit 1
 fi
@@ -38,6 +39,22 @@ fail_loop() {
     printf 'HOBL_OPENCV_LOOP={"status":"failed","reason":"%s failed; see %s_%s.log","seconds":%s}\n' "$1" "$prefix" "$1" "$seconds"
     exit 1
 }
+if [[ "$volume" == APFS ]]; then
+    verify_apfs() {
+        local dir device first="" plist fs
+        for dir in "$bin/opencv_build_work/$version/src" "$build"; do
+            device=$(df -P "$dir" | awk 'END {print $1}') || return 1
+            [[ "$device" == /dev/* ]] || { echo "Expected a local volume for $dir: $device"; return 1; }
+            plist="$raw/${prefix}_${dir:t}_volume.plist"
+            /usr/sbin/diskutil info -plist "$device" > "$plist" || return 1
+            fs=$(/usr/bin/plutil -extract FilesystemType raw -o - "$plist") || return 1
+            echo "$dir: $device ($fs)"
+            [[ "$fs" == apfs && ( -z "$first" || "$device" == "$first" ) ]] || return 1
+            first=$device
+        done
+    }
+    verify_apfs > "$raw/${prefix}_workspace.log" 2>&1 || fail_loop workspace
+fi
 cmake --build . --target clean --config Release > "$raw/${prefix}_clean.log" 2>&1 || fail_loop clean
 /usr/bin/time -p -o "$raw/${prefix}_time.log" \
     cmake --build . --config Release --parallel "$jobs" > "$raw/${prefix}_build.log" 2>&1 || fail_loop build

@@ -6,20 +6,25 @@ param(
     [string]$OpenCVVersion,
     [ValidateSet('compare', 'legacy')][string]$BuildConfig = 'compare',
     [ValidateSet('ninja', 'msbuild')][string]$BuildTool = 'ninja',
-    [ValidateSet('clang-cl', 'msvc')][string]$Compiler = 'clang-cl'
+    [ValidateSet('clang-cl', 'msvc')][string]$Compiler = 'clang-cl',
+    [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default'
 )
 
+$workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
 if ($OpenCVVersion) {
     $ErrorActionPreference = 'Stop'
-    $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    . (Join-Path $PSScriptRoot 'opencv_build_env.ps1')
+    $workspace = & $workspaceScript -WorkspaceVolume $WorkspaceVolume -OpenCVVersion $OpenCVVersion
+    . (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $BuildTool -Compiler $Compiler
     $jobs = if ($BuildConfig -eq 'legacy') { 'default' } else { [Environment]::ProcessorCount }
+    $workRoot = $workspace.root.Replace('\', '/')
     cmake "-DVERSION_LABEL=$OpenCVVersion" "-DBUILD_CONFIG=$BuildConfig" "-DBUILD_TOOL=$BuildTool" `
+        "-DWORK_ROOT=$workRoot" "-DWORKSPACE_VOLUME=$WorkspaceVolume" `
         "-DCOMPILER=$Compiler" "-DARCH=$nativeArch" "-DJOBS=$jobs" -P (Join-Path $PSScriptRoot 'prepare.cmake')
     if ($LASTEXITCODE -ne 0) { throw " ERROR - OpenCV setup failed: $OpenCVVersion/$BuildConfig/$BuildTool/$Compiler/$nativeArch" }
     exit 0
 }
 
+if ($WorkspaceVolume -ne 'default') { $null = & $workspaceScript -WorkspaceVolume $WorkspaceVolume }
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
 if (-not (Test-Path "$scriptDrive\hobl_data")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_data" -ForegroundColor Red
@@ -121,20 +126,16 @@ function getVSVersion {
         }
     }
     
-    try {
-        $productFilter = if ($product -eq "BuildTools") { "Microsoft.VisualStudio.Product.BuildTools" } else { "Microsoft.VisualStudio.Product.Community" }
-        $instances = & $vswhere -products $productFilter -format json | ConvertFrom-Json
-        
-        if ($instances) {
-            $instance = $instances | Select-Object -First 1
-            return @{
-                Version = $instance.installationVersion
-                DisplayName = $instance.displayName
-                Path = $instance.installationPath
-            }
+    $productFilter = "Microsoft.VisualStudio.Product.$product"
+    $output = & $vswhere -latest -products $productFilter -version '[17.0,18.0)' -format json
+    if ($LASTEXITCODE -ne 0) { throw "VS 2022 discovery failed for $product (vswhere exit $LASTEXITCODE)." }
+    $instance = $output | ConvertFrom-Json -ErrorAction Stop | Select-Object -First 1
+    if ($instance) {
+        return @{
+            Version = $instance.installationVersion
+            DisplayName = $instance.displayName
+            Path = $instance.installationPath
         }
-    } catch {
-        return $null
     }
     
     return $null
@@ -459,6 +460,9 @@ if (-not (installVisualStudio)) {
 "Checking Visual Studio version after installation..." | log
 $vsAfter = getVSVersion -product $vsProduct
 if ($vsAfter) {
+    if ($vsBefore -and $vsBefore.Path -ne $vsAfter.Path) {
+        throw "VS setup changed instance: expected '$($vsBefore.Path)', found '$($vsAfter.Path)'."
+    }
     "Current $vsProduct installation:" | log
     "  Version: $($vsAfter.Version)" | log
     "  Display Name: $($vsAfter.DisplayName)" | log
@@ -524,5 +528,8 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 winget install --id KitWare.CMake --version 4.1.1 --source winget --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 
+$prepStatus = Join-Path (Split-Path $PSScriptRoot -Parent) 'prep_status'
+$null = New-Item -ItemType Directory -Force -Path $prepStatus -ErrorAction Stop
+Set-Content -LiteralPath (Join-Path $prepStatus 'opencv_build_vs2022.txt') -Value $vsAfter.Path -ErrorAction Stop
 "-- opencv prep completed ($logSuffix version)" | log
 Exit 0

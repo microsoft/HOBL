@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{16}$')][string]$Group,
     [Parameter(Mandatory)][ValidateSet('warmup', 'measured')][string]$Phase,
     [Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Loop,
+    [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default',
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o")
 )
@@ -68,27 +69,24 @@ function log {
 Set-Content -Path $logFile -encoding utf8 "-- OpenCV $OpenCVVersion at $Commit ($Phase $Loop)"
 Write-RunPhaseMarker "phase.run_prep.start"
 
-$env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-. (Join-Path $PSScriptRoot 'opencv_build_env.ps1')
-
-# Verify required commands are findable on PATH after refresh.
-# Fail fast with a clear diagnostic instead of a chain of "term not recognized" errors.
-foreach ($cmd in @('cmake', 'git')) {
-    $resolved = Get-Command $cmd -ErrorAction SilentlyContinue
-    if (-not $resolved) {
-        " ERROR - Required command '$cmd' not found on PATH after refresh." | log
-        " ERROR - Prep may not have completed, or the RPC service has a stale PATH." | log
-        " ERROR - PATH: $env:Path" | log
-        Exit 1
-    }
-    "Found ${cmd}: $($resolved.Source)" | log
+$config = @{}
+foreach ($line in Get-Content -LiteralPath "$raw\configuration.txt") {
+    $key, $value = $line -split '=', 2
+    $config[$key] = $value
 }
+if (-not $config.vs_instance -or $config.workspace_volume -ne $WorkspaceVolume) {
+    throw "Missing VS instance or mismatched workspace in prepared group $Group. Repeat prep."
+}
+. (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $config.build_tool -Compiler $config.compiler -PreparedInstance $config.vs_instance
+$workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
+$placement = @{ WorkspaceVolume=$WorkspaceVolume; OpenCVVersion=$OpenCVVersion; Group=$Group; CheckCache=$true }
+$workspace = & $workspaceScript @placement
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Clean build files" | log
 
-$work = Join-Path $binDir "opencv_build_work\$OpenCVVersion"
-$build = Join-Path $binDir "opencv_build_work\b-$Group"
+$work = Join-Path $workspace.root $OpenCVVersion
+$build = Join-Path $workspace.root "b-$Group"
 $actual = git -C "$work\src" rev-parse --verify HEAD
 if ($LASTEXITCODE -ne 0 -or $actual -cne $Commit -or
     (Get-Content -LiteralPath "$build\.hobl-opencv-commit" -Raw) -cne $Commit) {
@@ -106,7 +104,7 @@ $cleanLog = "$logDir\${prefix}_clean.log"
 $buildLog = "$logDir\${prefix}_build.log"
 $installLog = "$logDir\${prefix}_install.log"
 "Clean output: $cleanLog" | log
-$parallel = (ConvertFrom-StringData (Get-Content "$raw\configuration.txt" | Where-Object { $_ -like 'parallel_jobs=*' })).parallel_jobs
+$parallel = $config.parallel_jobs
 $buildArgs = if ($parallel -eq 'default') { @() } elseif ($parallel -match '^[1-9][0-9]*$') { @('--parallel', $parallel) } else { throw " ERROR - Invalid prepared parallelism: $parallel" }
 function Write-FailedLoop([string]$stage) {
     "HOBL_OPENCV_LOOP=" + (@{status='failed'; reason="$stage failed; see ${prefix}_$stage.log"; seconds=$buildTime} | ConvertTo-Json -Compress)
@@ -157,6 +155,10 @@ $versionExe = @(Get-Content -LiteralPath 'install_manifest.txt' -ErrorAction Sto
 if ($versionExe.Count -ne 1 -or -not (Test-Path -LiteralPath $versionExe[0] -PathType Leaf)) {
     " ERROR - INSTALL did not produce one opencv_version.exe." | log
     Write-FailedLoop 'install'
+}
+if ($WorkspaceVolume -ne 'default') {
+    & $workspaceScript @placement -InstalledProgram $versionExe[0] |
+        ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$raw\${prefix}_workspace.json"
 }
 & $versionExe[0] *> "$raw\${prefix}_check.log"
 if ($LASTEXITCODE -ne 0) { Write-FailedLoop 'check' }

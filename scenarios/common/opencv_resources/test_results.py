@@ -2,11 +2,13 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import csv
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from .compare import compare
 from .results import defaults, loop_result, measure, settings
 
 
@@ -22,10 +24,19 @@ def configuration(win, **overrides):
     return settings(values.__getitem__, win)
 
 
-def collect(directory, win, cfg, inputs):
+def collect(directory, win, cfg, inputs, inventory=None):
     groups = {ref: dict(group=ref[0] * 16, opencv_commit=ref[0] * 40, workload_id='a' * 64,
                         architecture='x64' if win else 'arm64') for ref in inputs}
     module = 'opencv_build' if win else 'mac_opencv_build'
+    if inventory:
+        modules, targets = inventory
+        for group in groups.values():
+            path = directory / 'opencv_raw' / group['group']
+            path.mkdir(parents=True)
+            for name, entries in (('modules', modules), ('targets', targets)):
+                (path / (name + '.txt')).write_text('\n'.join(entries) + '\n', encoding='utf-8')
+            identity = '\n'.join(modules) + '\n---\n' + '\n'.join(targets)
+            group['workload_id'] = hashlib.sha256(identity.encode()).hexdigest()
 
     def invoke(ref, group, phase, loop):
         seconds = inputs[ref][phase][loop - 1]
@@ -54,6 +65,35 @@ class ResultsTests(unittest.TestCase):
             loop_result('RPC timeout')
         with self.assertRaisesRegex(ValueError, 'Invalid OpenCV seconds'):
             loop_result('HOBL_OPENCV_LOOP={"status":"passed","seconds":-1}')
+        for win, volume in ((True, 'APFS'), (True, 'E:'), (False, 'E-ReFS')):
+            with self.assertRaisesRegex(ValueError, 'workspace_volume'):
+                configuration(win, workspace_volume=volume)
+
+    def test_compare_archived_groups_checks_protocol_and_lists_actual_differences(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            modules, targets = ['opencv_core'], ['EXECUTABLE opencv_version', 'SHARED_LIBRARY opencv_core']
+
+            def archive(name, win, extra=(), **params):
+                run = root / name
+                run.mkdir()
+                cfg = configuration(win, **params)
+                collect(run, win, cfg, {ref: dict(warmup=[], measured=[5]) for ref in ('4.x', '5.x')},
+                        (modules, sorted([*targets, *extra])))
+                (run / '.PASS').touch()
+                return run / 'opencv_raw' / ('4' * 16)
+
+            mac = archive('mac_000', False)
+            self.assertEqual(compare(archive('w_000', True), mac), [])
+            win32 = 'EXECUTABLE opencv_version_win32'
+            win = archive('win_000', True, [win32], summary_stat='mean')
+            self.assertEqual(compare(win, mac), ['summary_stat: mean vs median', 'left only: target ' + win32])
+            (win / 'targets.txt').write_text('\n'.join(targets))
+            with self.assertRaisesRegex(ValueError, 'inconsistent'):
+                compare(win, mac)
+            (mac.parent.parent / '.PASS').unlink()
+            with self.assertRaisesRegex(ValueError, 'passing HOBL run'):
+                compare(mac, win)
 
     def test_multiple_groups_warmups_and_failed_measured_rounds(self):
         for win in (True, False):
@@ -109,3 +149,23 @@ class ResultsTests(unittest.TestCase):
             collect(root / 'cv_001', True, configuration(True), samples)
             with self.assertRaisesRegex(ValueError, 'global:module_name'):
                 collect(root / 'cv_002', True, configuration(True, summary_stat='mean'), samples)
+
+    def test_failed_warmup_keeps_receipts_but_withholds_only_its_group(self):
+        for win in (True, False):
+            with self.subTest(windows=win), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                cfg = configuration(win, warmup_loops='2')
+                with self.assertRaisesRegex(RuntimeError, '4.x: passed 1/2 requested warm-ups'):
+                    collect(root, win, cfg, {'4.x': dict(warmup=[None, 2], measured=[5]),
+                                             '5.x': dict(warmup=[1, 2], measured=[7])})
+                with next(root.glob('*_results.csv')).open(newline='') as stream:
+                    metrics = dict(csv.reader(stream))
+                prefix = '4.x_' + '4' * 16 + '_median_'
+                self.assertEqual([metrics[prefix + k] for k in ('warmup_loops', 'valid_warmup_loops', 'valid_loops')],
+                                 ['2', '1', '1'])
+                keys = ('build_time',) if win else ('build_real', 'build_user', 'build_sys', 'build_cputime')
+                for key in ('scenario_runtime', 'min_seconds', 'max_seconds', *keys):
+                    self.assertEqual(metrics[prefix + key], 'NA')
+                receipt = root / metrics[prefix + 'raw_records'] / 'measured_1.json'
+                self.assertEqual(json.loads(receipt.read_text())['seconds'], 5)
+                self.assertEqual(metrics['5.x_' + '5' * 16 + '_median_scenario_runtime'], '7')
