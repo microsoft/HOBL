@@ -17,7 +17,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
 | `hobl_commit` | Read the host HOBL checkout's HEAD | On a packaged host without Git metadata, supply the deployed HOBL commit SHA. |
-| `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: drive and required type, e.g. `C-NTFS` or `E-ReFS`. Mac: `APFS` requires the source and build on the same local APFS volume. |
+| `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: `<drive-letter>-NTFS` or `<drive-letter>-ReFS` (case-insensitive, no colon). Mac: `APFS` requires the source and build on the same local APFS volume. |
 
 Each setup fetches the requested refs on the DUT. Inner loops reuse that
 selection; the next setup may see a newer branch tip. A missing ref, tool or
@@ -34,8 +34,12 @@ selects the scenario implementation; `opencv_version` selects the OpenCV
 source on the DUT. Setting `hobl_commit` alone does not deploy anything.
 
 For a first pass, set `global:iterations=1 global:attempts=1`; use the
-scenario once per row (no repeat suffix). The following row arguments can be
-pasted as written. They pin OpenCV 4.10.0, use the shared `compare` recipe,
+scenario once per row (no repeat suffix). The example rows below are for a
+Windows DUT with NTFS on `C:` and ReFS on `E:`. **Use the letters mounted
+on your DUT.** For example, if NTFS is on `D:` and ReFS is on `R:`, enter
+`opencv_build:workspace_volume=D-NTFS` in both NTFS rows and
+`opencv_build:workspace_volume=R-ReFS` in both ReFS rows. A filesystem name
+alone does not select a drive. The examples pin OpenCV 4.10.0, use the shared `compare` recipe,
 and request zero warm-ups and one measured Release build. Replace that SHA
 in **every** row and use new report names when testing a different revision.
 
@@ -50,7 +54,7 @@ in **every** row and use new report names when testing a different revision.
 Select the four Windows rows in the intended order on the same device; submit
 the Mac row separately. **The scenario parameter selects the volume, not the
 report name.** With the usual DUT execution directory, the Windows work root
-is `C:\hobl_bin\opencv_build_work` or `E:\hobl_bin\opencv_build_work`.
+is `<drive-letter>:\hobl_bin\opencv_build_work`.
 Source, dependency cache, build and installation move together; the toolchain,
 TEMP and result collection stay in place. No manual junction or drive switch
 is needed. A missing, redirected or incorrectly formatted workspace fails.

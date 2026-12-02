@@ -27,7 +27,7 @@ def defaults(params, module, windows):
     ):
         params.setDefault(module, key, value, desc=desc)
     params.setDefault(module, 'workspace_volume', 'default', desc=(
-        'OpenCV working volume: default, or a fixed drive and filesystem (C-NTFS, E-ReFS)' if windows else
+        'default, or <DUT drive letter>-<filesystem>, e.g. D-NTFS or R-ReFS (local fixed drives only)' if windows else
         'default, or APFS to require and record one local APFS source/build volume'))
 
 
@@ -44,10 +44,16 @@ def settings(get, windows):
             raise ValueError(f'{key} must be an integer >= {minimum}; got {value!r}.')
         return int(value)
 
-    pattern = '[A-Z]-(NTFS|ReFS)' if windows else 'APFS'
     volume = get('workspace_volume')
-    if volume != 'default' and not re.fullmatch(pattern, volume):
-        raise ValueError(f'workspace_volume={volume!r}: expected default or {pattern}.')
+    if windows and volume != 'default':
+        match = re.fullmatch(r'([A-Z])-(NTFS|ReFS)', volume, re.ASCII | re.IGNORECASE)
+        if not match:
+            raise ValueError(f'workspace_volume={volume!r}: specify the DUT drive letter and filesystem '
+                             '(e.g. D-NTFS or R-ReFS), or use default.')
+        letter, filesystem = match.groups()
+        volume = letter.upper() + '-' + ('NTFS' if filesystem.upper() == 'NTFS' else 'ReFS')
+    elif not windows and volume not in ('default', 'APFS'):
+        raise ValueError(f'workspace_volume={volume!r}: expected default or APFS.')
     return dict(versions=selected_versions(get('opencv_version')), workspace_volume=volume,
                 build_config=choice('build_config', ('compare', 'legacy')),
                 build_tool=choice('build_tool', ('ninja', 'msbuild') if windows else ('ninja', 'make')),

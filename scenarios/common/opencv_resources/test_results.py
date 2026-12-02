@@ -85,6 +85,15 @@ class ResultsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'workspace_volume'):
                 configuration(win, workspace_volume=volume)
 
+    def test_windows_placement_requires_a_letter_for_either_filesystem(self):
+        for value, expected in (('d-ntfs', 'D-NTFS'), ('D-ReFS', 'D-ReFS'),
+                                ('r-rEfS', 'R-ReFS'), ('R-NTFS', 'R-NTFS')):
+            with self.subTest(value=value):
+                self.assertEqual(configuration(True, workspace_volume=value)['workspace_volume'], expected)
+        for incomplete in ('NTFS', 'ReFS', 'R', 'R:', '-ReFS'):
+            with self.subTest(value=incomplete), self.assertRaisesRegex(ValueError, 'DUT drive letter and filesystem'):
+                configuration(True, workspace_volume=incomplete)
+
     def test_compare_archived_groups_checks_protocol_and_lists_actual_differences(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
