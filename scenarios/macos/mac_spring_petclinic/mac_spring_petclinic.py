@@ -14,7 +14,7 @@ import time
 class MacSpringPetClinic(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "10"
+    prep_version = "10-jdk250502b1"
     resources = module + "_resources"
 
 

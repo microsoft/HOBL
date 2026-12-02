@@ -7,7 +7,7 @@ Maven developer inner-loop benchmark.
 
 ## What HOBL sets up (from `spring_petclinic_resources/spring_petclinic_prep.ps1`)
 
-- Microsoft OpenJDK `25.0.5.1+2-LTS` from a SHA-256-pinned archive; Git via winget
+- Microsoft Build of OpenJDK `25.0.5.0.2+1-LTS` from a SHA-256-pinned ARM64 archive; Git via winget
 - Clones `spring-projects/spring-petclinic` @ commit
   `6feeae0f13e0e258eedc99832416b42bb13779b1` to `<drive>\spring-petclinic`
 - Pre-populates a local Maven cache so builds run fully offline
@@ -15,8 +15,9 @@ Maven developer inner-loop benchmark.
 ## Select a workload volume on Windows
 
 Windows and macOS prep and run use a scenario-private Microsoft OpenJDK
-`25.0.5.1+2-LTS` (native ARM64 or x64). Prep verifies the archive SHA-256;
-run checks the vendor, full runtime build and architecture before invoking Maven.
+`25.0.5.0.2+1-LTS` (ARM64 only). Prep verifies the archive SHA-256;
+run checks the vendor, full runtime build, source revision (`fff88c64340d`)
+and architecture before invoking Maven.
 Historical placement measurements below predate this patch alignment.
 
 Without a parameter, HOBL uses the DUT's `E:` drive for the checkout,
@@ -51,7 +52,7 @@ and [methodology](https://github.com/vanzue/java-windows-performance/blob/499bad
 ## Run it standalone (Windows)
 
 ```powershell
-# Set JAVA_HOME to Microsoft OpenJDK 25.0.5.1+2-LTS before starting.
+# Set JAVA_HOME to ARM64 Microsoft OpenJDK 25.0.5.0.2+1-LTS before starting.
 winget install --id git.git --source winget
 
 git clone https://github.com/spring-projects/spring-petclinic.git
@@ -71,4 +72,4 @@ git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
 ## Notes
 
 - The `package`/`test` phases run offline (`-o`) against the pre-populated cache.
-- Default: 5 loops (build + test each loop). Works on x64 and ARM64.
+- Default: 5 loops (build + test each loop).
