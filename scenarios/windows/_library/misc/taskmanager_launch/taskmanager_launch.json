@@ -28,7 +28,7 @@
     {
         "children": [],
         "delay": "2",
-        "description": " Taskbar Launch CTRL+SHIFT+ESC",
+        "description": "CTRL+SHIFT+ESC to launch Task Manager",
         "enabled": true,
         "id": "1T64NY8",
         "text": "\ue009\ue008\ue00c",
