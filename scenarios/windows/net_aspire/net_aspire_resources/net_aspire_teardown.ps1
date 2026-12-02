@@ -7,7 +7,6 @@ param(
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
-$aspireDir = "$(if ($WorkloadDrive) { $WorkloadDrive } else { $scriptDrive })\aspire"
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_teardown.log" }
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -51,6 +50,8 @@ function log {
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- net_aspire teardown started ($logSuffix version)"
+
+$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive
 
 if (Test-Path $aspireDir) {
     "-- Cleaning Aspire build artifacts" | log

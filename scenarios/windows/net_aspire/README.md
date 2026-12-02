@@ -17,7 +17,10 @@ workload_drive = E:
 ```
 
 The checkout moves to `E:\aspire`, and NuGet packages, the NuGet HTTP cache and TEMP move
-to `E:\aspire_cache`. The .NET SDK, HOBL scripts, logs and results stay where they were.
+to `E:\aspire_cache`. Prep also copies `C:\Program Files\dotnet` to `E:\aspire_cache\dotnet`
+(re-run prep after changing the installed SDKs), and the build uses that copy, so the SDK is
+read from the selected drive too. HOBL scripts, logs and results stay where they were. Each
+phase logs the drive's filesystem and `fsutil devdrv query` result (Dev Drive or not).
 `E`, `e:` and `E:\` are accepted as `E:`. Prep is tracked separately for each drive. Leaving
 `workload_drive` empty, or selecting the HOBL script drive (normally `C:`), keeps the original
 behavior: `C:\aspire`, default NuGet caches and TEMP, and the original prep.

@@ -137,12 +137,16 @@ if (-not (Test-Path ".\Aspire.slnx")) {
 #
 # This must be set in every process because HOBL launches run in a separate shell
 # that doesn't inherit env vars set during prep.
-$env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
+$env:DOTNET_INSTALL_DIR = if ($WorkloadDrive) { $env:DOTNET_ROOT } else { "C:\Program Files\dotnet" }
 "-- DOTNET_INSTALL_DIR set to '$($env:DOTNET_INSTALL_DIR)' (prevents Arcade SDK from downloading x64 runtimes)" | log
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
 if (-not $dotnetCmd) {
     " ERROR - dotnet not found on PATH. Prep may not have completed, or PATH was not refreshed." | log
     " ERROR - PATH: $env:Path" | log
+    Exit 1
+}
+if ($WorkloadDrive -and $dotnetCmd.Source -ne "$env:DOTNET_ROOT\dotnet.exe") {
+    " ERROR - Expected dotnet from $env:DOTNET_ROOT on the workload drive, found $($dotnetCmd.Source). Re-run prep." | log
     Exit 1
 }
 "-- dotnet on PATH: $($dotnetCmd.Source)" | log
