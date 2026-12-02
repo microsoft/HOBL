@@ -47,3 +47,21 @@ class VolumePrepTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Missing PetClinic prep receipt'):
             self.scenario.setUp()
         self.assertFalse(self.prepared)
+
+    def test_prep_uses_exit_status_not_exception_text(self):
+        def call(command, **options):
+            if '-Command' in command[1]:
+                return '\\\\?\\Volume{' + self.volume + '}\\'
+            self.assertFalse(options.get('fail_on_exception', True))
+            self.assertEqual(options.get('expected_exit_code'), '0')
+            return 'java.lang.RuntimeException: Expected\nBUILD SUCCESS'
+
+        self.scenario._call.side_effect = call
+        self.scenario.setUp()
+        self.assertTrue(self.prepared)
+
+    def test_prep_rpc_failure_never_commits_marker(self):
+        self.scenario._call.side_effect = ['\\\\?\\Volume{' + self.volume + '}\\', RuntimeError('exit code 1')]
+        with self.assertRaisesRegex(RuntimeError, 'exit code 1'):
+            self.scenario.setUp()
+        self.assertFalse(self.prepared)

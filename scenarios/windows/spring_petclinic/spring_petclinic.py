@@ -61,7 +61,9 @@ class SpringPetClinic(core.app_scenario.Scenario):
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
             try:
-                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg} -prepReceipt {receipt_name}"], timeout=3600)
+                # Passing CrashController tests print an expected Java exception.
+                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg} -prepReceipt {receipt_name}"],
+                           fail_on_exception=False, expected_exit_code="0", timeout=3600)
             finally:
                 self._copy_data_from_remote(self.result_dir)
             if not self._check_remote_file_exists(receipt, in_exec_path=False):

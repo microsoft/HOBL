@@ -1,6 +1,25 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+function Assert-PetClinicLayout {
+    param([string]$Root)
+
+    # Check components in parent-first order. Do not warm the Maven cache by scanning its contents.
+    foreach ($relative in '', 'home', 'tmp', 'm2', 'm2\repository', 'm2\wrapper', 'm2\wrapper\dists',
+                          'jdk', 'jdk\bin', 'jdk\bin\java.exe', 'spring-petclinic', 'spring-petclinic\target',
+                          'spring-petclinic\mvnw.cmd') {
+        $path = if ($relative) { Join-Path $Root $relative } else { $Root }
+        try {
+            $attributes = [IO.File]::GetAttributes($path)
+        } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+            continue
+        }
+        if ($attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw " ERROR - Redirected PetClinic workload path: $path"
+        }
+    }
+}
+
 function Set-PetClinicVolume {
     param([ValidatePattern('^[a-zA-Z]$')][string]$Drive, [switch]$Prep,
           [string]$ExpectedVolumeId, [string]$ExpectedFileSystem)
@@ -17,13 +36,13 @@ function Set-PetClinicVolume {
         throw " ERROR - Expected $ExpectedFileSystem at ${Drive}:, found $($volume.DriveFormat)"
     }
     $root = Join-Path $volume.RootDirectory 'hobl-petclinic-volume'
+    Assert-PetClinicLayout $root
     $marker = Join-Path $root '.hobl-petclinic-v1'
     if ($Prep -and !(Test-Path -LiteralPath $root)) {
         New-Item -ItemType Directory -Path $root | Out-Null
         New-Item -ItemType File -Path $marker | Out-Null
     }
-    if (!(Test-Path -LiteralPath $marker -PathType Leaf) -or
-        ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    if (!(Test-Path -LiteralPath $marker -PathType Leaf)) {
         throw " ERROR - Missing or unmanaged PetClinic workspace: $root"
     }
     if ($Prep) {
