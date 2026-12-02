@@ -55,5 +55,6 @@ if ($VolumePath) { return [HoblFastApiDevVolume]::IsDevDrive($VolumePath) }
 
 Get-Volume | Where-Object {
     $_.DriveLetter -match '\A[A-Z]\z' -and $_.DriveType -eq 'Fixed' -and $_.FileSystem -eq 'ReFS' -and
+        $_.Path -and (Test-Path -LiteralPath "$($_.DriveLetter):\" -PathType Container) -and
         [HoblFastApiDevVolume]::IsDevDrive($_.Path)
 } | Sort-Object DriveLetter | ForEach-Object { "$($_.DriveLetter): $($_.Path)" }

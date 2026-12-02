@@ -10,7 +10,19 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import time
 import _winapi
+
+
+def _retry_on_lock(action):
+    # Newly written or executed Windows binaries can briefly be locked by AV scans or process teardown.
+    for delay in (0.1, 0.2, 0.4, 0.8, 1.0, 1.5, None):
+        try:
+            return action()
+        except PermissionError as error:
+            if delay is None or getattr(error, "winerror", None) not in (5, 32):
+                raise
+            time.sleep(delay)
 
 
 def verify(runtime, venv=None):
@@ -56,14 +68,16 @@ def stage(runtime, version):
         subprocess.run([directory / "python.exe", "-I", "-B", __file__, "verify", directory, version],
                        check=True, stdout=subprocess.DEVNULL)
 
-    if runtime.exists():
-        if not (runtime / ".hobl-runtime").is_file():
+    if runtime.exists() or runtime.is_symlink():
+        if (not runtime.is_dir() or runtime.is_symlink() or runtime.is_junction()
+                or not (runtime / ".hobl-runtime").is_file()):
             raise ValueError(f"refusing to reuse or overwrite an unmanaged runtime at {runtime}")
         try:
             check_base(runtime)
+            return
         except (OSError, subprocess.CalledProcessError) as error:
-            raise ValueError(f"invalid private Python at {runtime}; move that directory aside and re-run prep: {error}") from error
-        return
+            print(f"Rebuilding damaged private CPython at {runtime}: {error}", flush=True)
+            _retry_on_lock(lambda: shutil.rmtree(runtime) if runtime.exists() else None)
 
     # A failed copy must not leave a partial installation for a later prep to reuse.
     print(f"Staging private CPython from {source} to {runtime}", flush=True)
@@ -72,7 +86,7 @@ def stage(runtime, version):
         shutil.copytree(source, staged, ignore=exclude)
         check_base(staged)
         (staged / ".hobl-runtime").touch()
-        staged.rename(runtime)
+        _retry_on_lock(lambda: staged.rename(runtime))
 
 
 if __name__ == "__main__":
