@@ -2,12 +2,19 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 function Set-PetClinicVolume {
-    param([ValidatePattern('^[a-zA-Z]$')][string]$Drive, [switch]$Prep)
+    param([ValidatePattern('^[a-zA-Z]$')][string]$Drive, [switch]$Prep,
+          [string]$ExpectedVolumeId, [string]$ExpectedFileSystem)
 
     $ErrorActionPreference = 'Stop'
     $volume = [IO.DriveInfo]::new("${Drive}:\")
     if (!$volume.IsReady -or $volume.DriveType -ne 'Fixed') {
         throw " ERROR - Expected a ready local fixed volume at ${Drive}:"
+    }
+    if ($ExpectedVolumeId -and (Get-Volume -DriveLetter $Drive -ErrorAction Stop).Path -ne "\\?\Volume{$ExpectedVolumeId}\") {
+        throw " ERROR - Volume identity changed at ${Drive}:"
+    }
+    if ($ExpectedFileSystem -and $volume.DriveFormat -ne $ExpectedFileSystem) {
+        throw " ERROR - Expected $ExpectedFileSystem at ${Drive}:, found $($volume.DriveFormat)"
     }
     $root = Join-Path $volume.RootDirectory 'hobl-petclinic-volume'
     $marker = Join-Path $root '.hobl-petclinic-v1'

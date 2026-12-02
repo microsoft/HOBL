@@ -4,7 +4,9 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive = 'E'
+    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive = 'E',
+    [string]$expectedVolumeId,
+    [ValidateSet('NTFS','ReFS')][string]$expectedFileSystem
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -95,7 +97,7 @@ Write-RunPhaseMarker "phase.run_prep.start"
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 . "$PSScriptRoot\spring_petclinic_volume.ps1"
-$root = Set-PetClinicVolume $workspaceDrive
+$root = Set-PetClinicVolume $workspaceDrive -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
 $javaHome = "$root\jdk"
 $workspace = "$root\spring-petclinic"
 $repo = "$root\m2\repository"

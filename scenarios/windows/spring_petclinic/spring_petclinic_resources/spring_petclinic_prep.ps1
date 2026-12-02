@@ -3,7 +3,10 @@
 
 param(
     [string]$logFile = "",
-    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive = 'E'
+    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive = 'E',
+    [string]$expectedVolumeId,
+    [ValidateSet('NTFS','ReFS')][string]$expectedFileSystem,
+    [ValidatePattern('^[A-Za-z0-9_-]+\.ready$')][string]$prepReceipt
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -84,7 +87,11 @@ if (Test-Path $microsoftJdkBase) {
 }
 
 if ($javaHome -and (Test-Path $javaHome)) {
-    $root = Set-PetClinicVolume $workspaceDrive -Prep
+    $root = Set-PetClinicVolume $workspaceDrive -Prep -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
+    if ($prepReceipt) {
+        $receiptPath = Join-Path $root $prepReceipt
+        if (Test-Path -LiteralPath $receiptPath) { Remove-Item -LiteralPath $receiptPath -ErrorAction Stop }
+    }
     $workspace = "$root\spring-petclinic"
     $repo = "$root\m2\repository"
     "Staging JDK from $javaHome to $root\jdk" | log
@@ -149,4 +156,5 @@ check($LASTEXITCODE)
 check($LASTEXITCODE)
 
 "-- spring_petclinic prep completed" | log
+if ($prepReceipt) { New-Item -ItemType File -Path $receiptPath -ErrorAction Stop | Out-Null }
 Exit 0

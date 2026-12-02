@@ -19,7 +19,11 @@ Without a parameter, HOBL uses the DUT's `E:` drive for the checkout,
 under `E:\hobl-petclinic-volume`. To override it, set
 `spring_petclinic:workspace_drive=D` (or `D:`). The selected drive must be
 a ready local fixed volume; there is no fallback, creation, or formatting.
-Prep runs once per drive letter. HOBL logs and results remain
+Prep is keyed by drive letter and volume GUID; reuse also requires a success
+receipt on the workload volume. Replacing a volume at the same letter triggers
+prep again. For a ReFS-only study set `spring_petclinic:workspace_filesystem=ReFS`
+(`NTFS` is also supported); by default neither filesystem is required.
+This tests the filesystem, not the Windows Dev Drive designation. HOBL logs and results remain
 on the original HOBL drive. macOS does not take this parameter.
 
 ### Reference benchmark (1 December 2026)
