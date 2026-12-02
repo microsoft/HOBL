@@ -39,40 +39,10 @@
     {
         "children": [],
         "delay": "2",
-        "description": "Accesibilty Mode",
+        "description": "Alt-fea to Export to PDF",
         "enabled": true,
         "id": "1TLK2MC",
-        "text": "\ue00a",
-        "type": "Type",
-        "typing_delay": "[typing_delay]"
-    },
-    {
-        "children": [],
-        "delay": "2",
-        "description": "File Menu",
-        "enabled": true,
-        "id": "1TLK30F",
-        "text": "f",
-        "type": "Type",
-        "typing_delay": "[typing_delay]"
-    },
-    {
-        "children": [],
-        "delay": "2",
-        "description": "Export Menu",
-        "enabled": true,
-        "id": "1TLK38W",
-        "text": "e",
-        "type": "Type",
-        "typing_delay": "[typing_delay]"
-    },
-    {
-        "children": [],
-        "delay": "2",
-        "description": "Print to PDF",
-        "enabled": true,
-        "id": "1TLK7WA",
-        "text": "a",
+        "text": "\ue00a\ue00afea",
         "type": "Type",
         "typing_delay": "[typing_delay]"
     },
@@ -102,8 +72,28 @@
     },
     {
         "children": [],
+        "delay": "2",
+        "description": "TAB to shift focus",
+        "enabled": true,
+        "id": "1YW3TC6",
+        "text": "\ue004",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "2",
+        "description": "SHIFT-TAB to refocus",
+        "enabled": true,
+        "id": "1YW3TE9",
+        "text": "\ue008\ue004",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
         "delay": "10",
-        "description": "Enter",
+        "description": "Export File Path",
         "enabled": true,
         "id": "1TK6AX8",
         "text": "c:\\abl_docs\\BigFamilyBudgetReport.pdf\ue007",
