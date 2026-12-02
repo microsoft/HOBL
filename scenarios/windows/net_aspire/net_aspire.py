@@ -6,6 +6,7 @@
 ##
 
 import logging
+import ntpath
 import os
 import re
 import core.app_scenario
@@ -35,6 +36,9 @@ class NetAspire(core.app_scenario.Scenario):
             if not match:
                 raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:', got {drive!r}.")
             drive = match[1].upper() + ":"
+            # The HOBL script drive (normally C:) is the original layout: same paths, caches and prep.
+            if drive == ntpath.splitdrive(self.dut_exec_path)[0].upper():
+                drive = ""
         self.drive_arg = f" -WorkloadDrive {drive}" if drive else ""
         prep_suffix = self.prep_version + (f"_{drive[0]}" if drive else "")
 
