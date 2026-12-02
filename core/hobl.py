@@ -152,6 +152,8 @@ params.setDefault('global', 'prep_status_enable', '1', desc="Check prep status b
 params.setDefault('global', 'prep_run_only', '0', desc="Run prep only for scenarios that have both a prep and test component.", valOptions=["1", "0"])
 params.setDefault('global', 'result_dir_complete', '', desc="Completed file path for storing test results (already including study type, study variables, and run type).")
 
+params.setDefault('global', 'negative_delay_debug', '1', desc="1 = prints error messages for negative delay detection. 0 = prints it as warnings.", valOptions=["1", "0"])
+
 # Set default net_prep to handle insertion of net_prep in prep scenario
 params.setDefault("net_prep", 'connection', 'Wi-Fi')  # Wi-Fi, Cellular, or Ethernet
 
