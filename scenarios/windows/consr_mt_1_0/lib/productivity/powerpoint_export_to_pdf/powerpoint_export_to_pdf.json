@@ -100,6 +100,26 @@
     },
     {
         "children": [],
+        "delay": "2",
+        "description": "TAB to shift focus",
+        "enabled": true,
+        "id": "1YW3YN1",
+        "text": "\ue004",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "2",
+        "description": "SHIFT-TAB to refocus",
+        "enabled": true,
+        "id": "1YW3YPL",
+        "text": "\ue008\ue004",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
         "delay": "0",
         "description": "",
         "enabled": true,
@@ -109,7 +129,7 @@
             {
                 "name": "[event_tag]",
                 "val_options": "",
-                "value": "PowerPointR3ExportPDF"
+                "value": "PowerPointPDF_Export"
             }
         ],
         "type": "Include"
