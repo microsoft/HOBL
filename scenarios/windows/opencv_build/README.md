@@ -23,7 +23,9 @@ Each setup fetches the requested refs on the DUT. Inner loops reuse that
 selection; the next setup may see a newer branch tip. A missing ref, tool or
 unsupported combination fails setup. Windows needs VS 2022 native tools, SDK,
 CMake, Ninja and the selected compiler (VS ClangCL toolset for MSBuild with
-Clang). macOS uses Xcode command line tools, Homebrew and CMake; the legacy
+Clang). For x64 `clang-cl`, only the bundled WebP SSE4.1 and AVX2 dispatch
+sources receive the matching ISA flags; generic C code keeps its normal
+minimum CPU requirements. macOS uses Xcode command line tools, Homebrew and CMake; the legacy
 recipe also uses `ffmpeg@6`. Provisioning uses the existing scenario prep step.
 
 ## Run from a lab plan
@@ -66,9 +68,13 @@ log. A final RPC exit code or the portal's total scenario duration is not a
 build time. Windows checks the tools visible to the **RPC execution account**
 before configuring: CMake and Git, the requested Ninja or MSBuild, and
 `clang-cl` or MSVC with the native VS tools/SDK. For MSBuild + Clang also
-provision the VS ClangCL toolset. Prep and build use the provisioned VS
-instance; new scenario scripts are staged even when installation is cached.
-Resolve missing tools in that account rather than substituting another stack.
+provision the VS ClangCL toolset. For a registered LLVM installation outside
+the usual locations, `LLVMInstallDir` names its root (containing `bin\clang-cl.exe`).
+Prep and build use the provisioned VS instance; new scenario scripts are
+staged even when installation is cached. Each build process reuses the CMake,
+Git, builder and compiler locations from prep. If a tool moved, repeat prep.
+Native LLVM measurements require a compiler executable for the DUT's own
+architecture; producing ARM64 objects alone does not establish that.
 
 For each passing row, retain the job/run identifier, actual HOBL/OpenCV SHAs,
 `.PASS`, `<scenario>_results.csv` and `opencv_raw` in the authorized results

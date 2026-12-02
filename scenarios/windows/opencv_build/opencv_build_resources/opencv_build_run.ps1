@@ -77,6 +77,40 @@ foreach ($line in Get-Content -LiteralPath "$raw\configuration.txt") {
 if (-not $config.vs_instance -or $config.workspace_volume -ne $WorkspaceVolume) {
     throw "Missing VS instance or mismatched workspace in prepared group $Group. Repeat prep."
 }
+if ([IO.Path]::GetFileName($config.cmake_executable) -ne 'cmake.exe' -or
+    [IO.Path]::GetFileName($config.git_executable) -ne 'git.exe') {
+    throw "Invalid prepared CMake or Git executable for $Group. Repeat prep."
+}
+$compilers = @((Get-Content -LiteralPath "$raw\toolchains.json" -Raw | ConvertFrom-Json).toolchains |
+    Where-Object { $_.language -in 'C','CXX' } | ForEach-Object { $_.compiler.path })
+if ($compilers.Count -ne 2) { throw "Missing prepared C/C++ toolchains for $Group. Repeat prep." }
+$preparedDirs = foreach ($tool in (@($config.cmake_executable, $config.git_executable, $config.builder) + $compilers)) {
+    if (-not $tool -or -not [IO.Path]::IsPathFullyQualified($tool) -or -not (Test-Path -LiteralPath $tool -PathType Leaf)) {
+        throw "Prepared OpenCV tool '$tool' is unavailable for $Group. Repeat prep."
+    }
+    [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($tool))
+}
+$env:Path = (@($preparedDirs | Select-Object -Unique) + $env:Path) -join ';'
+if ($config.compiler -eq 'clang-cl') {
+    # --target controls the objects, not whether the compiler itself runs under emulation.
+    $hostMachine = @{ X64='Amd64'; Arm64='Arm64' }[[Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()]
+    foreach ($path in ($compilers | Select-Object -Unique)) {
+        $stream = [IO.File]::OpenRead($path)
+        try {
+            $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
+            try { $machine = $pe.PEHeaders.CoffHeader.Machine.ToString() }
+            finally { $pe.Dispose() }
+        } finally { $stream.Dispose() }
+        if ($machine -ne $hostMachine) { throw "Non-native clang-cl: this DUT needs $hostMachine, but '$path' is $machine. Repeat prep with native LLVM." }
+    }
+}
+if ($config.build_tool -eq 'msbuild') {
+    $env:VCTargetsPath = $config.vc_targets_path
+    if ($config.compiler -eq 'clang-cl') {
+        $env:LLVMInstallDir = $config.llvm_install_dir
+        $env:LLVMToolsVersion = $config.llvm_tools_version
+    }
+}
 . (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $config.build_tool -Compiler $config.compiler -PreparedInstance $config.vs_instance
 $workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
 $placement = @{ WorkspaceVolume=$WorkspaceVolume; OpenCVVersion=$OpenCVVersion; Group=$Group; CheckCache=$true }
@@ -87,7 +121,7 @@ $time = Get-Date -Format "HH:mm:ss"
 
 $work = Join-Path $workspace.root $OpenCVVersion
 $build = Join-Path $workspace.root "b-$Group"
-$actual = git -C "$work\src" rev-parse --verify HEAD
+$actual = & $config.git_executable -c core.longpaths=true -C "$work\src" rev-parse --verify HEAD
 if ($LASTEXITCODE -ne 0 -or $actual -cne $Commit -or
     (Get-Content -LiteralPath "$build\.hobl-opencv-commit" -Raw) -cne $Commit) {
     " ERROR - OpenCV $OpenCVVersion is not prepared at $Commit." | log
@@ -110,7 +144,7 @@ function Write-FailedLoop([string]$stage) {
     "HOBL_OPENCV_LOOP=" + (@{status='failed'; reason="$stage failed; see ${prefix}_$stage.log"; seconds=$buildTime} | ConvertTo-Json -Compress)
     exit 1
 }
-cmake --build . --target clean --config Release *> $cleanLog
+& $config.cmake_executable --build . --target clean --config Release *> $cleanLog
 if ($LASTEXITCODE -ne 0) { Write-FailedLoop 'clean' }
 
 $time = Get-Date -Format "HH:mm:ss"
@@ -120,7 +154,7 @@ Write-RunPhaseMarker "phase.run_prep.end"
 Write-RunPhaseMarker "phase.run_build.start"
 
 $buildDuration = Measure-Command {
-    cmake --build . --config Release @buildArgs *> $buildLog
+    & $config.cmake_executable --build . --config Release @buildArgs *> $buildLog
 }
 if ($lastexitcode -ne 0) {
     " ERROR - cmake build failed. See $buildLog for details." | log
@@ -138,7 +172,7 @@ $time = Get-Date -Format "HH:mm:ss"
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Build OpenCV Install Project" | log
 "Install output: $installLog" | log
-cmake --install . --config Release *> $installLog
+& $config.cmake_executable --install . --config Release *> $installLog
 if ($lastexitcode -ne 0) {
     " ERROR - cmake INSTALL failed. See $installLog for details." | log
     Write-FailedLoop 'install'

@@ -17,7 +17,10 @@ def stage_resources(scenario, windows):
     source = common.parents[1] / ('windows' if windows else 'macos') / module / scenario.resources
     files = ([module + '_prep.ps1', module + '_run.ps1', module + '_env.ps1', 'Get-OpenCvWorkspace.ps1',
               '.vsconfig_arm64', '.vsconfig_x64'] if windows else [module + '_prep.sh', module + '_run.sh'])
-    for folder, names in ((source, files), (common, ('prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake'))):
+    configs = ['prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake']
+    if windows:
+        configs.append('webp-clang-cl.cmake')
+    for folder, names in ((source, files), (common, configs)):
         for name in names:
             scenario._upload(str(folder / name), target, check_modified=False)
     return target

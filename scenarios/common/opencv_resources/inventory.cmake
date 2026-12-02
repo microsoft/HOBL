@@ -125,5 +125,8 @@ cmake_host_system_information(RESULT hostname QUERY HOSTNAME)
 file(WRITE "${raw}/configuration.txt"
     "source=${commit}\nrecipe=${BUILD_CONFIG}\narguments=${options}\ngenerator=${generator}\nbuilder=${builder}\nbuilder_version=${builder_version}\ncmake=${CMAKE_VERSION}\ncompiler=${COMPILER}\narch=${ARCH}\nparallel_jobs=${JOBS}\nCMAKE_BUILD_PARALLEL_LEVEL=$ENV{CMAKE_BUILD_PARALLEL_LEVEL}\nworkload_id=${workload}\n")
 if(CMAKE_HOST_WIN32)
-    file(APPEND "${raw}/configuration.txt" "vs_instance=$ENV{VSINSTALLDIR}\nbuild_tool=${BUILD_TOOL}\nworkspace_volume=${WORKSPACE_VOLUME}\n")
+    file(APPEND "${raw}/configuration.txt"
+        "vs_instance=${vs_instance}\nbuild_tool=${BUILD_TOOL}\nworkspace_volume=${WORKSPACE_VOLUME}\n"
+        "cmake_executable=${CMAKE_COMMAND}\ngit_executable=${GIT_EXECUTABLE}\n"
+        "llvm_install_dir=$ENV{LLVMInstallDir}\nllvm_tools_version=$ENV{LLVMToolsVersion}\nvc_targets_path=$ENV{VCTargetsPath}\n")
 endif()

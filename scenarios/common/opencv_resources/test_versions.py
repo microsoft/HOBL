@@ -48,9 +48,9 @@ class VersionTests(unittest.TestCase):
                 return subprocess.run(cmd, cwd=origin, env={**env, **extra_env}, capture_output=True,
                                       text=True, errors='replace', check=check)
 
-            def prep(version, tool=None, compiler=None, recipe=None, success=True, volume=None):
+            def prep(version, tool=None, compiler=None, recipe=None, success=True, volume=None, extra_env=None):
                 if win:
-                    cmd = ['pwsh', '-NoProfile', '-File', resources / (module + '_prep.ps1'),
+                    cmd = [shutil.which('pwsh'), '-NoProfile', '-File', resources / (module + '_prep.ps1'),
                            '-OpenCVVersion', version]
                     for flag, value in (('-BuildTool', tool), ('-Compiler', compiler), ('-BuildConfig', recipe),
                                         ('-WorkspaceVolume', volume)):
@@ -59,7 +59,7 @@ class VersionTests(unittest.TestCase):
                 else:
                     cmd = ['zsh', resources / (module + '_prep.sh'), version, recipe or 'compare', tool or 'ninja',
                            compiler or 'apple-clang']
-                p = run(*cmd, check=False)
+                p = run(*cmd, check=False, **(extra_env or {}))
                 self.assertEqual(p.returncode == 0, success, p.stdout + p.stderr)
                 if success:
                     return prepared_group(p.stdout)
@@ -73,13 +73,27 @@ class VersionTests(unittest.TestCase):
             (origin / 'CMakeLists.txt').write_text(
                 'cmake_minimum_required(VERSION 3.24)\nproject(fixture C CXX)\n'
                 'set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")\n'
+                'if(WIN32 AND CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_ARCHITECTURE_ID STREQUAL "x64")\n'
+                '  add_subdirectory(webp)\nendif()\n'
                 'set(late "${CMAKE_BINARY_DIR}/generated.cpp")\n'
                 'add_custom_command(OUTPUT "${late}" COMMAND "${CMAKE_COMMAND}" -E copy '
                 '"${CMAKE_SOURCE_DIR}/template.in" "${late}" DEPENDS template.in)\n'
                 'set_source_files_properties("${late}" PROPERTIES COMPILE_DEFINITIONS FIXTURE_DISPATCH=1)\n'
                 'add_executable(opencv_version version.c "${late}")\ninstall(TARGETS opencv_version DESTINATION bin)\n')
             (origin / 'template.in').write_bytes(b'int generated_function() { return 1; }\n')
+            dsp = origin / 'webp/src/dsp'
+            dsp.mkdir(parents=True)
+            (origin / 'webp/CMakeLists.txt').write_text(
+                'project(libwebp C)\nadd_library(libwebp STATIC src/dsp/pixels_sse41.c src/dsp/pixels_avx2.c src/dsp/plain.c)\n')
+            (dsp / 'pixels_sse41.c').write_text('#include <smmintrin.h>\n__m128i mix(__m128i a, __m128i b) { return _mm_blend_epi16(a,b,85); }\n')
+            (dsp / 'pixels_avx2.c').write_text('#include <immintrin.h>\n__m256i add(__m256i a, __m256i b) { return _mm256_add_epi8(a,b); }\n')
+            (dsp / 'plain.c').write_text('int plain(void) { return 1; }\n')
             (origin / 'version.c').write_text('#include <stdlib.h>\nint main(void) { return getenv("HOBL_FIXTURE_BAD_PRODUCT") != NULL; }\n')
+            if win:
+                # Short in the fixture origin, longer than 260 characters in a full-SHA scenario checkout.
+                pin_root = resources.parent / 'opencv_build_work' / ('a' * 40) / 'src'
+                long_name = 'input-' + 'x' * max(1, 260 - len(str(pin_root))) + '.txt'
+                (origin / long_name).write_bytes(b'fixture\n')
             run('git', 'add', '.')
             run('git', 'commit', '-m', 'release')
             original = run('git', 'rev-parse', 'HEAD').stdout.strip()
@@ -94,6 +108,8 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(prep(selected_versions('4.10')[0])['opencv_commit'], original)
             primary = prep(original)
             self.assertEqual(primary['opencv_commit'], original)
+            if win:
+                run('git', '-c', 'core.longpaths=true', '-C', work / original / 'src', 'diff-files', '--quiet', '--', long_name)
             self.assertFalse((work / ('b-' + primary['group']) / 'generated.cpp').exists())
             prep('99.99.0', success=False)
 
@@ -106,7 +122,11 @@ class VersionTests(unittest.TestCase):
             builds = [primary, baseline]
             if win:
                 # Specify only one switch: the complementary platform default must remain active.
-                builds += [prep(original, compiler='msvc'), prep(original, tool='msbuild')]
+                chains = root / 'hobl_data' / 'opencv_raw' / primary['group'] / 'toolchains.json'
+                clang = next(Path(t['compiler']['path']) for t in json.loads(chains.read_bytes())['toolchains'] if t['language'] == 'CXX')
+                minimal_path = str(Path(os.environ['SystemRoot']) / 'System32')
+                builds += [prep(original, compiler='msvc'),
+                           prep(original, tool='msbuild', extra_env={'PATH': minimal_path, 'LLVMInstallDir': str(clang.parent.parent)})]
                 self.assertEqual(len({g['group'] for g in builds}), 4)
                 drive = root.drive[0].upper()
                 fs = run('pwsh', '-NoProfile', '-Command', f'(Get-Volume -DriveLetter {drive}).FileSystem').stdout.strip()
@@ -126,7 +146,12 @@ class VersionTests(unittest.TestCase):
                         cmd.extend(('-WorkspaceVolume', volume))
                 else:
                     cmd = ['zsh', resources / (module + '_run.sh'), original, original, g['group'], 'measured', '1']
-                p = run(*cmd, check=False)
+                if win:
+                    # A second RPC need not inherit the process PATH or ClangCL properties from prep.
+                    p = run(shutil.which('pwsh'), *cmd[1:], check=False, PATH=minimal_path,
+                            LLVMInstallDir='', LLVMToolsVersion='', VCTargetsPath='')
+                else:
+                    p = run(*cmd, check=False)
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
                 self.assertEqual(loop_result(p.stdout)['status'], 'passed')
                 logs = root / 'hobl_data' / 'opencv_raw' / g['group']
@@ -143,6 +168,36 @@ class VersionTests(unittest.TestCase):
                     self.assertEqual(generated['build/generated.cpp'], hashlib.sha256((origin / 'template.in').read_bytes()).hexdigest())
                     contexts = opts['EXECUTABLE opencv_version', 'build/generated.cpp', 'CXX']
                     self.assertTrue(any('FIXTURE_DISPATCH=1' in defines for _, defines in contexts))
+                    if win and g['architecture'] == 'x64':
+                        plain = opts['STATIC_LIBRARY libwebp', 'source/webp/src/dsp/plain.c', 'C']
+                        self.assertFalse(any('/clang:-msse4.1' in ' '.join(flags) or '/clang:-mavx2' in ' '.join(flags)
+                                             for flags, _ in plain))
+                    if win:
+                        config_file = logs / 'configuration.txt'
+                        original_config = config_file.read_bytes()
+                        try:
+                            config_file.write_text('\n'.join('cmake_executable=' + str(root / 'removed/cmake.exe')
+                                if line.startswith('cmake_executable=') else line for line in config_file.read_text().splitlines()))
+                            absent = run(*cmd, check=False)
+                            self.assertNotEqual(absent.returncode, 0)
+                            self.assertIn('Prepared OpenCV tool', absent.stderr)
+                        finally:
+                            config_file.write_bytes(original_config)
+                        original_chains = chains.read_bytes()
+                        data = json.loads(original_chains)
+                        rc = next((Path(t['compiler']['path']) for t in data['toolchains'] if t['language'] == 'RC'), None)
+                        other = 'arm64' if g['architecture'] == 'x64' else 'x64'
+                        if rc and (opposite := rc.parent.parent / other / 'rc.exe').is_file():
+                            try:
+                                for t in data['toolchains']:
+                                    if t['language'] in ('C', 'CXX'):
+                                        t['compiler']['path'] = str(opposite)
+                                chains.write_text(json.dumps(data))
+                                foreign = run(*cmd, check=False)
+                                self.assertNotEqual(foreign.returncode, 0)
+                                self.assertIn('Non-native clang-cl', foreign.stderr)
+                            finally:
+                                chains.write_bytes(original_chains)
                 if not win and g == baseline:
                     device = run('df', '-P', str(work)).stdout.splitlines()[-1].split()[0]
                     volume_info = plistlib.loads(run('diskutil', 'info', '-plist', device).stdout.encode())
