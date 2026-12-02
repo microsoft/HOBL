@@ -25,6 +25,13 @@ phase logs the drive's filesystem and `fsutil devdrv query` result (Dev Drive or
 `workload_drive` empty, or selecting the HOBL script drive (normally `C:`), keeps the original
 behavior: `C:\aspire`, default NuGet caches and TEMP, and the original prep.
 
+## Optional MSBuild binary logs
+
+Off by default. Set `binlog = 1` in `[net_aspire]` to write one
+`net_aspire_build_<timestamp>.binlog` per timed build to `<script drive>\hobl_data`, which HOBL
+collects with the results. Only the timed build is logged, not clean or restore. Binary logging
+adds overhead to the measured build time, so keep the setting the same across compared runs.
+
 ## Run it standalone (Windows)
 
 ```powershell
