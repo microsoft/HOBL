@@ -98,15 +98,13 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 
 . "$PSScriptRoot\spring_petclinic_volume.ps1"
 $root = Set-PetClinicVolume $workspaceDrive -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
-$javaHome = "$root\jdk"
+. "$PSScriptRoot\petclinic_jdk.ps1"
+Use-PetClinicJdk $root
 $workspace = "$root\spring-petclinic"
 $repo = "$root\m2\repository"
-foreach ($path in "$javaHome\bin\java.exe", "$workspace\mvnw.cmd", $repo, $env:TEMP, $env:USERPROFILE) {
+foreach ($path in "$workspace\mvnw.cmd", $repo, $env:TEMP, $env:USERPROFILE) {
     if (!(Test-Path -LiteralPath $path)) { throw " ERROR - Missing $path; re-prep the selected volume" }
 }
-$Env:JAVA_HOME = $javaHome
-$Env:Path = "$javaHome\bin;" + $Env:Path
-"Set JAVA_HOME to: $javaHome" | log
 
 Set-Location -LiteralPath $workspace -ErrorAction Stop
 

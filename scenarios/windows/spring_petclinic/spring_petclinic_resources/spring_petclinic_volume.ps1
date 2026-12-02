@@ -6,7 +6,7 @@ function Assert-PetClinicLayout {
 
     # Check components in parent-first order. Do not warm the Maven cache by scanning its contents.
     foreach ($relative in '', 'home', 'tmp', 'm2', 'm2\repository', 'm2\wrapper', 'm2\wrapper\dists',
-                          'jdk', 'jdk\bin', 'jdk\bin\java.exe', 'spring-petclinic', 'spring-petclinic\target',
+                          'jdk-25.0.5.1+2', 'jdk-25.0.5.1+2\bin', 'jdk-25.0.5.1+2\bin\java.exe', 'spring-petclinic', 'spring-petclinic\target',
                           'spring-petclinic\mvnw.cmd') {
         $path = if ($relative) { Join-Path $Root $relative } else { $Root }
         try {

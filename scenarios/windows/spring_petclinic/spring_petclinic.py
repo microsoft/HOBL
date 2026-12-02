@@ -43,7 +43,7 @@ class SpringPetClinic(core.app_scenario.Scenario):
         self.drive_arg = f' -workspaceDrive {drive} -expectedVolumeId {volume_id}'
         if filesystem:
             self.drive_arg += f' -expectedFileSystem {filesystem}'
-        prep_suffix = f'{self.prep_version}-volume-{drive}-{volume_id}'
+        prep_suffix = f'{self.prep_version}-jdk25051b2-volume-{drive}-{volume_id}'
         receipt_name = f'{self.module}{prep_suffix}.ready'
         receipt = fr'{drive}:\hobl-petclinic-volume\{receipt_name}'
 

@@ -65,49 +65,20 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
-"-- Installing OpenJDK 25" | log
-winget install --id Microsoft.OpenJDK.25 --source winget --version 25.0.0.36 --accept-source-agreements --accept-package-agreements
-
 "-- Installing git" | log
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 "-- Setting up Java 25 environment" | log
-# Find the Microsoft JDK installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
-
-if (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
-    }
+$root = Set-PetClinicVolume $workspaceDrive -Prep -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
+if ($prepReceipt) {
+    $receiptPath = Join-Path $root $prepReceipt
+    if (Test-Path -LiteralPath $receiptPath) { Remove-Item -LiteralPath $receiptPath -ErrorAction Stop }
 }
-
-if ($javaHome -and (Test-Path $javaHome)) {
-    $root = Set-PetClinicVolume $workspaceDrive -Prep -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
-    if ($prepReceipt) {
-        $receiptPath = Join-Path $root $prepReceipt
-        if (Test-Path -LiteralPath $receiptPath) { Remove-Item -LiteralPath $receiptPath -ErrorAction Stop }
-    }
-    $workspace = "$root\spring-petclinic"
-    $repo = "$root\m2\repository"
-    "Staging JDK from $javaHome to $root\jdk" | log
-    robocopy $javaHome "$root\jdk" /E /XJ /R:1 /W:1 /NFL /NDL /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw " ERROR - JDK staging failed: $LASTEXITCODE" }
-    $javaHome = "$root\jdk"
-    $Env:JAVA_HOME = $javaHome
-    "Set JAVA_HOME to: $javaHome" | log
-} else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
-    Exit 1
-}
-
-# Refresh PATH to include new Java
-$Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
-"Updated PATH to prioritize Java 25" | log
+$workspace = "$root\spring-petclinic"
+$repo = "$root\m2\repository"
+. "$PSScriptRoot\petclinic_jdk.ps1"
+Use-PetClinicJdk $root -Install
 
 # Verify Java version
 "-- Verifying Java version" | log
