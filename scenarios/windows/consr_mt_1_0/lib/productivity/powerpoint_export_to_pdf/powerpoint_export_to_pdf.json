@@ -80,13 +80,13 @@
     },
     {
         "children": [],
-        "delay": "8",
+        "delay": "6",
         "description": "Open the Publish as PDF or XPS dialog (Alt+F, E, A)",
         "enabled": true,
         "id": "PPR3T02",
-        "text": "\ue00afea",
+        "text": "\ue00a\ue00afea",
         "type": "Type",
-        "typing_delay": "800"
+        "typing_delay": "[typing_delay]"
     },
     {
         "children": [],
