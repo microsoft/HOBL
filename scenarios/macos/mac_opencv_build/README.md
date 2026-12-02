@@ -14,3 +14,5 @@ The historical Make result is a separate configuration from a Ninja build.
 For hosted runs, use the [separate Mac plan row](../../windows/opencv_build/README.md#run-from-a-lab-plan).
 Set `mac_opencv_build:workspace_volume=APFS` to verify the source and build mount
 before timing; a report name ending in `apfs` alone is not storage evidence.
+Compare the extracted Mac and Windows **run folders** with the
+[offline archive checker](../../windows/opencv_build/README.md#compare-the-same-work).

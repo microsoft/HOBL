@@ -2,6 +2,7 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import re
+from pathlib import PurePosixPath, PureWindowsPath
 
 
 def selected_versions(value):
@@ -30,7 +31,13 @@ def prepared_group(output):
             raise ValueError(f'OpenCV setup did not report exactly one {name}.')
         return values[0]
 
-    return dict(opencv_commit=prepared_commit(output), group=field('GROUP', '[0-9a-f]{16}'),
-                workload_id=field('WORKLOAD', '[0-9a-f]{64}'), architecture=field('ARCH', 'x64|arm64|x86_64'),
+    commit = prepared_commit(output)
+    cmake = field('CMAKE', r'[^"\r\n]+')
+    if not any(p.is_absolute() and p.name.lower() == name for p, name in
+               ((PureWindowsPath(cmake), 'cmake.exe'), (PurePosixPath(cmake), 'cmake'))):
+        raise ValueError(f'Expected an absolute DUT CMake executable: {cmake}')
+    return dict(opencv_commit=commit, group=field('GROUP', '[0-9a-f]{16}'), cmake_executable=cmake,
+                workload_id=field('WORKLOAD', '[0-9a-f]{64}'), compile_inputs_id=field('INPUTS', '[0-9a-f]{64}'),
+                architecture=field('ARCH', 'x64|arm64|x86_64'),
                 device_hostname=field('HOST', r'[^\r\n]+'), parallel_jobs=field('JOBS', 'default|[1-9][0-9]*'),
                 c_compiler=field('CC', r'[^\r\n]+'), cxx_compiler=field('CXX', r'[^\r\n]+'))

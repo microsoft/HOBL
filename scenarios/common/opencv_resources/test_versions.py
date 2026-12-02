@@ -3,6 +3,7 @@
 
 """Run from the repo root: python -m unittest scenarios.common.opencv_resources.test_versions"""
 from pathlib import Path
+import hashlib
 import json
 import os
 import platform
@@ -13,6 +14,7 @@ import tempfile
 import unittest
 
 from .results import loop_result
+from .compile_inputs import configured_inputs, verified_json
 from .versions import prepared_group, selected_versions
 
 
@@ -71,7 +73,12 @@ class VersionTests(unittest.TestCase):
             (origin / 'CMakeLists.txt').write_text(
                 'cmake_minimum_required(VERSION 3.24)\nproject(fixture C CXX)\n'
                 'set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")\n'
-                'add_executable(opencv_version version.c)\ninstall(TARGETS opencv_version DESTINATION bin)\n')
+                'set(late "${CMAKE_BINARY_DIR}/generated.cpp")\n'
+                'add_custom_command(OUTPUT "${late}" COMMAND "${CMAKE_COMMAND}" -E copy '
+                '"${CMAKE_SOURCE_DIR}/template.in" "${late}" DEPENDS template.in)\n'
+                'set_source_files_properties("${late}" PROPERTIES COMPILE_DEFINITIONS FIXTURE_DISPATCH=1)\n'
+                'add_executable(opencv_version version.c "${late}")\ninstall(TARGETS opencv_version DESTINATION bin)\n')
+            (origin / 'template.in').write_bytes(b'int generated_function() { return 1; }\n')
             (origin / 'version.c').write_text('#include <stdlib.h>\nint main(void) { return getenv("HOBL_FIXTURE_BAD_PRODUCT") != NULL; }\n')
             run('git', 'add', '.')
             run('git', 'commit', '-m', 'release')
@@ -87,6 +94,7 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(prep(selected_versions('4.10')[0])['opencv_commit'], original)
             primary = prep(original)
             self.assertEqual(primary['opencv_commit'], original)
+            self.assertFalse((work / ('b-' + primary['group']) / 'generated.cpp').exists())
             prep('99.99.0', success=False)
 
             other_tool = 'msbuild' if win else 'make'
@@ -124,6 +132,17 @@ class VersionTests(unittest.TestCase):
                 logs = root / 'hobl_data' / 'opencv_raw' / g['group']
                 self.assertTrue((logs / 'measured_1_check.log').is_file())
                 self.assertIn('EXECUTABLE opencv_version', (logs / 'targets.txt').read_text())
+                if g == primary:
+                    capture = run(g['cmake_executable'], '-DGROUP=' + g['group'], '-DCOMMIT=' + original,
+                                  '-DMODEL_ID=' + g['compile_inputs_id'], '-P', resources / 'generated.cmake')
+                    marker, digest = capture.stdout.strip().split('=')
+                    self.assertEqual(marker, 'HOBL_OPENCV_GENERATED')
+                    file = logs / 'compile-inputs.json'
+                    opts, generated = configured_inputs(verified_json(file, g['compile_inputs_id']),
+                        verified_json(logs / 'generated-inputs.json', digest), set((logs / 'targets.txt').read_text().splitlines()), file)
+                    self.assertEqual(generated['build/generated.cpp'], hashlib.sha256((origin / 'template.in').read_bytes()).hexdigest())
+                    contexts = opts['EXECUTABLE opencv_version', 'build/generated.cpp', 'CXX']
+                    self.assertTrue(any('FIXTURE_DISPATCH=1' in defines for _, defines in contexts))
                 if not win and g == baseline:
                     device = run('df', '-P', str(work)).stdout.splitlines()[-1].split()[0]
                     volume_info = plistlib.loads(run('diskutil', 'info', '-plist', device).stdout.encode())

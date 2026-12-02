@@ -110,7 +110,7 @@ def report_series(directory, module, run_id, device, revision, config, groups):
     return name, series
 
 
-def measure(directory, module, run_id, device, revision, config, groups, invoke):
+def measure(directory, module, run_id, device, revision, config, groups, invoke, capture=None):
     directory = Path(directory)
     name, series = report_series(directory, module, run_id, device, revision, config, groups)
     raw = directory / 'opencv_raw'
@@ -138,7 +138,9 @@ def measure(directory, module, run_id, device, revision, config, groups, invoke)
     method = config['summary_stat']
     aggregate = {'median': statistics.median, 'mean': statistics.mean}[method]
     no_score = []
-    with (directory / f'{module}_results.csv').open('w', encoding='utf-8', newline='') as stream:
+    summary = directory / f'{module}_results.csv'
+    prefixes = {}
+    with summary.open('w', encoding='utf-8', newline='') as stream:
         writer = csv.writer(stream)
         writer.writerows((('opencv_report_name', name), ('opencv_report_series', series)))
         for ref, group in groups.items():
@@ -166,6 +168,13 @@ def measure(directory, module, run_id, device, revision, config, groups, invoke)
             # Keep canonical one-group fields. In a multiple-version job no two
             # groups (including two refs at the same commit) may share a metric.
             prefix = '' if len(groups) == 1 else f"{ref}_{group['group']}_{method}_"
+            prefixes[ref] = prefix
             writer.writerows((prefix + key, value) for key, value in metrics.items())
     if no_score:
         raise RuntimeError('No OpenCV score: ' + '; '.join(no_score))
+    if capture and config['build_config'] == 'compare':
+        # All groups have finished timing and the single-run scores are already on disk.
+        with summary.open('a', encoding='utf-8', newline='') as stream:
+            for ref, group in groups.items():
+                if all(r['status'] == 'passed' for r in rows[ref]):
+                    csv.writer(stream).writerow((prefixes[ref] + 'generated_inputs_id', capture(group)))

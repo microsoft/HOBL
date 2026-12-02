@@ -8,7 +8,7 @@
 import logging
 import core.app_scenario
 from core.parameters import Params
-from scenarios.common.opencv_resources.deployment import prepare_groups, stage_resources
+from scenarios.common.opencv_resources.deployment import capture_generated, prepare_groups, stage_resources
 from scenarios.common.opencv_resources.results import defaults, hobl_commit, measure, settings
 from datetime import datetime
 
@@ -63,7 +63,7 @@ class OpencvBuild(core.app_scenario.Scenario):
                               timeout=3600, expected_exit_code="")
 
         measure(self.result_dir, self.module, self.testname, self.dut_ip, self.revision,
-                self.config, self.groups, invoke)
+                self.config, self.groups, invoke, lambda group: capture_generated(self, group))
 
     def tearDown(self):
         logging.info("Performing teardown.")

@@ -2,6 +2,7 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 from pathlib import Path
+import re
 
 from .versions import prepared_group
 
@@ -16,7 +17,7 @@ def stage_resources(scenario, windows):
     source = common.parents[1] / ('windows' if windows else 'macos') / module / scenario.resources
     files = ([module + '_prep.ps1', module + '_run.ps1', module + '_env.ps1', 'Get-OpenCvWorkspace.ps1',
               '.vsconfig_arm64', '.vsconfig_x64'] if windows else [module + '_prep.sh', module + '_run.sh'])
-    for folder, names in ((source, files), (common, ('prepare.cmake', 'recipes.cmake', 'inventory.cmake'))):
+    for folder, names in ((source, files), (common, ('prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake'))):
         for name in names:
             scenario._upload(str(folder / name), target, check_modified=False)
     return target
@@ -32,3 +33,14 @@ def prepare_groups(scenario, invoke):
         if len(groups) != len(versions):
             scenario._copy_data_from_remote(scenario.result_dir)
     return groups
+
+
+def capture_generated(scenario, group):
+    slash = '\\' if scenario.platform.lower() == 'windows' else '/'
+    args = (f"-DGROUP={group['group']} -DCOMMIT={group['opencv_commit']} -DMODEL_ID={group['compile_inputs_id']} "
+            f'-P "{scenario.target}{slash}generated.cmake"')
+    output = scenario._call([group['cmake_executable'], args])
+    ids = re.findall(r'^HOBL_OPENCV_GENERATED=([0-9a-f]{64})\r?$', output, re.MULTILINE)
+    if len(ids) != 1:
+        raise ValueError(f"No unique generated-input receipt for OpenCV group {group['group']}: {output[-500:]}")
+    return ids[0]

@@ -24,7 +24,14 @@ def configuration(win, **overrides):
     return settings(values.__getitem__, win)
 
 
-def collect(directory, win, cfg, inputs, inventory=None):
+def release_model(win, targets):
+    root = 'C:/different drive/checkout' if win else '/Volumes/fixture/source'
+    return {'stage': 'configure', 'paths': {'source': root, 'build': root + '/build'}, 'generated': {},
+            'targets': [{'target': target, 'groups': [{'language': 'CXX'}],
+                         'units': [{'path': 'module.cpp', 'compileGroupIndex': 0}]} for target in targets]}
+
+
+def collect(directory, win, cfg, inputs, inventory=None, model=None, hashes=None):
     groups = {ref: dict(group=ref[0] * 16, opencv_commit=ref[0] * 40, workload_id='a' * 64,
                         architecture='x64' if win else 'arm64') for ref in inputs}
     module = 'opencv_build' if win else 'mac_opencv_build'
@@ -37,6 +44,9 @@ def collect(directory, win, cfg, inputs, inventory=None):
                 (path / (name + '.txt')).write_text('\n'.join(entries) + '\n', encoding='utf-8')
             identity = '\n'.join(modules) + '\n---\n' + '\n'.join(targets)
             group['workload_id'] = hashlib.sha256(identity.encode()).hexdigest()
+            payload = json.dumps(model or release_model(win, targets)).encode()
+            (path / 'compile-inputs.json').write_bytes(payload)
+            group['compile_inputs_id'] = hashlib.sha256(payload).hexdigest()
 
     def invoke(ref, group, phase, loop):
         seconds = inputs[ref][phase][loop - 1]
@@ -47,7 +57,13 @@ def collect(directory, win, cfg, inputs, inventory=None):
             result.update(build_user=2 * seconds, build_sys=seconds, build_cputime=3 * seconds)
         return 'HOBL_OPENCV_LOOP=' + json.dumps(result)
 
-    measure(directory, module, directory.name, 'fixture', 'f' * 40, cfg, groups, invoke)
+    def capture(group):
+        payload = json.dumps(hashes or {}).encode()
+        (directory / 'opencv_raw' / group['group'] / 'generated-inputs.json').write_bytes(payload)
+        return hashlib.sha256(payload).hexdigest()
+
+    measure(directory, module, directory.name, 'fixture', 'f' * 40, cfg, groups, invoke,
+            capture if inventory else None)
     with (directory / f'{module}_results.csv').open(newline='') as stream:
         return dict(csv.reader(stream))
 
@@ -87,13 +103,106 @@ class ResultsTests(unittest.TestCase):
             self.assertEqual(compare(archive('w_000', True), mac), [])
             win32 = 'EXECUTABLE opencv_version_win32'
             win = archive('win_000', True, [win32], summary_stat='mean')
-            self.assertEqual(compare(win, mac), ['summary_stat: mean vs median', 'left only: target ' + win32])
+            self.assertEqual(compare(win, mac), ['summary_stat: mean vs median', 'left only: target ' + win32,
+                             f'left only: 1 compiled source membership(s); example: {win32}: source/module.cpp (CXX)'])
+            with self.assertRaisesRegex(ValueError, 'multiple OpenCV groups; select one:.*4.x:.*5.x:'):
+                compare(win.parent.parent, mac)
             (win / 'targets.txt').write_text('\n'.join(targets))
             with self.assertRaisesRegex(ValueError, 'inconsistent'):
                 compare(win, mac)
             (mac.parent.parent / '.PASS').unlink()
             with self.assertRaisesRegex(ValueError, 'passing HOBL run'):
                 compare(mac, win)
+
+    def test_run_archive_uses_source_membership_generated_bytes_and_recorded_options(self):
+        target = 'EXECUTABLE opencv_version'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def archive(name, win, *, digest='b' * 64, source='generated.cpp', define='CV_CPU_BASELINE=1'):
+                run = root / name
+                run.mkdir()
+                model = release_model(win, [target])
+                obj = model['targets'][0]
+                path = model['paths']['build'] + '/' + source
+                model['generated'][path] = None
+                obj['units'] += [{'path': path, 'compileGroupIndex': 0, 'isGenerated': True}]
+                obj['groups'][0]['defines'] = [{'define': define}]
+                collect(run, win, configuration(win), {'4.x': dict(warmup=[], measured=[5])},
+                        (['opencv_core'], [target]), model, {path: digest})
+                (run / '.PASS').touch()
+                return run
+
+            win = archive('win_000', True)
+            self.assertEqual(compare(win, archive('mac_000', False)), [])
+            review, = compare(win, archive('flags_000', False, define='CV_CPU_BASELINE=2'))
+            self.assertIn('definitions require review', review)
+            self.assertIn('CV_CPU_BASELINE=2', review)
+            self.assertIn('differing post-build bytes', compare(win, archive('bytes_000', False, digest='c' * 64))[0])
+            self.assertIn('without byte evidence', compare(win, archive('late_000', False, digest=None))[0])
+            changed = archive('renamed_000', False, source='other.cpp')
+            self.assertIn('compiled source membership', compare(win, changed)[0])
+            file = next(changed.glob('opencv_raw/*/compile-inputs.json'))
+            post = file.with_name('generated-inputs.json')
+            original = post.read_bytes()
+            post.write_bytes(original + b' ')
+            with self.assertRaisesRegex(ValueError, 'generated-inputs.json: SHA-256'):
+                compare(win, changed)
+            post.write_bytes(original)
+            file.write_bytes(file.read_bytes() + b' ')
+            with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                compare(win, changed)
+            file.unlink()
+            with self.assertRaisesRegex(ValueError, 'missing compile-input evidence'):
+                compare(win, changed)
+
+    def test_snapshot_failure_occurs_after_all_timers_and_preserves_run_scores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            groups = {r: dict(group=r[0] * 16, opencv_commit=r[0] * 40) for r in ('4.x', '5.x')}
+            calls = []
+
+            def invoke(ref, group, phase, loop):
+                calls.append((ref, phase, loop))
+                return 'HOBL_OPENCV_LOOP={"status":"passed","seconds":1}'
+
+            def capture(group):
+                self.assertEqual(len(calls), 6)
+                raise OSError('capture unavailable')
+
+            with self.assertRaisesRegex(OSError, 'capture unavailable'):
+                measure(run, 'opencv_build', run.name, 'fixture', 'f' * 40, configuration(True, loops='2', warmup_loops='1'),
+                        groups, invoke, capture)
+            with (run / 'opencv_build_results.csv').open(newline='') as stream:
+                metrics = dict(csv.reader(stream))
+            for ref, group in groups.items():
+                prefix = f"{ref}_{group['group']}_median_"
+                self.assertEqual(float(metrics[prefix + 'scenario_runtime']), 1)
+                self.assertNotIn(prefix + 'generated_inputs_id', metrics)
+
+    def test_same_units_moved_into_an_object_library_are_explained_but_not_waived(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = []
+            core, obj = 'SHARED_LIBRARY opencv_core', 'OBJECT_LIBRARY opencv_core_AVX2'
+            for win, name in ((True, 'vs_000'), (False, 'ninja_000')):
+                run = Path(tmp) / name
+                run.mkdir()
+                targets = ['EXECUTABLE opencv_version', core] + ([obj] if win else [])
+                model = release_model(win, targets)
+                unit = {'path': 'dispatch.cpp', 'compileGroupIndex': 0}
+                if win:
+                    model['targets'][-1]['units'] = [unit]
+                else:
+                    model['targets'][-1]['units'].append(unit)
+                collect(run, win, configuration(win), {'4.x': dict(warmup=[], measured=[5])},
+                        (['opencv_core'], targets), model)
+                (run / '.PASS').touch()
+                runs.append(run)
+            with self.assertLogs(level='INFO') as logs:
+                differences = compare(*runs)
+            self.assertIn('target membership differs', ' '.join(logs.output))
+            self.assertIn('left only: target ' + obj, differences)
+            self.assertTrue(any('source/dispatch.cpp' in line for line in differences))
 
     def test_multiple_groups_warmups_and_failed_measured_rounds(self):
         for win in (True, False):
@@ -141,14 +250,19 @@ class ResultsTests(unittest.TestCase):
         samples = {'4.x': dict(warmup=[], measured=[15])}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for i in range(3):
+            for i in range(4):
                 (root / f'cv_{i:03}').mkdir()
             first = root / 'cv_000'
-            collect(first, True, configuration(True), samples)
+            inventory = (['opencv_core'], ['EXECUTABLE opencv_version'])
+            collect(first, True, configuration(True), samples, inventory)
             (first / '.PASS').touch()
-            collect(root / 'cv_001', True, configuration(True), samples)
+            collect(root / 'cv_001', True, configuration(True), samples, inventory)
             with self.assertRaisesRegex(ValueError, 'global:module_name'):
-                collect(root / 'cv_002', True, configuration(True, summary_stat='mean'), samples)
+                collect(root / 'cv_002', True, configuration(True, summary_stat='mean'), samples, inventory)
+            model = release_model(True, inventory[1])
+            model['targets'][0]['groups'][0]['defines'] = [{'define': 'CHANGED_INPUT=1'}]
+            with self.assertRaisesRegex(ValueError, 'global:module_name'):
+                collect(root / 'cv_003', True, configuration(True), samples, inventory, model)
 
     def test_failed_warmup_keeps_receipts_but_withholds_only_its_group(self):
         for win in (True, False):
