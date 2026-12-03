@@ -270,7 +270,7 @@ class ResultsTests(unittest.TestCase):
             raw = json.loads((root / metrics['raw_records'] / 'measured_1.json').read_text())
             self.assertEqual(raw['reason'], 'clean failed')
 
-    def test_existing_study_name_cannot_average_incompatible_runs(self):
+    def test_same_report_name_keeps_each_result_and_identifies_its_configuration(self):
         samples = {'4.x': dict(warmup=[], measured=[15])}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -278,18 +278,22 @@ class ResultsTests(unittest.TestCase):
                 (root / f'cv_{i:03}').mkdir()
             first = root / 'cv_000'
             inventory = (['opencv_core'], ['EXECUTABLE opencv_version'])
-            collect(first, True, configuration(True), samples, inventory)
+            initial = collect(first, True, configuration(True), samples, inventory)
             (first / '.PASS').touch()
             repeat = collect(root / 'cv_001', True, configuration(True), samples, inventory, host_version='Unknown')
+            self.assertEqual(repeat['opencv_report_series'], initial['opencv_report_series'])
             self.assertEqual(repeat['hobl_version'], 'Unknown')
             receipt = root / 'cv_001' / repeat['raw_records'] / 'measured_1.json'
             self.assertEqual(json.loads(receipt.read_text())['hobl_version'], 'Unknown')
-            with self.assertRaisesRegex(ValueError, 'global:module_name'):
-                collect(root / 'cv_002', True, configuration(True, summary_stat='mean'), samples, inventory)
+            mean = collect(root / 'cv_002', True, configuration(True, summary_stat='mean'), samples, inventory)
             model = release_model(True, inventory[1])
             model['targets'][0]['groups'][0]['defines'] = [{'define': 'CHANGED_INPUT=1'}]
-            with self.assertRaisesRegex(ValueError, 'global:module_name'):
-                collect(root / 'cv_003', True, configuration(True), samples, inventory, model)
+            changed = collect(root / 'cv_003', True, configuration(True), samples, inventory, model)
+            self.assertEqual(len({result['opencv_report_series'] for result in (initial, mean, changed)}), 3)
+            for i, result in enumerate((initial, repeat, mean, changed)):
+                self.assertEqual(result['opencv_report_name'], 'cv')
+                self.assertEqual(result['scenario_runtime'], '15')
+                self.assertEqual(result['run_id'], f'cv_{i:03}')
 
     def test_failed_warmup_keeps_receipts_but_withholds_only_its_group(self):
         for win in (True, False):

@@ -92,8 +92,8 @@ tests or language bindings. Both pass a logical-CPU-count parallel job limit to
 CMake. This is the requested build concurrency, **not** a count of busy cores.
 
 For each fixed OpenCV commit, configure these three jobs separately. Replace
-`<sha>` with the same full SHA. Give each configuration a short, distinct
-`global:module_name` in the same study; reuse that name for independent
+`<sha>` with the same full SHA. A short, distinct `global:module_name` per
+configuration makes the study easier to read; reuse the name for independent
 repeats. Include the run type and dot when checking Excel's 31-character limit.
 
 | Device | Example job parameters |
@@ -206,7 +206,15 @@ are diagnostic data. Standard study reports include passing jobs.
 A single version keeps the canonical metric names, including `build_time`
 on Windows or `build_real` and CPU times on macOS. Multi-version jobs prefix
 metrics with ref, configuration ID and statistic. The standard `run_report`
-rolls up the run CSV without reading loop receipts. Excel's `Average` averages
-**independent run summaries** sharing a report name. For example, two run
-medians of 12 and 24 seconds produce 18 seconds there. Run unlike jobs under
-different names, including when scheduling them concurrently.
+rolls up the run CSV without reading loop receipts. A report name never
+prevents the scenario from running: each run keeps its requested name,
+directory and result. The CSV's `opencv_report_series` identifies the device,
+configuration and prepared workload, not the run index or HOBL version.
+
+At study-report time, same-name repeats with the same series get the normal
+average of **independent run summaries**. If different series share a name
+(or a peer lacks a usable identifier), the Excel export keeps the individual
+run columns and marks the combined result **Mixed configurations** instead.
+The JSON study report keeps the runs, omits the ambiguous scorecard entry
+and omits the overall HOBL score if it depends on that entry. Use distinct
+names when a separate average for each configuration is wanted.

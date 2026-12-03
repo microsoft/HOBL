@@ -93,29 +93,13 @@ def loop_result(output):
     return record
 
 
-def report_series(directory, module, run_id, device, config, groups):
-    # HOBL allocates the run directory before scenario setup. Its name, not a
-    # metric inside our CSV, determines which columns Excel averages together.
-    name = run_id.rsplit('_', 1)[0]
+def report_series(device, config, groups):
     identity = json.dumps([device, config, groups], sort_keys=True).encode()
-    series = 'opencv-' + hashlib.sha256(identity).hexdigest()[:20]
-    for sibling in directory.parent.iterdir():
-        if (sibling == directory or not re.fullmatch(re.escape(name) + '_[0-9]{3}', sibling.name)
-                or not (sibling / '.PASS').exists()):
-            continue
-        previous = sibling / f'{module}_results.csv'
-        if previous.is_file():
-            with previous.open(encoding='utf-8-sig', newline='') as stream:
-                if dict(csv.reader(stream)).get('opencv_report_series') == series:
-                    continue
-        raise ValueError(f'{sibling.name} used this report name for another or unknown configuration. '
-                         f'Set a distinct global:module_name (for example cv_{series[-10:]}).')
-    return name, series
+    return 'opencv-' + hashlib.sha256(identity).hexdigest()[:20]
 
 
 def measure(directory, module, run_id, device, host_version, config, groups, invoke, capture=None):
     directory = Path(directory)
-    name, series = report_series(directory, module, run_id, device, config, groups)
     raw = directory / 'opencv_raw'
     raw.mkdir(exist_ok=True)
     rows = {ref: [] for ref in groups}
@@ -145,7 +129,8 @@ def measure(directory, module, run_id, device, host_version, config, groups, inv
     prefixes = {}
     with summary.open('w', encoding='utf-8', newline='') as stream:
         writer = csv.writer(stream)
-        writer.writerows((('opencv_report_name', name), ('opencv_report_series', series)))
+        writer.writerows((('opencv_report_name', run_id.rsplit('_', 1)[0]),
+                          ('opencv_report_series', report_series(device, config, groups))))
         for ref, group in groups.items():
             good = [r for r in rows[ref] if r['phase'] == 'measured' and r['status'] == 'passed']
             warm = sum(r['phase'] == 'warmup' and r['status'] == 'passed' for r in rows[ref])
