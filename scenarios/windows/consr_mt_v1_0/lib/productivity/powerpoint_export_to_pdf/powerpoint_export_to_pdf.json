@@ -1,0 +1,176 @@
+[
+    {
+        "author": "aadityaaren",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-08-30",
+        "description": "Switch to an open PowerPoint deck, paste clipboard content, and export it to PDF",
+        "enabled": true,
+        "id": "PPR3I00",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "Begin recording the PowerPoint paste and PDF-export phase",
+        "enabled": true,
+        "id": "PPR3I01",
+        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Switch to the open PowerPoint deck and paste the clipboard content",
+        "enabled": true,
+        "id": "PPR3C01",
+        "type": "Comment"
+    },
+    {
+        "children": [],
+        "delay": "4",
+        "description": "Switch to the open PowerPoint window",
+        "enabled": true,
+        "id": "PPR3I02",
+        "include_path": "scenarios\\windows\\_library\\productivity\\prod_powerpoint_switchto",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "2",
+        "description": "ESC to go to Home tab",
+        "enabled": true,
+        "id": "1YW6FEH",
+        "text": "\ue00c",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "Insert a new slide before pasting content",
+        "enabled": true,
+        "id": "PPR3N01",
+        "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\powerpoint_insert_new_slide",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1VE3R9X",
+        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+        "params": [
+            {
+                "name": "[event_tag]",
+                "val_options": "",
+                "value": "PowerPointR3PasteContent"
+            }
+        ],
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "5",
+        "description": "Paste the previously copied content into the new slide (Ctrl+V)",
+        "enabled": true,
+        "id": "PPR3T01",
+        "text": "\ue009v",
+        "type": "Type",
+        "typing_delay": "400"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Export the presentation using PowerPoint Create PDF/XPS",
+        "enabled": true,
+        "id": "PPR3C02",
+        "type": "Comment"
+    },
+    {
+        "children": [],
+        "delay": "2",
+        "description": "Open the Publish as PDF or XPS dialog (Alt+F, E, A)",
+        "enabled": true,
+        "id": "PPR3T02",
+        "text": "\ue00a\ue00afea",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "6",
+        "description": "",
+        "enabled": true,
+        "id": "1YX9ECH",
+        "type": "Delay"
+    },
+    {
+        "children": [],
+        "delay": "2",
+        "description": "TAB to shift focus",
+        "enabled": true,
+        "id": "1YW3YN1",
+        "text": "\ue004",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "2",
+        "description": "SHIFT-TAB to refocus",
+        "enabled": true,
+        "id": "1YW3YPL",
+        "text": "\ue008\ue004",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "1VE3RMH",
+        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+        "params": [
+            {
+                "name": "[event_tag]",
+                "val_options": "",
+                "value": "PowerPointPDF"
+            }
+        ],
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "10",
+        "description": "Enter the PDF path and publish the presentation (Enter)",
+        "enabled": true,
+        "id": "PPR3T03",
+        "text": "c:\\abl_docs\\sample.pdf\ue007",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "End recording the PowerPoint paste and PDF-export phase",
+        "enabled": true,
+        "id": "PPR3I03",
+        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+        "params": [
+            {
+                "name": "[phase_category]",
+                "val_options": "",
+                "value": "prod"
+            },
+            {
+                "name": "[phase_name]",
+                "val_options": "",
+                "value": "run_powerpoint"
+            }
+        ],
+        "type": "Include"
+    }
+]
