@@ -5,11 +5,11 @@ set(options -DCMAKE_BUILD_TYPE=Release -DWITH_PYTHON=OFF -DBUILD_opencv_python2=
     -DBUILD_opencv_python3=OFF -DBUILD_opencv_python_bindings_generator=OFF -DBUILD_opencv_python_tests=OFF
     -DOPENCV_SKIP_PYTHON_LOADER=ON -DOPENCV_PYTHON_SKIP_DETECTION=ON -DBUILD_PERF_TESTS=OFF -DBUILD_TESTS=OFF
     -DPYTHON_EXECUTABLE= -DPYTHON3_EXECUTABLE= -DPYTHON2_EXECUTABLE=)
-if(BUILD_CONFIG STREQUAL "compare")
-    # Native libraries from the selected revision, plus the same version-check application.
+if(BUILD_CONFIG STREQUAL "aligned_workload")
+    # Build the selected modules into opencv_world, with the version app and available examples.
     list(APPEND options
         -DBUILD_LIST=calib,calib3d,core,dnn,features,features2d,flann,geometry,highgui,imgcodecs,imgproc,ml,objdetect,photo,ptcloud,stereo,stitching,video,videoio
-        -DBUILD_SHARED_LIBS=ON -DBUILD_opencv_world=OFF -DBUILD_EXAMPLES=OFF -DBUILD_opencv_apps=ON
+        -DBUILD_SHARED_LIBS=ON -DBUILD_opencv_world=ON -DBUILD_EXAMPLES=ON -DBUILD_opencv_apps=ON
         -DBUILD_APPS_LIST=version -DBUILD_JAVA=OFF -DBUILD_OBJC=OFF -DBUILD_DOCS=OFF
         -DOPENCV_FORCE_3RDPARTY_BUILD=ON -DWITH_IPP=OFF -DWITH_ITT=OFF -DWITH_ADE=OFF -DWITH_CAROTENE=OFF
         -DWITH_OPENCL=OFF -DWITH_FFMPEG=OFF -DWITH_GSTREAMER=OFF -DWITH_AVFOUNDATION=OFF

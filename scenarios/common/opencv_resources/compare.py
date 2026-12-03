@@ -40,12 +40,12 @@ def read_group(path):
     metrics = {k[len(prefix):]: v for k, v in fields.items() if k.startswith(prefix)}
     if not re.fullmatch('[0-9a-f]{40}', metrics['opencv_commit']):
         raise ValueError(f'{path}: invalid opencv_commit')
-    if (metrics['group'] != path.name or metrics['build_config'] != 'compare'
+    if (metrics['group'] != path.name or metrics['build_config'] != 'aligned_workload'
             or metrics['summary_stat'] not in ('median', 'mean')
             or not math.isfinite(float(metrics['scenario_runtime'])) or float(metrics['scenario_runtime']) < 0
             or int(metrics['loops']) < 1 or int(metrics['warmup_loops']) < 0
             or metrics['valid_warmup_loops'] != metrics['warmup_loops'] or metrics['valid_loops'] != metrics['loops']):
-        raise ValueError(f'{path}: need a complete, scored compare group; check recipe and loop counts')
+        raise ValueError(f'{path}: need a complete, scored aligned_workload group; check recipe and loop counts')
     modules, targets = [(path / name).read_text(encoding='utf-8').splitlines() for name in ('modules.txt', 'targets.txt')]
     manifest = '\n'.join(modules) + '\n---\n' + '\n'.join(targets)
     if (not all(modules) or not modules or 'EXECUTABLE opencv_version' not in targets

@@ -11,7 +11,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | Parameter | Default | Other selections |
 |---|---|---|
 | `opencv_version` | `both`: resolve `4.x` and `5.x` at setup; build and report them separately | One branch, a release tag, or a full lowercase commit SHA. `4.10` selects `4.10.0`, not the latest patch. |
-| `build_config` | `compare` on both platforms | `legacy`: the platform-specific historical build options |
+| `build_config` | `aligned_workload` on both platforms: build `opencv_world` and examples | `legacy`: the platform-specific historical build options |
 | `build_tool` | `ninja` | Windows: `msbuild` (VS 2022 generator); macOS: `make` |
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
@@ -40,13 +40,18 @@ controlled comparison. The profile's checkout selects the implementation;
 the host's `hobl_version.txt` label, or `Unknown` if unavailable, without
 running Git on the host.
 
+To select the default explicitly, use `opencv_build:build_config=aligned_workload`
+on Windows or `mac_opencv_build:build_config=aligned_workload` on macOS.
+Keep results for this world-and-examples build separate from earlier runs
+that built individual module libraries without examples.
+
 For a first pass, set `global:iterations=1 global:attempts=1`; use the
 scenario once per row (no repeat suffix). The example rows below are for a
 Windows DUT with NTFS on `C:` and ReFS on `E:`. **Use the letters mounted
 on your DUT.** For example, if NTFS is on `D:` and ReFS is on `R:`, enter
 `opencv_build:workspace_volume=D-NTFS` in both NTFS rows and
 `opencv_build:workspace_volume=R-ReFS` in both ReFS rows. A filesystem name
-alone does not select a drive. The examples pin OpenCV 4.10.0, use the shared `compare` recipe,
+alone does not select a drive. The examples pin OpenCV 4.10.0, use the shared `aligned_workload` recipe,
 and request zero warm-ups and one measured Release build. Replace that SHA
 in **every** row and use new report names when testing a different revision.
 
@@ -89,11 +94,13 @@ check the per-loop `*_workspace.json` (Windows) or `*_workspace.log` and
 
 ## Compare the same work
 
-Both platforms read [the same compare recipe](../../common/opencv_resources/recipes.cmake):
-native modules available in the selected OpenCV revision, separate shared
-libraries, the version app, bundled dependencies where requested, no examples,
-tests or language bindings. Both pass a logical-CPU-count parallel job limit to
-CMake. This is the requested build concurrency, **not** a count of busy cores.
+Both platforms use [the same `aligned_workload` recipe](../../common/opencv_resources/recipes.cmake):
+`BUILD_opencv_world=ON` combines the participating modules into a shared
+`opencv_world` library, and `BUILD_EXAMPLES=ON` builds the examples whose
+dependencies are available. The version app remains enabled; tests and language
+bindings remain disabled. The selected OpenCV revision and enabled modules
+determine the actual example targets; check `targets.txt` before comparing times.
+Both platforms pass a logical-CPU-count parallel job limit to CMake, not a count of busy cores.
 
 For each fixed OpenCV commit, configure these three jobs separately. Replace
 `<sha>` with the same full SHA. A short, distinct `global:module_name` per
@@ -155,7 +162,7 @@ count**. It distinguishes sources moving between targets from sources absent
 on one side. The Windows-only `opencv_version_win32` executable is additional
 work, not an automatic exception.
 
-Two files in each complete `compare` group explain what CMake configured
+Two files in each complete `aligned_workload` group explain what CMake configured
 and what the completed build left on disk:
 
 | File in `opencv_raw/<group>` | How to interpret it |
@@ -183,7 +190,7 @@ opencv_build:opencv_version=4.10.0 opencv_build:build_config=legacy opencv_build
 mac_opencv_build:opencv_version=4.10.0 mac_opencv_build:build_config=legacy mac_opencv_build:build_tool=make mac_opencv_build:compiler=apple-clang
 ```
 
-The same source also works with `compare`. Setup isolates build directories
+The same source also works with `aligned_workload`. Setup isolates build directories
 by source and configuration under `hobl_bin/opencv_build_work`; budget disk
 space for each distinct configuration. A recipe replays workload settings,
 not the hardware, tool versions or power state of an old measurement.

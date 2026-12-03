@@ -90,7 +90,7 @@ cmake_language(DEFER CALL record_options)
                         if value is not None:
                             cmd.extend((flag, value))
                 else:
-                    cmd = ['zsh', resources / (module + '_prep.sh'), version, recipe or 'compare', tool or 'ninja',
+                    cmd = ['zsh', resources / (module + '_prep.sh'), version, recipe or 'aligned_workload', tool or 'ninja',
                            compiler or 'apple-clang']
                 p = run(*cmd, check=False, **(extra_env or {}))
                 self.assertEqual(p.returncode == 0, success, p.stdout + p.stderr)
@@ -106,6 +106,12 @@ cmake_language(DEFER CALL record_options)
             (origin / 'CMakeLists.txt').write_text(
                 'cmake_minimum_required(VERSION 3.24)\nproject(fixture C CXX)\n'
                 'set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")\n'
+                'if(BUILD_opencv_world)\n'
+                '  add_library(opencv_world SHARED world.c)\n'
+                '  set_target_properties(opencv_world PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)\nendif()\n'
+                'if(BUILD_EXAMPLES)\n'
+                '  add_executable(example_cpp_fixture version.c)\n'
+                '  if(TARGET opencv_world)\n    target_link_libraries(example_cpp_fixture PRIVATE opencv_world)\n  endif()\nendif()\n'
                 'if(WIN32 AND CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_ARCHITECTURE_ID STREQUAL "x64")\n'
                 '  add_subdirectory(webp)\nendif()\n'
                 'set(late "${CMAKE_BINARY_DIR}/generated.cpp")\n'
@@ -114,6 +120,7 @@ cmake_language(DEFER CALL record_options)
                 'set_source_files_properties("${late}" PROPERTIES COMPILE_DEFINITIONS FIXTURE_DISPATCH=1)\n'
                 'add_executable(opencv_version version.c "${late}")\ninstall(TARGETS opencv_version DESTINATION bin)\n')
             (origin / 'template.in').write_bytes(b'int generated_function() { return 1; }\n')
+            (origin / 'world.c').write_text('int fixture_value(void) { return 1; }\n')
             dsp = origin / 'webp/src/dsp'
             dsp.mkdir(parents=True)
             (origin / 'webp/CMakeLists.txt').write_text(
@@ -151,6 +158,11 @@ cmake_language(DEFER CALL record_options)
             baseline = prep(original, other_tool, other_compiler)
             legacy = prep(original, other_tool, other_compiler, 'legacy')
             self.assertEqual(len({g['group'] for g in (primary, baseline, legacy)}), 3)
+            for g, world, examples in ((primary, True, True), (legacy, win, not win)):
+                raw = root / 'hobl_data' / 'opencv_raw' / g['group']
+                targets = (raw / 'targets.txt').read_text().splitlines()
+                self.assertEqual('SHARED_LIBRARY opencv_world' in targets, world)
+                self.assertEqual('EXECUTABLE example_cpp_fixture' in targets, examples)
             prep(original, 'unavailable', success=False)
             builds = [primary, baseline]
             if win:

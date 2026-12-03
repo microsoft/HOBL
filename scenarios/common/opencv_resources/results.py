@@ -16,7 +16,7 @@ from .versions import selected_versions
 def defaults(params, module, windows):
     for key, value, desc in (
         ('opencv_version', 'both', 'both (4.x and 5.x), one branch, a release, or a full commit SHA'),
-        ('build_config', 'compare', 'Shared comparison recipe or platform-specific legacy recipe'),
+        ('build_config', 'aligned_workload', 'aligned_workload: shared opencv_world and examples; legacy: platform-specific recipe'),
         ('build_tool', 'ninja', 'ninja or ' + ('msbuild' if windows else 'make')),
         ('compiler', 'clang-cl' if windows else 'apple-clang', 'Native compiler, independent of generator'),
         ('warmup_loops', '0', 'Warm-up builds: saved individually, excluded from the summary'),
@@ -53,7 +53,7 @@ def settings(get, windows):
     elif not windows and volume not in ('default', 'APFS'):
         raise ValueError(f'workspace_volume={volume!r}: expected default or APFS.')
     return dict(versions=selected_versions(get('opencv_version')), workspace_volume=volume,
-                build_config=choice('build_config', ('compare', 'legacy')),
+                build_config=choice('build_config', ('aligned_workload', 'legacy')),
                 build_tool=choice('build_tool', ('ninja', 'msbuild') if windows else ('ninja', 'make')),
                 compiler=choice('compiler', ('clang-cl', 'msvc') if windows else ('apple-clang',)),
                 warmup_loops=count('warmup_loops', 0), loops=count('loops', 1),
@@ -160,7 +160,7 @@ def measure(directory, module, run_id, device, host_version, config, groups, inv
             writer.writerows((prefix + key, value) for key, value in metrics.items())
     if no_score:
         raise RuntimeError('No OpenCV score: ' + '; '.join(no_score))
-    if capture and config['build_config'] == 'compare':
+    if capture and config['build_config'] == 'aligned_workload':
         # All groups have finished timing and the single-run scores are already on disk.
         with summary.open('a', encoding='utf-8', newline='') as stream:
             for ref, group in groups.items():

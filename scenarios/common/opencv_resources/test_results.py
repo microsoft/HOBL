@@ -119,7 +119,7 @@ class ResultsTests(unittest.TestCase):
                 return run / 'opencv_raw' / ('4' * 16)
 
             mac = archive('mac_000', False)
-            win_group = archive('w_000', True, host_version='Unknown')
+            win_group = archive('w_000', True, build_config='aligned_workload', host_version='Unknown')
             with self.assertLogs(level='INFO') as logs:
                 self.assertEqual(compare(win_group, mac), [])
             self.assertIn('left=Unknown, right=host-v1', ' '.join(logs.output))

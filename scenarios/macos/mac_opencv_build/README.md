@@ -1,7 +1,8 @@
 # macOS OpenCV Release build
 
 This scenario defaults to Ninja + Apple Clang and the shared Windows/macOS
-`compare` recipe. See the [common operator guide](../../windows/opencv_build/README.md)
+`aligned_workload` recipe, which enables both `opencv_world` and examples.
+See the [common operator guide](../../windows/opencv_build/README.md)
 for source pins, independent compiler/generator selection, per-loop data,
 report naming and Excel summaries. To replay the historical Mac workload:
 

@@ -4,7 +4,7 @@
 param(
     [string]$logFile = "",
     [string]$OpenCVVersion,
-    [ValidateSet('compare', 'legacy')][string]$BuildConfig = 'compare',
+    [ValidateSet('aligned_workload', 'legacy')][string]$BuildConfig = 'aligned_workload',
     [ValidateSet('ninja', 'msbuild')][string]$BuildTool = 'ninja',
     [ValidateSet('clang-cl', 'msvc')][string]$Compiler = 'clang-cl',
     [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default'
