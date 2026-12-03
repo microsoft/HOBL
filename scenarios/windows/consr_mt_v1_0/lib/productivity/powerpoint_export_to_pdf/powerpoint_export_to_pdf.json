@@ -90,13 +90,21 @@
     },
     {
         "children": [],
-        "delay": "6",
+        "delay": "2",
         "description": "Open the Publish as PDF or XPS dialog (Alt+F, E, A)",
         "enabled": true,
         "id": "PPR3T02",
         "text": "\ue00a\ue00afea",
         "type": "Type",
         "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "6",
+        "description": "",
+        "enabled": true,
+        "id": "1YX9ECH",
+        "type": "Delay"
     },
     {
         "children": [],
@@ -136,7 +144,7 @@
     },
     {
         "children": [],
-        "delay": "9",
+        "delay": "10",
         "description": "Enter the PDF path and publish the presentation (Enter)",
         "enabled": true,
         "id": "PPR3T03",
