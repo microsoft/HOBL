@@ -97,10 +97,8 @@ def report_series(directory, module, run_id, device, config, groups):
     # HOBL allocates the run directory before scenario setup. Its name, not a
     # metric inside our CSV, determines which columns Excel averages together.
     name = run_id.rsplit('_', 1)[0]
-    def fingerprint(parts):
-        return 'opencv-' + hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:20]
-
-    series = fingerprint([device, config, groups])
+    identity = json.dumps([device, config, groups], sort_keys=True).encode()
+    series = 'opencv-' + hashlib.sha256(identity).hexdigest()[:20]
     for sibling in directory.parent.iterdir():
         if (sibling == directory or not re.fullmatch(re.escape(name) + '_[0-9]{3}', sibling.name)
                 or not (sibling / '.PASS').exists()):
@@ -108,14 +106,8 @@ def report_series(directory, module, run_id, device, config, groups):
         previous = sibling / f'{module}_results.csv'
         if previous.is_file():
             with previous.open(encoding='utf-8-sig', newline='') as stream:
-                fields = dict(csv.reader(stream))
-            stored = fields.get('opencv_report_series')
-            if stored == series:
-                continue
-            # Older CSVs hashed the host SHA as well. Use their own SHA to verify every other input.
-            legacy = {v for k, v in fields.items() if k == 'hobl_commit' or k.endswith('_hobl_commit')}
-            if len(legacy) == 1 and stored == fingerprint([device, legacy.pop(), config, groups]):
-                continue
+                if dict(csv.reader(stream)).get('opencv_report_series') == series:
+                    continue
         raise ValueError(f'{sibling.name} used this report name for another or unknown configuration. '
                          f'Set a distinct global:module_name (for example cv_{series[-10:]}).')
     return name, series

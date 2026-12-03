@@ -34,8 +34,7 @@ this PR**. Use the same scenario implementation on the Mac host for a
 controlled comparison. The profile's checkout selects the implementation;
 `opencv_version` pins the OpenCV source on the DUT. Both scenarios record
 the host's `hobl_version.txt` label, or `Unknown` if unavailable, without
-running Git on the host. A legacy `hobl_commit` argument in a saved plan is
-ignored; it does not select, verify or override the recorded host version.
+running Git on the host.
 
 For a first pass, set `global:iterations=1 global:attempts=1`; use the
 scenario once per row (no repeat suffix). The example rows below are for a

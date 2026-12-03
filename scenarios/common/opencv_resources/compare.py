@@ -61,8 +61,7 @@ def compare(left, right):
     a, am, at, ai = read_group(left)
     b, bm, bt, bi = read_group(right)
     logging.info('HOBL host versions (informational): left=%s, right=%s',
-                 a.get('hobl_version') or a.get('hobl_commit') or 'Unknown',
-                 b.get('hobl_version') or b.get('hobl_commit') or 'Unknown')
+                 a.get('hobl_version') or 'Unknown', b.get('hobl_version') or 'Unknown')
     differences = [f'{key}: {a[key]} vs {b[key]}' for key in
                    ('opencv_commit', 'summary_stat', 'warmup_loops', 'loops') if a[key] != b[key]]
     for label, x, y in (('module', am, bm), ('target', at, bt)):
