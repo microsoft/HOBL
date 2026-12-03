@@ -129,7 +129,7 @@
             {
                 "name": "[event_tag]",
                 "val_options": "",
-                "value": "PowerPointPDF_Export"
+                "value": "PowerPointPDF"
             }
         ],
         "type": "Include"

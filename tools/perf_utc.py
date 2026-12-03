@@ -28,7 +28,7 @@ class Tool(Scenario):
     # Get parameters
     provider = Params.get(module, 'provider')
     exception_metrics = ["PerfCodeMarker_ExcelPdfExport_PrintPage", "PerfCodeMarker_PowerPointLaunch_Open"]
-    summation_metrics = ["PerfCodeMarker_PowerPointR3ExportPDF_PrintPage"]
+    summation_metrics = ["PowerPointPDF_PrintPage"]
 
     def initCallback(self, scenario):
         # Keep a pointer to the scenario that this tools is being run with
