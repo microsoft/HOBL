@@ -4,12 +4,14 @@
 import csv
 import hashlib
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from .compare import compare
-from .results import defaults, loop_result, measure, settings
+from .results import defaults, hobl_commit, loop_result, measure, settings
 
 
 class Parameters(dict):
@@ -69,6 +71,31 @@ def collect(directory, win, cfg, inputs, inventory=None, model=None, hashes=None
 
 
 class ResultsTests(unittest.TestCase):
+    def test_revision_on_shared_checkout_when_git_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            git = root / '.git'
+            branch = git / 'refs' / 'heads' / 'feature' / 'source'
+            branch.parent.mkdir(parents=True)
+            head = git / 'HEAD'
+            head.write_text('ref: refs/heads/feature/source\n')
+            old, new = '1' * 40, '2' * 40
+            (git / 'packed-refs').write_text(f'{old} refs/heads/feature/source\n')
+            module = hobl_commit.__module__
+            with patch(module + '.__file__', str(root / 'scenarios/common/opencv_resources/results.py')), \
+                    patch(module + '.subprocess.check_output', side_effect=subprocess.CalledProcessError(
+                        128, 'git', stderr='host checkout unavailable')), self.assertLogs(level='WARNING'):
+                self.assertEqual(hobl_commit(old), old)
+                branch.write_text(new + '\n')  # A pull can leave a stale packed ref behind.
+                self.assertEqual(hobl_commit(''), new)
+                with self.assertRaisesRegex(ValueError, 'does not match'):
+                    hobl_commit(old)
+                branch.write_text('invalid\n')
+                with self.assertRaisesRegex(ValueError, 'Cannot read the HOBL revision'):
+                    hobl_commit(old)
+                head.write_text(new + '\n')
+                self.assertEqual(hobl_commit(new), new)
+
     def test_select_independently_and_reject_bad_inputs_before_measurement(self):
         self.assertEqual(configuration(True, compiler='msvc')['build_tool'], 'ninja')
         self.assertEqual(configuration(True, build_tool='msbuild')['compiler'], 'clang-cl')

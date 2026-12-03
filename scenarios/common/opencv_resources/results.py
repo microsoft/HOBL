@@ -62,13 +62,46 @@ def settings(get, windows):
                 summary_stat=choice('summary_stat', ('median', 'mean')))
 
 
+def _read_checkout_head(git_dir):
+    """Read ordinary files-format checkout metadata without running Git as the job account."""
+    head = (git_dir / 'HEAD').read_bytes().strip()
+    if re.fullmatch(rb'[0-9a-f]{40}', head):
+        return head.decode('ascii')
+    prefix = b'ref: '
+    ref = head[len(prefix):]
+    if (not head.startswith(prefix) or not re.fullmatch(rb'refs/heads/[A-Za-z0-9_./-]+', ref)
+            or any(part in (b'', b'.', b'..') for part in ref.split(b'/'))):
+        raise ValueError('Unsupported HOBL HEAD reference.')
+    try:
+        oid = (git_dir / ref.decode('ascii')).read_bytes().strip()
+    except FileNotFoundError:
+        with (git_dir / 'packed-refs').open('rb') as refs:
+            oid = next((sha for sha, sep, name in (line.rstrip(b'\r\n').partition(b' ') for line in refs)
+                        if sep and name == ref), b'')
+    if not re.fullmatch(rb'[0-9a-f]{40}', oid):
+        raise ValueError('Cannot resolve HOBL HEAD to a full commit SHA.')
+    return oid.decode('ascii')
+
+
 def hobl_commit(override):
     if override and not re.fullmatch('[0-9a-f]{40}', override):
         raise ValueError('hobl_commit must be a full lowercase Git SHA.')
     root = Path(__file__).resolve().parents[3]
-    if (root / '.git').exists():
-        actual = subprocess.check_output(['git', '-C', str(root), 'rev-parse', '--verify', 'HEAD'],
-                                         text=True).strip()
+    git_dir = root / '.git'
+    if git_dir.exists():
+        try:
+            actual = subprocess.check_output(['git', '-C', str(root), 'rev-parse', '--verify', 'HEAD'],
+                                             text=True, stderr=subprocess.PIPE, errors='replace').strip()
+        except (subprocess.CalledProcessError, FileNotFoundError) as error:
+            detail = (getattr(error, 'stderr', '') or str(error)).strip()
+            if not git_dir.is_dir() or (git_dir / 'commondir').exists() or (git_dir / 'reftable').exists():
+                raise ValueError(f'Cannot read the HOBL revision from {root}: {detail}') from error
+            try:
+                actual = _read_checkout_head(git_dir)
+            except (OSError, ValueError) as metadata_error:
+                raise ValueError(f'Cannot read the HOBL revision from {root}: '
+                                 f'{detail}; {metadata_error}') from metadata_error
+            logging.warning('Git could not resolve HOBL HEAD (%s); read %s from checkout metadata.', detail, actual)
         if override and actual != override:
             raise ValueError(f'hobl_commit={override} does not match the host checkout {actual}.')
         return actual

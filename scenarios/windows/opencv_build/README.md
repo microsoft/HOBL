@@ -16,7 +16,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
-| `hobl_commit` | Read the host HOBL checkout's HEAD | On a packaged host without Git metadata, supply the deployed HOBL commit SHA. |
+| `hobl_commit` | Read the host HOBL checkout's HEAD | Optional expected SHA for a checkout; required for a packaged host without Git metadata. |
 | `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: `<drive-letter>-NTFS` or `<drive-letter>-ReFS` (case-insensitive, no colon). Mac: `APFS` requires the source and build on the same local APFS volume. |
 
 Each setup fetches the requested refs on the DUT. Inner loops reuse that
@@ -33,7 +33,11 @@ recipe also uses `ffmpeg@6`. Provisioning uses the existing scenario prep step.
 Select an authorized Windows device profile and deploy the **host checkout of
 this PR**. Deploy the same HOBL commit on the Mac host. The profile's checkout
 selects the scenario implementation; `opencv_version` selects the OpenCV
-source on the DUT. Setting `hobl_commit` alone does not deploy anything.
+source on the DUT. Setting `hobl_commit` alone does not deploy anything. If the
+job account cannot run `git rev-parse` on a shared checkout with ordinary
+file-based refs, the scenario reads its HEAD and loose or packed branch ref
+directly. A supplied SHA must still match. When relaunching after a pull,
+remove the old `hobl_commit` override or update it to the new full SHA.
 
 For a first pass, set `global:iterations=1 global:attempts=1`; use the
 scenario once per row (no repeat suffix). The example rows below are for a
