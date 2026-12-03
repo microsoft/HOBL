@@ -14,7 +14,7 @@ import time
 class MacNetAspire(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "11"
+    prep_version = "17"
     resources = module + "_resources"
 
 
@@ -51,7 +51,7 @@ class MacNetAspire(core.app_scenario.Scenario):
 
 
         try:
-            self._call(["zsh", '-c "cd /Users/Shared/hobl_bin/aspire; ./build.sh --restore"'])
+            self._call(["zsh", '-c "cd /Users/Shared/hobl_bin/aspire_v17; ./build.sh --restore"'])
         finally:
             self._copy_data_from_remote(self.result_dir)
 
@@ -73,7 +73,7 @@ class MacNetAspire(core.app_scenario.Scenario):
         core.app_scenario.Scenario.tearDown(self)
 
         logging.info("Executing teardown script.")
-        self._call(["zsh", '-c "cd /Users/Shared/hobl_bin/aspire; ./build.sh --clean"'])
+        self._call(["zsh", '-c "cd /Users/Shared/hobl_bin/aspire_v17; ./build.sh --clean"'])
 
 
     def kill(self):
