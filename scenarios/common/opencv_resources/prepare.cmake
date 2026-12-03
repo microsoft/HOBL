@@ -62,6 +62,8 @@ if(CMAKE_HOST_WIN32 AND ARCH MATCHES "^(x64|arm64)$" AND COMPILER MATCHES "^(msv
         find_program(cc clang-cl REQUIRED)
         if(ARCH STREQUAL "x64")
             list(APPEND options "-DCMAKE_PROJECT_libwebp_INCLUDE:FILEPATH=${CMAKE_CURRENT_LIST_DIR}/webp-clang-cl.cmake")
+        elseif(ARCH STREQUAL "arm64")
+            list(APPEND options "-DCMAKE_PROJECT_OpenCV_INCLUDE:FILEPATH=${CMAKE_CURRENT_LIST_DIR}/arm64-clang-cl.cmake")
         endif()
     endif()
     set(cxx "${cc}")

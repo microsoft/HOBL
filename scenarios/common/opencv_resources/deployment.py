@@ -19,7 +19,7 @@ def stage_resources(scenario, windows):
               '.vsconfig_arm64', '.vsconfig_x64'] if windows else [module + '_prep.sh', module + '_run.sh'])
     configs = ['prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake']
     if windows:
-        configs.append('webp-clang-cl.cmake')
+        configs.extend(('webp-clang-cl.cmake', 'arm64-clang-cl.cmake'))
     for folder, names in ((source, files), (common, configs)):
         for name in names:
             scenario._upload(str(folder / name), target, check_modified=False)

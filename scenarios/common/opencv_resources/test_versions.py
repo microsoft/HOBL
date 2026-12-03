@@ -19,6 +19,39 @@ from .versions import prepared_group, selected_versions
 
 
 class VersionTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
+    def test_arm64_clang_options_are_source_scoped(self):
+        hook = Path(__file__).with_name('arm64-clang-cl.cmake').resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.24)
+project(OpenCV NONE)
+add_subdirectory(core)
+add_subdirectory(proto)
+add_subdirectory(dnn)
+function(record_options)
+  foreach(entry IN ITEMS "core;modules/core/src/softfloat.cpp" "proto;3rdparty/protobuf/src/google/protobuf/wire_format.cc"
+                         "dnn;modules/dnn/misc/onnx/opencv-onnx.pb.cc" "core;modules/core/src/plain.cpp")
+    list(GET entry 0 dir)
+    list(GET entry 1 unit)
+    get_property(opts SOURCE "${CMAKE_SOURCE_DIR}/${unit}" DIRECTORY "${dir}" PROPERTY COMPILE_OPTIONS)
+    file(APPEND "${CMAKE_BINARY_DIR}/options.txt" "${opts}\\n")
+  endforeach()
+endfunction()
+cmake_language(DEFER CALL record_options)
+''')
+            for directory, target in [('core', 'opencv_core'), ('proto', 'libprotobuf'), ('dnn', 'opencv_dnn')]:
+                (src / directory).mkdir()
+                (src / directory / 'CMakeLists.txt').write_text(f'add_custom_target({target})\n')
+            for version in ('23.1.6', '19.1.5'):
+                build = src / version
+                subprocess.run(['cmake', '-S', str(src), '-B', str(build),
+                                f'-DCMAKE_CXX_COMPILER_VERSION={version}', f'-DCMAKE_PROJECT_OpenCV_INCLUDE={hook}'],
+                               check=True, stdout=subprocess.PIPE)
+                wide = '/clang:-mllvm;/clang:-aarch64-enable-compress-jump-tables=false' if version == '23.1.6' else ''
+                self.assertEqual((build / 'options.txt').read_text().splitlines(),
+                                 ['/clang:-fno-delayed-template-parsing', wide, wide, ''])
+
     def test_selection(self):
         self.assertEqual(selected_versions('both'), ('4.x', '5.x'))
         self.assertEqual(selected_versions('4.10'), ('4.10.0',))

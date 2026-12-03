@@ -24,7 +24,11 @@ unsupported combination fails setup. Windows needs VS 2022 native tools, SDK,
 CMake, Ninja and the selected compiler (VS ClangCL toolset for MSBuild with
 Clang). For x64 `clang-cl`, only the bundled WebP SSE4.1 and AVX2 dispatch
 sources receive the matching ISA flags; generic C code keeps its normal
-minimum CPU requirements. macOS uses Xcode command line tools, Homebrew and CMake; the legacy
+minimum CPU requirements. On Windows ARM64, `clang-cl` uses standard template
+parsing for `softfloat.cpp`. With Clang 23.1.6, affected protobuf and DNN
+sources use full-width jump tables to avoid out-of-range byte offsets; their
+Release optimization level and exception handling stay unchanged.
+macOS uses Xcode command line tools, Homebrew and CMake; the legacy
 recipe also uses `ffmpeg@6`. Provisioning uses the existing scenario prep step.
 
 ## Run from a lab plan
