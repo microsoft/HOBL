@@ -16,7 +16,6 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
-| `hobl_commit` | Read the host HOBL checkout's HEAD | Optional expected SHA for a checkout; required for a packaged host without Git metadata. |
 | `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: `<drive-letter>-NTFS` or `<drive-letter>-ReFS` (case-insensitive, no colon). Mac: `APFS` requires the source and build on the same local APFS volume. |
 
 Each setup fetches the requested refs on the DUT. Inner loops reuse that
@@ -31,13 +30,12 @@ recipe also uses `ffmpeg@6`. Provisioning uses the existing scenario prep step.
 ## Run from a lab plan
 
 Select an authorized Windows device profile and deploy the **host checkout of
-this PR**. Deploy the same HOBL commit on the Mac host. The profile's checkout
-selects the scenario implementation; `opencv_version` selects the OpenCV
-source on the DUT. Setting `hobl_commit` alone does not deploy anything. If the
-job account cannot run `git rev-parse` on a shared checkout with ordinary
-file-based refs, the scenario reads its HEAD and loose or packed branch ref
-directly. A supplied SHA must still match. When relaunching after a pull,
-remove the old `hobl_commit` override or update it to the new full SHA.
+this PR**. Use the same scenario implementation on the Mac host for a
+controlled comparison. The profile's checkout selects the implementation;
+`opencv_version` pins the OpenCV source on the DUT. Both scenarios record
+the host's `hobl_version.txt` label, or `Unknown` if unavailable, without
+running Git on the host. A legacy `hobl_commit` argument in a saved plan is
+ignored; it does not select, verify or override the recorded host version.
 
 For a first pass, set `global:iterations=1 global:attempts=1`; use the
 scenario once per row (no repeat suffix). The example rows below are for a
@@ -80,7 +78,7 @@ Git, builder and compiler locations from prep. If a tool moved, repeat prep.
 Native LLVM measurements require a compiler executable for the DUT's own
 architecture; producing ARM64 objects alone does not establish that.
 
-For each passing row, retain the job/run identifier, actual HOBL/OpenCV SHAs,
+For each passing row, retain the job/run identifier, HOBL version label, actual OpenCV SHA,
 `.PASS`, `<scenario>_results.csv` and `opencv_raw` in the authorized results
 store. Read `scenario_runtime` from the scenario CSV. For a selected volume,
 check the per-loop `*_workspace.json` (Windows) or `*_workspace.log` and
@@ -145,8 +143,10 @@ desired group on each side. Neither a remote desktop session nor a copy of the
 DUT build tree is needed. A study workbook or a pair of CSVs alone cannot
 establish that the same work was selected.
 
-The checker verifies the HOBL/OpenCV pins, successful loop protocol and the
-archive digests in the scenario CSV. It compares enabled modules, Release
+The checker displays both HOBL version labels as provenance and verifies the
+OpenCV commit, successful loop protocol and archive digests in the scenario CSV.
+Review changes to the timing method when comparing different host versions.
+It compares enabled modules, Release
 targets and compiled source paths **with their target, language and occurrence
 count**. It distinguishes sources moving between targets from sources absent
 on one side. The Windows-only `opencv_version_win32` executable is additional
@@ -191,7 +191,7 @@ Each loop checks clean, times only the Release build, then checks the version
 program (after untimed installation on Windows). Clean removes build products,
 not the OS file cache. Each warm-up and measured round has its own JSON
 receipt under `opencv_raw/<group>/`, plus phase logs from the DUT. The run
-directory, ref/SHA, device, recipe, tools, HOBL revision, phase, index,
+directory, ref/SHA, device, recipe, tools, HOBL version label, phase, index,
 elapsed time (if available) and failures identify each sample.
 
 The host writes **one** `<scenario>_results.csv` in the run directory before

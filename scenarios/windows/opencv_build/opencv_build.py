@@ -9,7 +9,7 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 from scenarios.common.opencv_resources.deployment import capture_generated, prepare_groups, stage_resources
-from scenarios.common.opencv_resources.results import defaults, hobl_commit, measure, settings
+from scenarios.common.opencv_resources.results import defaults, hobl_version, measure, settings
 from datetime import datetime
 
 class OpencvBuild(core.app_scenario.Scenario):
@@ -27,7 +27,7 @@ class OpencvBuild(core.app_scenario.Scenario):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.config = settings(lambda key: Params.get(self.module, key), windows=True)
-        self.revision = hobl_commit(Params.get(self.module, 'hobl_commit'))
+        self.host_version = hobl_version()
 
         self.target = stage_resources(self, windows=True)
 
@@ -62,7 +62,7 @@ class OpencvBuild(core.app_scenario.Scenario):
             return self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_run.ps1" {args}'],
                               timeout=3600, expected_exit_code="")
 
-        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.revision,
+        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.host_version,
                 self.config, self.groups, invoke, lambda group: capture_generated(self, group))
 
     def tearDown(self):

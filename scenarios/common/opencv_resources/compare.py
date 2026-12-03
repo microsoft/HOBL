@@ -38,9 +38,8 @@ def read_group(path):
         raise ValueError(f'Summary does not identify exactly one group for {path}')
     prefix, = prefixes
     metrics = {k[len(prefix):]: v for k, v in fields.items() if k.startswith(prefix)}
-    for key in ('opencv_commit', 'hobl_commit'):
-        if not re.fullmatch('[0-9a-f]{40}', metrics[key]):
-            raise ValueError(f'{path}: invalid {key}')
+    if not re.fullmatch('[0-9a-f]{40}', metrics['opencv_commit']):
+        raise ValueError(f'{path}: invalid opencv_commit')
     if (metrics['group'] != path.name or metrics['build_config'] != 'compare'
             or metrics['summary_stat'] not in ('median', 'mean')
             or not math.isfinite(float(metrics['scenario_runtime'])) or float(metrics['scenario_runtime']) < 0
@@ -61,8 +60,11 @@ def read_group(path):
 def compare(left, right):
     a, am, at, ai = read_group(left)
     b, bm, bt, bi = read_group(right)
+    logging.info('HOBL host versions (informational): left=%s, right=%s',
+                 a.get('hobl_version') or a.get('hobl_commit') or 'Unknown',
+                 b.get('hobl_version') or b.get('hobl_commit') or 'Unknown')
     differences = [f'{key}: {a[key]} vs {b[key]}' for key in
-                   ('opencv_commit', 'hobl_commit', 'summary_stat', 'warmup_loops', 'loops') if a[key] != b[key]]
+                   ('opencv_commit', 'summary_stat', 'warmup_loops', 'loops') if a[key] != b[key]]
     for label, x, y in (('module', am, bm), ('target', at, bt)):
         differences.extend(f'{side} only: {label} {name}'
                            for side, extra in (('left', x - y), ('right', y - x)) for name in sorted(extra))
@@ -81,6 +83,6 @@ if __name__ == '__main__':
         parser.exit(1, f'Cannot verify the comparison: {error}\n')
     if differences:
         parser.exit(1, 'Matched comparison not established:\n' + '\n'.join(differences) + '\n')
-    print('Source, HOBL revision, loop protocol, configured product/source inventories and available generated '
+    print('OpenCV source, loop protocol, configured product/source inventories and available generated '
           'input snapshots match. Review compiler settings, dependencies, storage and machine conditions before '
           'interpreting times; these archives do not trace compiler executions.')

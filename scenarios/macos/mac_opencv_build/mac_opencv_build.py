@@ -9,7 +9,7 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 from scenarios.common.opencv_resources.deployment import capture_generated, prepare_groups, stage_resources
-from scenarios.common.opencv_resources.results import defaults, hobl_commit, measure, settings
+from scenarios.common.opencv_resources.results import defaults, hobl_version, measure, settings
 
 class MacOpencvBuild(core.app_scenario.Scenario):
 
@@ -26,7 +26,7 @@ class MacOpencvBuild(core.app_scenario.Scenario):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.config = settings(lambda key: Params.get(self.module, key), windows=False)
-        self.revision = hobl_commit(Params.get(self.module, 'hobl_commit'))
+        self.host_version = hobl_version()
 
         self.target = stage_resources(self, windows=False)
 
@@ -63,7 +63,7 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             return self._call(["zsh", f'"{self.target}/{self.module}_run.sh" {args}'],
                               timeout=3600, expected_exit_code="")
 
-        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.revision,
+        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.host_version,
                 self.config, self.groups, invoke, lambda group: capture_generated(self, group))
 
 

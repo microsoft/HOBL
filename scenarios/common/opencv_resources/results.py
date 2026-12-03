@@ -8,7 +8,6 @@ import logging
 import math
 import re
 import statistics
-import subprocess
 from pathlib import Path
 
 from .versions import selected_versions
@@ -23,7 +22,6 @@ def defaults(params, module, windows):
         ('warmup_loops', '0', 'Warm-up builds: saved individually, excluded from the summary'),
         ('loops', '1', 'Number of measured Release builds per group'),
         ('summary_stat', 'median', 'Primary statistic over valid measured builds: median or mean'),
-        ('hobl_commit', '', 'Full HOBL revision for a deployed host without a Git checkout'),
     ):
         params.setDefault(module, key, value, desc=desc)
     params.setDefault(module, 'workspace_volume', 'default', desc=(
@@ -62,52 +60,18 @@ def settings(get, windows):
                 summary_stat=choice('summary_stat', ('median', 'mean')))
 
 
-def _read_checkout_head(git_dir):
-    """Read ordinary files-format checkout metadata without running Git as the job account."""
-    head = (git_dir / 'HEAD').read_bytes().strip()
-    if re.fullmatch(rb'[0-9a-f]{40}', head):
-        return head.decode('ascii')
-    prefix = b'ref: '
-    ref = head[len(prefix):]
-    if (not head.startswith(prefix) or not re.fullmatch(rb'refs/heads/[A-Za-z0-9_./-]+', ref)
-            or any(part in (b'', b'.', b'..') for part in ref.split(b'/'))):
-        raise ValueError('Unsupported HOBL HEAD reference.')
+def hobl_version():
+    # Read the same host stamp as core/hobl.py, including on packaged deployments without Git.
     try:
-        oid = (git_dir / ref.decode('ascii')).read_bytes().strip()
-    except FileNotFoundError:
-        with (git_dir / 'packed-refs').open('rb') as refs:
-            oid = next((sha for sha, sep, name in (line.rstrip(b'\r\n').partition(b' ') for line in refs)
-                        if sep and name == ref), b'')
-    if not re.fullmatch(rb'[0-9a-f]{40}', oid):
-        raise ValueError('Cannot resolve HOBL HEAD to a full commit SHA.')
-    return oid.decode('ascii')
-
-
-def hobl_commit(override):
-    if override and not re.fullmatch('[0-9a-f]{40}', override):
-        raise ValueError('hobl_commit must be a full lowercase Git SHA.')
-    root = Path(__file__).resolve().parents[3]
-    git_dir = root / '.git'
-    if git_dir.exists():
-        try:
-            actual = subprocess.check_output(['git', '-C', str(root), 'rev-parse', '--verify', 'HEAD'],
-                                             text=True, stderr=subprocess.PIPE, errors='replace').strip()
-        except (subprocess.CalledProcessError, FileNotFoundError) as error:
-            detail = (getattr(error, 'stderr', '') or str(error)).strip()
-            if not git_dir.is_dir() or (git_dir / 'commondir').exists() or (git_dir / 'reftable').exists():
-                raise ValueError(f'Cannot read the HOBL revision from {root}: {detail}') from error
-            try:
-                actual = _read_checkout_head(git_dir)
-            except (OSError, ValueError) as metadata_error:
-                raise ValueError(f'Cannot read the HOBL revision from {root}: '
-                                 f'{detail}; {metadata_error}') from metadata_error
-            logging.warning('Git could not resolve HOBL HEAD (%s); read %s from checkout metadata.', detail, actual)
-        if override and actual != override:
-            raise ValueError(f'hobl_commit={override} does not match the host checkout {actual}.')
-        return actual
-    if not override:
-        raise ValueError('Set the scenario hobl_commit to the deployed HOBL revision on a packaged host.')
-    return override
+        with open('hobl_version.txt', encoding='utf-8-sig') as stamp:
+            version = stamp.readline().strip()
+    except (OSError, UnicodeError) as error:
+        logging.warning('Cannot read hobl_version.txt; recording Unknown: %s', error)
+        return 'Unknown'
+    if not version:
+        logging.warning('Empty hobl_version.txt; recording Unknown.')
+        return 'Unknown'
+    return version
 
 
 def loop_result(output):
@@ -129,12 +93,14 @@ def loop_result(output):
     return record
 
 
-def report_series(directory, module, run_id, device, revision, config, groups):
+def report_series(directory, module, run_id, device, config, groups):
     # HOBL allocates the run directory before scenario setup. Its name, not a
     # metric inside our CSV, determines which columns Excel averages together.
     name = run_id.rsplit('_', 1)[0]
-    identity = json.dumps([device, revision, config, groups], sort_keys=True).encode()
-    series = 'opencv-' + hashlib.sha256(identity).hexdigest()[:20]
+    def fingerprint(parts):
+        return 'opencv-' + hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:20]
+
+    series = fingerprint([device, config, groups])
     for sibling in directory.parent.iterdir():
         if (sibling == directory or not re.fullmatch(re.escape(name) + '_[0-9]{3}', sibling.name)
                 or not (sibling / '.PASS').exists()):
@@ -142,16 +108,22 @@ def report_series(directory, module, run_id, device, revision, config, groups):
         previous = sibling / f'{module}_results.csv'
         if previous.is_file():
             with previous.open(encoding='utf-8-sig', newline='') as stream:
-                if dict(csv.reader(stream)).get('opencv_report_series') == series:
-                    continue
+                fields = dict(csv.reader(stream))
+            stored = fields.get('opencv_report_series')
+            if stored == series:
+                continue
+            # Older CSVs hashed the host SHA as well. Use their own SHA to verify every other input.
+            legacy = {v for k, v in fields.items() if k == 'hobl_commit' or k.endswith('_hobl_commit')}
+            if len(legacy) == 1 and stored == fingerprint([device, legacy.pop(), config, groups]):
+                continue
         raise ValueError(f'{sibling.name} used this report name for another or unknown configuration. '
                          f'Set a distinct global:module_name (for example cv_{series[-10:]}).')
     return name, series
 
 
-def measure(directory, module, run_id, device, revision, config, groups, invoke, capture=None):
+def measure(directory, module, run_id, device, host_version, config, groups, invoke, capture=None):
     directory = Path(directory)
-    name, series = report_series(directory, module, run_id, device, revision, config, groups)
+    name, series = report_series(directory, module, run_id, device, config, groups)
     raw = directory / 'opencv_raw'
     raw.mkdir(exist_ok=True)
     rows = {ref: [] for ref in groups}
@@ -168,7 +140,7 @@ def measure(directory, module, run_id, device, revision, config, groups, invoke,
                     record.update(phase=phase, loop=loop)
                     (archive / f'{phase}_{loop}.json').write_text(json.dumps({
                         **{k: v for k, v in config.items() if k != 'versions'}, **group, 'opencv_ref': ref,
-                        'run_id': run_id, 'device': device, 'hobl_commit': revision, **record,
+                        'run_id': run_id, 'device': device, 'hobl_version': host_version, **record,
                     }, indent=2), encoding='utf-8')
                 if record['status'] == 'failed':
                     logging.error('OpenCV %s %s %s: %s', ref, phase, loop, record['reason'])
@@ -192,7 +164,7 @@ def measure(directory, module, run_id, device, revision, config, groups, invoke,
             times = [r['seconds'] for r in good] if warm == config['warmup_loops'] else []
             score = aggregate(times) if times else 'NA'
             metrics = {k: v for k, v in config.items() if k != 'versions'}
-            metrics.update(group, opencv_ref=ref, hobl_commit=revision, device=device, run_id=run_id,
+            metrics.update(group, opencv_ref=ref, hobl_version=host_version, device=device, run_id=run_id,
                            raw_records=f"opencv_raw/{group['group']}", valid_warmup_loops=warm, valid_loops=len(good),
                            scenario_runtime=score, min_seconds=min(times) if times else 'NA',
                            max_seconds=max(times) if times else 'NA')

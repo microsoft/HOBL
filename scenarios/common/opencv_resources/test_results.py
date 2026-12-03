@@ -4,14 +4,13 @@
 import csv
 import hashlib
 import json
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 from .compare import compare
-from .results import defaults, hobl_commit, loop_result, measure, settings
+from .results import defaults, hobl_version, loop_result, measure, settings
 
 
 class Parameters(dict):
@@ -33,7 +32,7 @@ def release_model(win, targets):
                          'units': [{'path': 'module.cpp', 'compileGroupIndex': 0}]} for target in targets]}
 
 
-def collect(directory, win, cfg, inputs, inventory=None, model=None, hashes=None):
+def collect(directory, win, cfg, inputs, inventory=None, model=None, hashes=None, host_version='host-v1'):
     groups = {ref: dict(group=ref[0] * 16, opencv_commit=ref[0] * 40, workload_id='a' * 64,
                         architecture='x64' if win else 'arm64') for ref in inputs}
     module = 'opencv_build' if win else 'mac_opencv_build'
@@ -64,37 +63,23 @@ def collect(directory, win, cfg, inputs, inventory=None, model=None, hashes=None
         (directory / 'opencv_raw' / group['group'] / 'generated-inputs.json').write_bytes(payload)
         return hashlib.sha256(payload).hexdigest()
 
-    measure(directory, module, directory.name, 'fixture', 'f' * 40, cfg, groups, invoke,
+    measure(directory, module, directory.name, 'fixture', host_version, cfg, groups, invoke,
             capture if inventory else None)
     with (directory / f'{module}_results.csv').open(newline='') as stream:
         return dict(csv.reader(stream))
 
 
 class ResultsTests(unittest.TestCase):
-    def test_revision_on_shared_checkout_when_git_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            git = root / '.git'
-            branch = git / 'refs' / 'heads' / 'feature' / 'source'
-            branch.parent.mkdir(parents=True)
-            head = git / 'HEAD'
-            head.write_text('ref: refs/heads/feature/source\n')
-            old, new = '1' * 40, '2' * 40
-            (git / 'packed-refs').write_text(f'{old} refs/heads/feature/source\n')
-            module = hobl_commit.__module__
-            with patch(module + '.__file__', str(root / 'scenarios/common/opencv_resources/results.py')), \
-                    patch(module + '.subprocess.check_output', side_effect=subprocess.CalledProcessError(
-                        128, 'git', stderr='host checkout unavailable')), self.assertLogs(level='WARNING'):
-                self.assertEqual(hobl_commit(old), old)
-                branch.write_text(new + '\n')  # A pull can leave a stale packed ref behind.
-                self.assertEqual(hobl_commit(''), new)
-                with self.assertRaisesRegex(ValueError, 'does not match'):
-                    hobl_commit(old)
-                branch.write_text('invalid\n')
-                with self.assertRaisesRegex(ValueError, 'Cannot read the HOBL revision'):
-                    hobl_commit(old)
-                head.write_text(new + '\n')
-                self.assertEqual(hobl_commit(new), new)
+    def test_host_stamp_is_observed_not_supplied_by_the_plan(self):
+        for win in (True, False):
+            self.assertEqual(configuration(win, hobl_commit='stale-plan-value'), configuration(win))
+        with patch('builtins.open', mock_open(read_data='build-7-g1234567\n')) as stamp:
+            self.assertEqual(hobl_version(), 'build-7-g1234567')
+            self.assertEqual(stamp.call_args.args[0], 'hobl_version.txt')
+        with patch('builtins.open', mock_open(read_data='\n')), self.assertLogs(level='WARNING'):
+            self.assertEqual(hobl_version(), 'Unknown')
+        with patch('builtins.open', side_effect=PermissionError('unreadable stamp')), self.assertLogs(level='WARNING'):
+            self.assertEqual(hobl_version(), 'Unknown')
 
     def test_select_independently_and_reject_bad_inputs_before_measurement(self):
         self.assertEqual(configuration(True, compiler='msvc')['build_tool'], 'ninja')
@@ -126,17 +111,27 @@ class ResultsTests(unittest.TestCase):
             root = Path(tmp)
             modules, targets = ['opencv_core'], ['EXECUTABLE opencv_version', 'SHARED_LIBRARY opencv_core']
 
-            def archive(name, win, extra=(), **params):
+            def archive(name, win, extra=(), host_version='host-v1', **params):
                 run = root / name
                 run.mkdir()
                 cfg = configuration(win, **params)
                 collect(run, win, cfg, {ref: dict(warmup=[], measured=[5]) for ref in ('4.x', '5.x')},
-                        (modules, sorted([*targets, *extra])))
+                        (modules, sorted([*targets, *extra])), host_version=host_version)
                 (run / '.PASS').touch()
                 return run / 'opencv_raw' / ('4' * 16)
 
             mac = archive('mac_000', False)
-            self.assertEqual(compare(archive('w_000', True), mac), [])
+            win_group = archive('w_000', True, host_version='Unknown')
+            csv_path = mac.parent.parent / 'mac_opencv_build_results.csv'
+            # Old archives store a full SHA under hobl_commit instead of the host version label.
+            with csv_path.open(newline='') as stream:
+                old_rows = list(csv.reader(stream))
+            with csv_path.open('w', newline='') as stream:
+                csv.writer(stream).writerows((k.replace('_hobl_version', '_hobl_commit'), 'f' * 40)
+                                             if k.endswith('_hobl_version') else (k, v) for k, v in old_rows)
+            with self.assertLogs(level='INFO') as logs:
+                self.assertEqual(compare(win_group, mac), [])
+            self.assertIn('left=Unknown, right=' + 'f' * 40, ' '.join(logs.output))
             win32 = 'EXECUTABLE opencv_version_win32'
             win = archive('win_000', True, [win32], summary_stat='mean')
             self.assertEqual(compare(win, mac), ['summary_stat: mean vs median', 'left only: target ' + win32,
@@ -155,7 +150,7 @@ class ResultsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
 
-            def archive(name, win, *, digest='b' * 64, source='generated.cpp', define='CV_CPU_BASELINE=1'):
+            def archive(name, win, *, digest='b' * 64, source='generated.cpp', define='CV_CPU_BASELINE=1', ref='4.x'):
                 run = root / name
                 run.mkdir()
                 model = release_model(win, [target])
@@ -164,13 +159,15 @@ class ResultsTests(unittest.TestCase):
                 model['generated'][path] = None
                 obj['units'] += [{'path': path, 'compileGroupIndex': 0, 'isGenerated': True}]
                 obj['groups'][0]['defines'] = [{'define': define}]
-                collect(run, win, configuration(win), {'4.x': dict(warmup=[], measured=[5])},
+                collect(run, win, configuration(win, opencv_version=ref), {ref: dict(warmup=[], measured=[5])},
                         (['opencv_core'], [target]), model, {path: digest})
                 (run / '.PASS').touch()
                 return run
 
             win = archive('win_000', True)
             self.assertEqual(compare(win, archive('mac_000', False)), [])
+            mismatch, = compare(win, archive('source_000', False, ref='5.x'))
+            self.assertTrue(mismatch.startswith('opencv_commit: '), mismatch)
             review, = compare(win, archive('flags_000', False, define='CV_CPU_BASELINE=2'))
             self.assertIn('definitions require review', review)
             self.assertIn('CV_CPU_BASELINE=2', review)
@@ -292,13 +289,41 @@ class ResultsTests(unittest.TestCase):
             inventory = (['opencv_core'], ['EXECUTABLE opencv_version'])
             collect(first, True, configuration(True), samples, inventory)
             (first / '.PASS').touch()
-            collect(root / 'cv_001', True, configuration(True), samples, inventory)
+            repeat = collect(root / 'cv_001', True, configuration(True), samples, inventory, host_version='Unknown')
+            self.assertEqual(repeat['hobl_version'], 'Unknown')
+            receipt = root / 'cv_001' / repeat['raw_records'] / 'measured_1.json'
+            self.assertEqual(json.loads(receipt.read_text())['hobl_version'], 'Unknown')
             with self.assertRaisesRegex(ValueError, 'global:module_name'):
                 collect(root / 'cv_002', True, configuration(True, summary_stat='mean'), samples, inventory)
             model = release_model(True, inventory[1])
             model['targets'][0]['groups'][0]['defines'] = [{'define': 'CHANGED_INPUT=1'}]
             with self.assertRaisesRegex(ValueError, 'global:module_name'):
                 collect(root / 'cv_003', True, configuration(True), samples, inventory, model)
+
+    def test_legacy_report_series_still_checks_every_non_host_input(self):
+        for refs in (('4.x',), ('4.x', '5.x')):
+            with self.subTest(refs=refs), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                cfg = configuration(True, opencv_version='4.x' if len(refs) == 1 else 'both')
+                samples = {ref: dict(warmup=[], measured=[5]) for ref in refs}
+                old = root / 'cv_000'
+                old.mkdir()
+                old_sha = 'f' * 40
+                groups = {r: dict(group=r[0] * 16, opencv_commit=r[0] * 40,
+                                  workload_id='a' * 64, architecture='x64') for r in refs}
+                old_identity = json.dumps(['fixture', old_sha, cfg, groups], sort_keys=True).encode()
+                with (old / 'opencv_build_results.csv').open('w', newline='') as stream:
+                    writer = csv.writer(stream)
+                    writer.writerow(('opencv_report_series', 'opencv-' + hashlib.sha256(old_identity).hexdigest()[:20]))
+                    for r in refs:
+                        prefix = '' if len(refs) == 1 else f"{r}_{groups[r]['group']}_median_"
+                        writer.writerow((prefix + 'hobl_commit', old_sha))
+                (old / '.PASS').touch()
+                new = root / 'cv_001'
+                new.mkdir()
+                collect(new, True, cfg, samples, host_version='package-label')
+                with self.assertRaisesRegex(ValueError, 'global:module_name'):
+                    collect(new, True, dict(cfg, compiler='msvc'), samples, host_version='package-label')
 
     def test_failed_warmup_keeps_receipts_but_withholds_only_its_group(self):
         for win in (True, False):
