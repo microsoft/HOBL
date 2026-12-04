@@ -20,6 +20,42 @@ from .versions import prepared_group, selected_versions
 
 class VersionTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
+    def test_aligned_recipe_with_an_available_sdk(self):
+        recipe = Path(__file__).with_name('recipes.cmake').resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'options.cmake').write_text('set(CMAKE_HOST_WIN32 "${WIN}")\nset(CMAKE_HOST_APPLE "${MAC}")\n'
+                                               'include("${RECIPE}")\nlist(JOIN options "\\n" args)\nmessage("${args}")\n')
+            (src / 'FindOpenCL.cmake').write_text('set(OpenCL_FOUND TRUE)\n')
+            (src / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.24)
+project(samples NONE)
+list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}")
+option(WITH_KLEIDICV "Available ARM HAL fixture" ON)
+if(WITH_KLEIDICV)
+  add_custom_target(kleidicv)
+endif()
+if(BUILD_EXAMPLES)
+  add_custom_target(example_cpp)
+  find_package(OpenCL 1.2 QUIET)
+  if(OpenCL_FOUND)
+    add_custom_target(example_opencl)
+  endif()
+endif()
+get_property(products DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+file(WRITE "${CMAKE_BINARY_DIR}/products" "${products}")
+''')
+            for win, config, expected in ((True, 'aligned_workload', {'example_cpp'}),
+                                          (False, 'aligned_workload', {'example_cpp'}),
+                                          (False, 'legacy', {'example_cpp', 'example_opencl', 'kleidicv'})):
+                build = src / f'{win}-{config}'
+                options = subprocess.run(['cmake', f'-DRECIPE={recipe}', f'-DBUILD_CONFIG={config}',
+                                          f'-DWIN={int(win)}', f'-DMAC={int(not win)}',
+                                          '-P', str(src / 'options.cmake')], check=True, capture_output=True, text=True)
+                subprocess.run(['cmake', '-S', str(src), '-B', str(build), *options.stderr.splitlines()],
+                               check=True, capture_output=True)
+                self.assertEqual(set((build / 'products').read_text().split(';')), expected)
+
+    @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
     def test_arm64_clang_options_are_source_scoped(self):
         hook = Path(__file__).with_name('arm64-clang-cl.cmake').resolve()
         with tempfile.TemporaryDirectory() as tmp:

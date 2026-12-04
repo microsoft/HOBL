@@ -98,9 +98,25 @@ Both platforms use [the same `aligned_workload` recipe](../../common/opencv_reso
 `BUILD_opencv_world=ON` combines the participating modules into a shared
 `opencv_world` library, and `BUILD_EXAMPLES=ON` builds the examples whose
 dependencies are available. The version app remains enabled; tests and language
-bindings remain disabled. The selected OpenCV revision and enabled modules
+bindings remain disabled. All aligned builds turn off the optional **KleidiCV**
+HAL; otherwise ARM64 builds can select different third-party kernels even with
+the same module list. They also disable SDK discovery for the **OpenCL interop
+example**: `WITH_OPENCL=OFF` alone does not stop that sample from finding an
+installed SDK (including Apple's framework). Other examples remain enabled.
+The selected OpenCV revision and enabled modules
 determine the actual example targets; check `targets.txt` before comparing times.
 Both platforms pass a logical-CPU-count parallel job limit to CMake, not a count of busy cores.
+
+For OpenCV 5.x on Windows ARM64, aligned Ninja asks OpenCV for the same
+separate `opencv_world_NEON` dispatch target as Visual Studio. This groups
+existing compilations; it adds no second copy of the kernels. The
+[pinned upstream MLAS rule](https://github.com/opencv/opencv/blob/8b5e51541d6ae89aa8a122558d86cec67301eeca/3rdparty/mlas/CMakeLists.txt#L101-L107)
+accepts only MSVC on Windows. For that rule the aligned clang-cl build uses
+the same vendored MLAS C++ sources and both Windows assembly kernels, with
+clang-cl as the C++ compiler and the VS ARM64 assembler (`armasm64.exe`).
+They link into `opencv_world`; a build with upstream clang-cl support uses
+the upstream target instead. No OpenCV checkout is patched. These choices do
+not apply to `legacy`; do not pool older aligned results with this workload.
 
 For each fixed OpenCV commit, configure these three jobs separately. Replace
 `<sha>` with the same full SHA. A short, distinct `global:module_name` per
