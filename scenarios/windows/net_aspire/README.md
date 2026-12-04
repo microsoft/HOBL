@@ -31,4 +31,7 @@ dotnet build Aspire.slnx --no-restore
 - On ARM64, HOBL points `DOTNET_INSTALL_DIR` at the system dotnet to avoid pulling an
   x64-only legacy runtime. If `dotnet restore` complains about an old runtime, set
   `$env:DOTNET_INSTALL_DIR="C:\Program Files\dotnet"`.
+- HOBL sets `InstallBrowsersForPlaywright=false` so the build does not provision Playwright
+  browsers (the upstream default after microsoft/aspire#22815; v17.0.0 still enables it on
+  local Windows builds).
 - Aspire restores only from Microsoft/dnceng NuGet feeds. Default: 4 loops.
