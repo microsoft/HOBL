@@ -20,6 +20,7 @@ def run():
     return
 
 def run_user_only():
+    import_run_user_only('scenarios\\windows\\_library\\Teams\\teams_collect_logs')
     import_run_user_only('scenarios\\windows\\_library\\Teams\\teams_setup')
     import_run_user_only('scenarios\\windows\\_library\\Teams\\teams_teardown')
     import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\diagnostics_disable')
@@ -38,7 +39,7 @@ def run_user_only():
     import_run_user_only('scenarios\\windows\\_library\\web\\web_check')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_close_tabs')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_kill')
-    import_run_user_only('scenarios\\windows\\_library\\web\\web_run_12')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_setup')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_switchto')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\ec_web_run')
     return

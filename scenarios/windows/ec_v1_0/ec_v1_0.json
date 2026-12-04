@@ -240,7 +240,27 @@
                         "id": "19V8920",
                         "name": "[teams:number_of_bots]",
                         "type": "Set",
-                        "value": "9"
+                        "value": "4"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Teams call length in seconds from the start of the run phase; with setup and leave, keeps bot time under 10 minutes",
+                        "enabled": true,
+                        "id": "1Y538H8",
+                        "name": "[teams:duration]",
+                        "type": "Set",
+                        "value": "330"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Set to 1 when the Teams call ends during the run at [teams:duration]",
+                        "enabled": true,
+                        "id": "1Y538H1",
+                        "name": "[ec_v1_0:teams_call_ended]",
+                        "type": "Set",
+                        "value": "0"
                     },
                     {
                         "children": [],
@@ -401,7 +421,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "19K57MP",
-                "include_path": "scenarios\\windows\\_library\\web\\web_run_12",
+                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\ec_web_run",
                 "params": [
                     {
                         "name": "[load_only]",
@@ -1027,13 +1047,66 @@
             {
                 "children": [
                     {
-                        "children": [],
-                        "delay": "0",
+                        "children": [
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "19K8C22",
+                                "include_path": "scenarios\\windows\\_library\\Teams\\teams_teardown",
+                                "type": "Include"
+                            }
+                        ],
                         "description": "",
                         "enabled": true,
-                        "id": "19K8C22",
-                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_teardown",
-                        "type": "Include"
+                        "eval_method": "!=",
+                        "id": "1Y538H2",
+                        "left_term": "[ec_v1_0:teams_call_ended]",
+                        "right_term": "1",
+                        "type": "If"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [],
+                                        "delay": "0",
+                                        "description": "",
+                                        "enabled": true,
+                                        "id": "1Y538H3",
+                                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_collect_logs",
+                                        "type": "Include"
+                                    }
+                                ],
+                                "description": "",
+                                "enabled": true,
+                                "eval_method": "==",
+                                "id": "1Y538H4",
+                                "left_term": "[teams:collect_MSTeams_Logs]",
+                                "right_term": "1",
+                                "type": "If"
+                            },
+                            {
+                                "children": [],
+                                "description": "",
+                                "enabled": true,
+                                "id": "1Y538H5",
+                                "type": "End If"
+                            }
+                        ],
+                        "description": "",
+                        "enabled": true,
+                        "id": "1Y538H6",
+                        "type": "Else"
+                    },
+                    {
+                        "children": [],
+                        "description": "",
+                        "enabled": true,
+                        "id": "1Y538H7",
+                        "type": "End If"
                     }
                 ],
                 "description": "",
