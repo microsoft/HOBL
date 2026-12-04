@@ -17,12 +17,21 @@ def stage_resources(scenario, windows):
     source = common.parents[1] / ('windows' if windows else 'macos') / module / scenario.resources
     files = ([module + '_prep.ps1', module + '_run.ps1', module + '_env.ps1', 'Get-OpenCvWorkspace.ps1',
               '.vsconfig_arm64', '.vsconfig_x64'] if windows else [module + '_prep.sh', module + '_run.sh'])
-    configs = ['prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake']
+    configs = ['prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake',
+               'openexr-dependency.cmake']
     if windows:
         configs.extend(('webp-clang-cl.cmake', 'arm64-clang-cl.cmake', 'aligned-arm64-world.cmake'))
     for folder, names in ((source, files), (common, configs)):
         for name in names:
             scenario._upload(str(folder / name), target, check_modified=False)
+    slash = '\\' if windows else '/'
+    hooks = target + slash + 'aligned-hooks'
+    scenario._remote_make_dir(hooks)
+    scenario._upload(str(common / 'aligned-hooks' / 'PRE_FINALIZE.cmake'), hooks, check_modified=False)
+    if windows:
+        app_dir = hooks + slash + 'version'
+        scenario._remote_make_dir(app_dir)
+        scenario._upload(str(common / 'aligned-hooks' / 'version' / 'CMakeLists.txt'), app_dir, check_modified=False)
     return target
 
 

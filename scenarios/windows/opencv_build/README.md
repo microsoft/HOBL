@@ -103,6 +103,25 @@ HAL; otherwise ARM64 builds can select different third-party kernels even with
 the same module list. They also disable SDK discovery for the **OpenCL interop
 example**: `WITH_OPENCL=OFF` alone does not stop that sample from finding an
 installed SDK (including Apple's framework). Other examples remain enabled.
+Both platforms build the OpenEXR image codec against the same external OpenEXR
+release (3.5.2). Before configuring OpenCV, setup downloads a pinned vcpkg checkout
+and prepares a static OpenEXR package for the selected architecture under
+`opencv_build_work/deps`. The first setup needs network access, Git, the native
+C++ build tools and disk space for the dependencies. Subsequent setups on that
+workspace reuse the installation. Only the OpenCV build is timed; the dependency
+build, OpenCV clean and Windows install are outside that interval.
+
+Both platforms also build the Orbbec depth-camera backend. Windows uses the
+Windows SDK's Media Foundation transport; macOS uses the Orbbec SDK selected
+and checksum-verified by the pinned OpenCV source. Its first setup needs network
+access to that package as well. This enables the same camera feature, not the
+same transport source files. A camera is not needed to build or check the version
+program. A missing required codec or camera backend fails setup before timing.
+
+Only the portable `opencv_version` app is selected on both platforms. On
+Windows the aligned recipe builds it from OpenCV's own source and app helper,
+without generating or installing the additional `opencv_version_win32` executable.
+The historical Windows recipe keeps the upstream version targets.
 The selected OpenCV revision and enabled modules
 determine the actual example targets; check `targets.txt` before comparing times.
 Both platforms pass a logical-CPU-count parallel job limit to CMake, not a count of busy cores.
@@ -143,9 +162,9 @@ order of same-machine A/B runs and include repeated baseline A/A jobs.
 `toolchains.json` identifies the actual C/C++ compilers and versions;
 `configuration.txt` records the generator, build tool/version and job limit.
 The host CSV includes a `workload_id` over the module and target inventories.
-Different values mean the **inventories differ**. Inspect the types: OpenCV
-adds the `opencv_version_win32` executable on Windows, but an extra CMake
-object-library target does not necessarily mean more source files were compiled.
+Different values mean the **inventories differ**. An extra executable is
+additional work, but an extra CMake object-library target does not necessarily
+mean more source files were compiled.
 For example, [OpenCV 4.10.0's CPU dispatch rules](https://github.com/opencv/opencv/blob/71d3237a093b60a27601c20e9ee6c3e52154e8b1/cmake/OpenCVCompilerOptimizations.cmake#L786-L819)
 use object libraries for Visual Studio and can attach flags to individual
 files for Ninja. Inspect the compiled sources and dispatch settings before
@@ -175,8 +194,8 @@ Review changes to the timing method when comparing different host versions.
 It compares enabled modules, Release
 targets and compiled source paths **with their target, language and occurrence
 count**. It distinguishes sources moving between targets from sources absent
-on one side. The Windows-only `opencv_version_win32` executable is additional
-work, not an automatic exception.
+on one side. When comparing older archives, a Windows-only
+`opencv_version_win32` is reported as additional work, not waived.
 
 Two files in each complete `aligned_workload` group explain what CMake configured
 and what the completed build left on disk:

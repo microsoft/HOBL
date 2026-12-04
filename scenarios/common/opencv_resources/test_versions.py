@@ -20,6 +20,67 @@ from .versions import prepared_group, selected_versions
 
 class VersionTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
+    def test_aligned_features_require_both_backends_and_one_version_app(self):
+        resources = Path(__file__).parent.resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'options.cmake').write_text('set(CMAKE_HOST_WIN32 "${WIN}")\nset(CMAKE_HOST_APPLE "${MAC}")\n'
+                                               'include("${RECIPE}")\nlist(JOIN options "\\n" args)\nmessage("${args}")\n')
+            (src / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.24)
+project(OpenCV NONE)
+set(WIN32 "${WIN}")
+set(OpenCV_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+function(ocv_add_application target)
+  add_custom_target(${target})
+endfunction()
+if(WITH_OPENEXR AND NOT DROP_EXR)
+  set(HAVE_OPENEXR YES)
+  add_library(OpenEXR::OpenEXR INTERFACE IMPORTED)
+endif()
+if(WITH_OBSENSOR AND NOT DROP_CAMERA)
+  add_library(ocv.3rdparty.obsensor INTERFACE)
+  if(OBSENSOR_USE_ORBBEC_SDK)
+    set(transport HAVE_OBSENSOR_ORBBEC_SDK)
+  else()
+    set(transport HAVE_OBSENSOR_MSMF)
+  endif()
+  target_compile_definitions(ocv.3rdparty.obsensor INTERFACE HAVE_OBSENSOR ${transport})
+endif()
+if(NOT DEFINED BUILD_APPS_LIST OR "version" IN_LIST BUILD_APPS_LIST)
+  ocv_add_application(opencv_version)
+  if(WIN32)
+    ocv_add_application(opencv_version_win32)
+  endif()
+endif()
+if(OPENCV_CMAKE_HOOKS_DIR)
+  include("${OPENCV_CMAKE_HOOKS_DIR}/PRE_FINALIZE.cmake")
+endif()
+foreach(t opencv_version opencv_version_win32)
+  if(TARGET ${t})
+    file(APPEND "${CMAKE_BINARY_DIR}/products" "${t}\\n")
+  endif()
+endforeach()
+''')
+            for win, config, missing in ((True, 'aligned_workload', ''), (False, 'aligned_workload', ''),
+                                         (True, 'legacy', ''), (True, 'aligned_workload', 'EXR'),
+                                         (False, 'aligned_workload', 'CAMERA')):
+                with self.subTest(win=win, config=config, missing=missing):
+                    build = src / f'{win}-{config}-{missing}'
+                    options = subprocess.run(['cmake', f'-DRECIPE={resources / "recipes.cmake"}', f'-DBUILD_CONFIG={config}',
+                                              f'-DWIN={int(win)}', f'-DMAC={int(not win)}', '-P', str(src / 'options.cmake')],
+                                             check=True, capture_output=True, text=True)
+                    args = [f'-DDROP_{missing}=ON'] if missing else []
+                    result = subprocess.run(['cmake', '-S', str(src), '-B', str(build), f'-DWIN={int(win)}',
+                                             *options.stderr.splitlines(), *args], capture_output=True, text=True)
+                    if missing:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn('OpenEXR 3 codec' if missing == 'EXR' else 'Orbbec video backend', result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual((build / 'products').read_text().splitlines(),
+                                         ['opencv_version', 'opencv_version_win32'] if config == 'legacy' else ['opencv_version'])
+
+    @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
     def test_aligned_recipe_with_an_available_sdk(self):
         recipe = Path(__file__).with_name('recipes.cmake').resolve()
         with tempfile.TemporaryDirectory() as tmp:
@@ -107,6 +168,9 @@ cmake_language(DEFER CALL record_options)
             resources.mkdir(parents=True)
             for f in Path(__file__).parent.glob('*.cmake'):
                 shutil.copyfile(f, resources / f.name)
+            # The replay fixture stays offline and exercises the controller, not dependency installation.
+            (resources / 'openexr-dependency.cmake').write_text(
+                'function(hobl_prepare_openexr output)\n  set(${output} "${WORK_ROOT}/fixture-prefix" PARENT_SCOPE)\nendfunction()\n')
             scenario = Path(__file__).resolve().parents[2] / ('windows' if win else 'macos') / module
             shutil.copytree(scenario / resources.name, resources, dirs_exist_ok=True)
             url = 'https://github.com/opencv/opencv.git'
