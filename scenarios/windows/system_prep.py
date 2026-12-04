@@ -20,6 +20,7 @@ class SystemPrep(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]
     Params.setDefault(module, "hibernate_enabled", "1", desc="Enables or disables hibernation on the device", valOptions=["0", "1"])
     Params.setDefault(module, "telemetry_enabled", "0", desc="Enables or disables the gathering of optional diagnostic data in the OS", valOptions=["0", "1"])
+    Params.setDefault(module, "surface_diag_service_enable", "0", desc="Enables and starts (1) or disables and stops (0) the Surface Diagnostic Service (SurfaceDiagDataV2), if installed", valOptions=["0", "1"])
     # Params.setDefault(module, "hdr_enabled", "", desc="Enables or disables HDR on the device (if supported by the device)", valOptions=["0", "1"])
     Params.setDefault(module, "theme", "current", desc="Change the Windows theme", valOptions=["current", "light", "dark"])
     Params.setDefault(module, 'wallpaper', 'ColorChecker3000x2000.png', desc="Sets the device's background image.  Uses image files stored in the %SYSTEMDRIVE%\hobl_bin\DesktopImages folder")
@@ -36,6 +37,7 @@ class SystemPrep(core.app_scenario.Scenario):
         self.wallpaper = Params.get(self.module, 'wallpaper')
         self.hibernate_enabled = int(Params.get(self.module, 'hibernate_enabled'))
         self.telemetry_enabled = Params.get(self.module, 'telemetry_enabled')
+        self.surface_diag_service_enable = Params.get(self.module, 'surface_diag_service_enable')
         self.theme = Params.get(self.module, 'theme')
         self.dut_architecture = Params.get('global', 'dut_architecture')
         self.final_reboot = Params.get(self.module, 'final_reboot')
@@ -135,6 +137,13 @@ class SystemPrep(core.app_scenario.Scenario):
             self._call(["cmd.exe", '/C reg add "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack\\TestHooks" /v SkipTelemetryServiceRules /t REG_DWORD /d 1 /f > null 2>&1'])   
             self._call(["cmd.exe", '/C reg add "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack\\TestHooks" /v SkipDownloadedSettings /t REG_DWORD /d 1 /f > null 2>&1'])   
 
+
+        if self.surface_diag_service_enable == "1":
+            self._call(["cmd.exe", '/C sc.exe start SurfaceDiagDataV2'], expected_exit_code="")
+            self._call(["cmd.exe", '/C sc.exe config SurfaceDiagDataV2 start= auto'], expected_exit_code="")
+        else:
+            self._call(["cmd.exe", '/C sc.exe stop SurfaceDiagDataV2'], expected_exit_code="")
+            self._call(["cmd.exe", '/C sc.exe config SurfaceDiagDataV2 start= disabled'], expected_exit_code="")
 
         if self.hibernate_enabled == 1:
             self._call(["cmd.exe", "/C powercfg.exe /H ON"])
