@@ -10,6 +10,5 @@ def run():
     return
 
 def run_user_only():
-    import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_powerpoint_close')
     import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_powerpoint_switchto')
     return
