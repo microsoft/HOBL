@@ -2,9 +2,29 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$OpenCVVersion,
+    [ValidateSet('aligned_workload', 'legacy')][string]$BuildConfig = 'aligned_workload',
+    [ValidateSet('ninja', 'msbuild')][string]$BuildTool = 'ninja',
+    [ValidateSet('clang-cl', 'msvc')][string]$Compiler = 'clang-cl',
+    [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default'
 )
 
+$workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
+if ($OpenCVVersion) {
+    $ErrorActionPreference = 'Stop'
+    $workspace = & $workspaceScript -WorkspaceVolume $WorkspaceVolume -OpenCVVersion $OpenCVVersion
+    . (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $BuildTool -Compiler $Compiler
+    $jobs = if ($BuildConfig -eq 'legacy') { 'default' } else { [Environment]::ProcessorCount }
+    $workRoot = $workspace.root.Replace('\', '/')
+    cmake "-DVERSION_LABEL=$OpenCVVersion" "-DBUILD_CONFIG=$BuildConfig" "-DBUILD_TOOL=$BuildTool" `
+        "-DWORK_ROOT=$workRoot" "-DWORKSPACE_VOLUME=$WorkspaceVolume" `
+        "-DCOMPILER=$Compiler" "-DARCH=$nativeArch" "-DJOBS=$jobs" -P (Join-Path $PSScriptRoot 'prepare.cmake')
+    if ($LASTEXITCODE -ne 0) { throw " ERROR - OpenCV setup failed: $OpenCVVersion/$BuildConfig/$BuildTool/$Compiler/$nativeArch" }
+    exit 0
+}
+
+if ($WorkspaceVolume -ne 'default') { $null = & $workspaceScript -WorkspaceVolume $WorkspaceVolume }
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
 if (-not (Test-Path "$scriptDrive\hobl_data")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_data" -ForegroundColor Red
@@ -93,32 +113,6 @@ function checkWinget {
     }
 }
 
-function checkGitClone {
-    param($code, $repoPath)
-    # Git clone exit codes:
-    # 0 = Success
-    # 128 = Usually means directory already exists or other repository error
-    if ($code -eq 0) {
-        "Git clone succeeded" | log
-    } elseif ($code -eq 128 -and (Test-Path $repoPath)) {
-        "Repository already exists (this is OK)" | log
-    } else {
-        " ERROR - Git clone failed with exit code: $code" | log
-        Exit $code
-    }
-}
-
-function checkSetLocation {
-    param($path)
-    if (Test-Path $path) {
-        Set-Location $path
-        "Changed directory to: $path" | log
-    } else {
-        " ERROR - Directory does not exist: $path" | log
-        Exit 1
-    }
-}
-
 function getVSVersion {
     param([string]$product)
     
@@ -132,20 +126,16 @@ function getVSVersion {
         }
     }
     
-    try {
-        $productFilter = if ($product -eq "BuildTools") { "Microsoft.VisualStudio.Product.BuildTools" } else { "Microsoft.VisualStudio.Product.Community" }
-        $instances = & $vswhere -products $productFilter -format json | ConvertFrom-Json
-        
-        if ($instances) {
-            $instance = $instances | Select-Object -First 1
-            return @{
-                Version = $instance.installationVersion
-                DisplayName = $instance.displayName
-                Path = $instance.installationPath
-            }
+    $productFilter = "Microsoft.VisualStudio.Product.$product"
+    $output = & $vswhere -latest -products $productFilter -version '[17.0,18.0)' -format json
+    if ($LASTEXITCODE -ne 0) { throw "VS 2022 discovery failed for $product (vswhere exit $LASTEXITCODE)." }
+    $instance = $output | ConvertFrom-Json -ErrorAction Stop | Select-Object -First 1
+    if ($instance) {
+        return @{
+            Version = $instance.installationVersion
+            DisplayName = $instance.displayName
+            Path = $instance.installationPath
         }
-    } catch {
-        return $null
     }
     
     return $null
@@ -470,6 +460,9 @@ if (-not (installVisualStudio)) {
 "Checking Visual Studio version after installation..." | log
 $vsAfter = getVSVersion -product $vsProduct
 if ($vsAfter) {
+    if ($vsBefore -and $vsBefore.Path -ne $vsAfter.Path) {
+        throw "VS setup changed instance: expected '$($vsBefore.Path)', found '$($vsAfter.Path)'."
+    }
     "Current $vsProduct installation:" | log
     "  Version: $($vsAfter.Version)" | log
     "  Display Name: $($vsAfter.DisplayName)" | log
@@ -535,57 +528,8 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 winget install --id KitWare.CMake --version 4.1.1 --source winget --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 
-"Refreshing environment variables after cmake installation..." | log
-$Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-
-"-- Cloning git repo" | log
-checkSetLocation "$scriptDrive\"
-git clone https://github.com/opencv/opencv.git
-checkGitClone $lastexitcode "$scriptDrive\opencv"
-
-"-- Checkout" | log
-checkSetLocation "$scriptDrive\opencv"
-git checkout tags/4.10.0
-check($lastexitcode)
-
-"-- Configure" | log
-New-Item -ItemType Directory -Path "$scriptDrive\opencv\build_msvc" -Force | Out-Null
-checkSetLocation "$scriptDrive\opencv\build_msvc"
-
-# Define CMake arguments as a hashtable
-$cmakeArgs = @(
-    "-S", ".."
-    "-B", "."
-    "-G", "Visual Studio 17 2022"
-    "-DCMAKE_BUILD_TYPE=Release"
-    "-DBUILD_opencv_world=ON"
-    "-DWITH_ITT=OFF"
-    "-DWITH_OPENCL=OFF"
-    "-DWITH_OPENCLAMDBLAS=OFF"
-    "-DWITH_OPENCLAMDFFT=OFF"
-    "-DWITH_OPENCL_D3D11_NV=OFF"
-    "-DWITH_DIRECTML=OFF"
-    "-DWITH_DIRECTX=OFF"
-    "-DWITH_ADE=OFF"
-    "-DWITH_CAROTENE=OFF"
-    "-DBUILD_opencv_python2=OFF"
-    "-DBUILD_opencv_python3=OFF"
-    "-DWITH_PYTHON=OFF"
-    "-DBUILD_opencv_python_bindings_generator=OFF"
-    "-DBUILD_opencv_python_tests=OFF"
-    "-DOPENCV_SKIP_PYTHON_LOADER=ON"
-    "-DOPENCV_PYTHON_SKIP_DETECTION=ON"
-    "-DBUILD_PERF_TESTS=OFF"
-    "-DBUILD_TESTS=OFF"
-    "-DPYTHON_EXECUTABLE="
-    "-DPYTHON3_EXECUTABLE="
-    "-DPYTHON2_EXECUTABLE="
-)
-
-"Running cmake to generate VS Project..." | log
-# Configure OpenCV project
-cmake @cmakeArgs
-check($lastexitcode)
-
+$prepStatus = Join-Path (Split-Path $PSScriptRoot -Parent) 'prep_status'
+$null = New-Item -ItemType Directory -Force -Path $prepStatus -ErrorAction Stop
+Set-Content -LiteralPath (Join-Path $prepStatus 'opencv_build_vs2022.txt') -Value $vsAfter.Path -ErrorAction Stop
 "-- opencv prep completed ($logSuffix version)" | log
 Exit 0

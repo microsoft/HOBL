@@ -2,22 +2,27 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
+    [Parameter(Mandatory)][ValidatePattern('^([45]\.x|[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?|[0-9a-f]{40})$')][string]$OpenCVVersion,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{16}$')][string]$Group,
+    [Parameter(Mandatory)][ValidateSet('warmup', 'measured')][string]$Phase,
+    [Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Loop,
+    [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default',
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o")
 )
 
-$scriptDrive = Split-Path -Qualifier $PSScriptRoot
-
-if (-not (Test-Path "$scriptDrive\hobl_data")) {
-    Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_data" -ForegroundColor Red
-    Exit 1
-}
-if (-not (Test-Path "$scriptDrive\hobl_bin")) {
-    Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_bin" -ForegroundColor Red
+$binDir = Split-Path $PSScriptRoot -Parent
+$dataDir = Join-Path (Split-Path $binDir -Parent) 'hobl_data'
+if (-not (Test-Path -LiteralPath $dataDir -PathType Container)) {
+    Write-Host " ERROR - Required directory not found: $dataDir" -ForegroundColor Red
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\opencv_build_run.log" }
+$ErrorActionPreference = 'Stop'
+$raw = Join-Path $dataDir "opencv_raw\$Group"
+$prefix = "${Phase}_$Loop"
+if (-not $logFile) { $logFile = Join-Path $raw "${prefix}_run.log" }
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -49,23 +54,6 @@ function Write-RunPhaseMarker {
     }
 }
 
-# Determine processor architecture for log file naming
-$osInfo = Get-CimInstance Win32_OperatingSystem
-$arch = $osInfo.OSArchitecture
-$processorArch = $env:PROCESSOR_ARCHITECTURE
-
-if ($arch -eq "64-bit" -and $processorArch -eq "AMD64") {
-    $logSuffix = "x64"
-} elseif ($arch -match "ARM" -or $processorArch -match "ARM") {
-    $logSuffix = "ARM64"
-} else {
-    Write-Host " ERROR - Unsupported architecture: $arch (Processor: $processorArch)" -ForegroundColor Red
-    Exit 1
-}
-
-# Update log file name to include architecture
-$logFile = $logFile -replace "\.log$", "_$($logSuffix.ToLower()).log"
-
 function log {
     [CmdletBinding()] Param([Parameter(ValueFromPipeline)] $msg)
     process {
@@ -78,60 +66,86 @@ function log {
     }
 }
 
-function check {
-    param($code)
-    if ($code -ne 0) {
-        $code = 1
-        " ERROR - Last command failed." | log
-        Exit $code
-    }
-}
-
-function checkCmd {
-    param($code)
-    if ($code -ne "True") {
-        " ERROR - Last command failed." | log
-        Exit 1
-    }
-}
-
-Set-Content -Path $logFile -encoding utf8 "-- opencv_build_run started ($logSuffix version)"
+Set-Content -Path $logFile -encoding utf8 "-- OpenCV $OpenCVVersion at $Commit ($Phase $Loop)"
 Write-RunPhaseMarker "phase.run_prep.start"
 
-$Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-
-# Verify required commands are findable on PATH after refresh.
-# Fail fast with a clear diagnostic instead of a chain of "term not recognized" errors.
-foreach ($cmd in @('cmake')) {
-    $resolved = Get-Command $cmd -ErrorAction SilentlyContinue
-    if (-not $resolved) {
-        " ERROR - Required command '$cmd' not found on PATH after refresh." | log
-        " ERROR - Prep may not have completed, or the RPC service has a stale PATH." | log
-        " ERROR - PATH: $env:Path" | log
-        Exit 1
-    }
-    "Found ${cmd}: $($resolved.Source)" | log
+$config = @{}
+foreach ($line in Get-Content -LiteralPath "$raw\configuration.txt") {
+    $key, $value = $line -split '=', 2
+    $config[$key] = $value
 }
+if (-not $config.vs_instance -or $config.workspace_volume -ne $WorkspaceVolume) {
+    throw "Missing VS instance or mismatched workspace in prepared group $Group. Repeat prep."
+}
+if ([IO.Path]::GetFileName($config.cmake_executable) -ne 'cmake.exe' -or
+    [IO.Path]::GetFileName($config.git_executable) -ne 'git.exe') {
+    throw "Invalid prepared CMake or Git executable for $Group. Repeat prep."
+}
+$compilers = @((Get-Content -LiteralPath "$raw\toolchains.json" -Raw | ConvertFrom-Json).toolchains |
+    Where-Object { $_.language -in 'C','CXX' } | ForEach-Object { $_.compiler.path })
+if ($compilers.Count -ne 2) { throw "Missing prepared C/C++ toolchains for $Group. Repeat prep." }
+$preparedDirs = foreach ($tool in (@($config.cmake_executable, $config.git_executable, $config.builder) + $compilers)) {
+    if (-not $tool -or -not [IO.Path]::IsPathFullyQualified($tool) -or -not (Test-Path -LiteralPath $tool -PathType Leaf)) {
+        throw "Prepared OpenCV tool '$tool' is unavailable for $Group. Repeat prep."
+    }
+    [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($tool))
+}
+$env:Path = (@($preparedDirs | Select-Object -Unique) + $env:Path) -join ';'
+if ($config.compiler -eq 'clang-cl') {
+    # --target controls the objects, not whether the compiler itself runs under emulation.
+    $hostMachine = @{ X64='Amd64'; Arm64='Arm64' }[[Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()]
+    foreach ($path in ($compilers | Select-Object -Unique)) {
+        $stream = [IO.File]::OpenRead($path)
+        try {
+            $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
+            try { $machine = $pe.PEHeaders.CoffHeader.Machine.ToString() }
+            finally { $pe.Dispose() }
+        } finally { $stream.Dispose() }
+        if ($machine -ne $hostMachine) { throw "Non-native clang-cl: this DUT needs $hostMachine, but '$path' is $machine. Repeat prep with native LLVM." }
+    }
+}
+if ($config.build_tool -eq 'msbuild') {
+    $env:VCTargetsPath = $config.vc_targets_path
+    if ($config.compiler -eq 'clang-cl') {
+        $env:LLVMInstallDir = $config.llvm_install_dir
+        $env:LLVMToolsVersion = $config.llvm_tools_version
+    }
+}
+. (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $config.build_tool -Compiler $config.compiler -PreparedInstance $config.vs_instance
+$workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
+$placement = @{ WorkspaceVolume=$WorkspaceVolume; OpenCVVersion=$OpenCVVersion; Group=$Group; CheckCache=$true }
+$workspace = & $workspaceScript @placement
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Clean build files" | log
 
-if (-not (Test-Path "$scriptDrive\opencv\build_msvc")) {
-    " ERROR - build_msvc directory does not exist. Prep script must be run first." | log
+$work = Join-Path $workspace.root $OpenCVVersion
+$build = Join-Path $workspace.root "b-$Group"
+$actual = & $config.git_executable -c core.longpaths=true -C "$work\src" rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0 -or $actual -cne $Commit -or
+    (Get-Content -LiteralPath "$build\.hobl-opencv-commit" -Raw) -cne $Commit) {
+    " ERROR - OpenCV $OpenCVVersion is not prepared at $Commit." | log
     Exit 1
 }
 
-Set-Location "$scriptDrive\opencv\build_msvc"
+Set-Location -LiteralPath $build
+"Building OpenCV $OpenCVVersion at $Commit (loop $Loop)" | log
 # Redirect cmake output to per-phase logs preserved in hobl_data. Without
 # redirection, stdout goes only to the RPC buffer (lost on timeout); inside
 # Measure-Command, stdout is silently discarded entirely.
 $logDir = Split-Path $logFile -Parent
-$cleanLog = "$logDir\opencv_build_clean.log"
-$buildLog = "$logDir\opencv_build_build.log"
-$installLog = "$logDir\opencv_build_install.log"
+$cleanLog = "$logDir\${prefix}_clean.log"
+$buildLog = "$logDir\${prefix}_build.log"
+$installLog = "$logDir\${prefix}_install.log"
 "Clean output: $cleanLog" | log
-cmake --build . --target clean --config Release *> $cleanLog
-check($lastexitcode)
+$parallel = $config.parallel_jobs
+$buildArgs = if ($parallel -eq 'default') { @() } elseif ($parallel -match '^[1-9][0-9]*$') { @('--parallel', $parallel) } else { throw " ERROR - Invalid prepared parallelism: $parallel" }
+function Write-FailedLoop([string]$stage) {
+    "HOBL_OPENCV_LOOP=" + (@{status='failed'; reason="$stage failed; see ${prefix}_$stage.log"; seconds=$buildTime} | ConvertTo-Json -Compress)
+    exit 1
+}
+& $config.cmake_executable --build . --target clean --config Release *> $cleanLog
+if ($LASTEXITCODE -ne 0) { Write-FailedLoop 'clean' }
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Build OpenCV Project" | log
@@ -140,14 +154,14 @@ Write-RunPhaseMarker "phase.run_prep.end"
 Write-RunPhaseMarker "phase.run_build.start"
 
 $buildDuration = Measure-Command {
-    cmake --build . --config Release *> $buildLog
+    & $config.cmake_executable --build . --config Release @buildArgs *> $buildLog
 }
 if ($lastexitcode -ne 0) {
     " ERROR - cmake build failed. See $buildLog for details." | log
-    Exit 1
+    Write-FailedLoop 'build'
 }
 
-$buildTime = [math]::Round($buildDuration.TotalSeconds, 2)
+$buildTime = $buildDuration.TotalSeconds
 $scenarioRuntime = $buildTime
 Write-RunPhaseMarker "phase.run_build.end"
 Write-RunPhaseMarker "phase.run_results.start"
@@ -158,10 +172,10 @@ $time = Get-Date -Format "HH:mm:ss"
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Build OpenCV Install Project" | log
 "Install output: $installLog" | log
-cmake --build . --target INSTALL --config Release *> $installLog
+& $config.cmake_executable --install . --config Release *> $installLog
 if ($lastexitcode -ne 0) {
     " ERROR - cmake INSTALL failed. See $installLog for details." | log
-    Exit 1
+    Write-FailedLoop 'install'
 }
 
 $time = Get-Date -Format "HH:mm:ss"
@@ -170,8 +184,18 @@ $time = Get-Date -Format "HH:mm:ss"
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Confirm build by running opencv_version.exe" | log
-./install/x64/vc17/bin/opencv_version.exe
-check($lastexitcode)
+$versionExe = @(Get-Content -LiteralPath 'install_manifest.txt' -ErrorAction Stop |
+    Where-Object { (Split-Path $_ -Leaf) -eq 'opencv_version.exe' })
+if ($versionExe.Count -ne 1 -or -not (Test-Path -LiteralPath $versionExe[0] -PathType Leaf)) {
+    " ERROR - INSTALL did not produce one opencv_version.exe." | log
+    Write-FailedLoop 'install'
+}
+if ($WorkspaceVolume -ne 'default') {
+    & $workspaceScript @placement -InstalledProgram $versionExe[0] |
+        ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$raw\${prefix}_workspace.json"
+}
+& $versionExe[0] *> "$raw\${prefix}_check.log"
+if ($LASTEXITCODE -ne 0) { Write-FailedLoop 'check' }
 
 # Print metrics summary
 "" | log
@@ -179,22 +203,11 @@ check($lastexitcode)
 "OpenCV Build Metrics Summary" | log
 "========================================" | log
 "Build Time:       ${buildTime}s" | log
-"Architecture:     $logSuffix" | log
+"Architecture:     $nativeArch" | log
 "Scenario Runtime: ${scenarioRuntime}s" | log
 "========================================" | log
 
-# Write metrics CSV file (key,value format - HOBL convention)
-$outputDir = Split-Path $logFile -Parent
-$resultsFile = Join-Path $outputDir "opencv_build_results.csv"
-$traceFile = Join-Path $outputDir "opencv_build_results.trace"
-
-$metricsContent = @(
-    "scenario_runtime,$scenarioRuntime"
-    "build_time,$buildTime"
-    "architecture,$logSuffix"
-)
-$metricsContent | Set-Content $resultsFile -Encoding UTF8
-"Metrics saved to: $resultsFile" | log
+$traceFile = Join-Path $raw 'opencv_build_results.trace'
 
  # create .trace header if not exists
 if (-not (Test-Path $traceFile)) {
@@ -211,7 +224,8 @@ $elapsedTime,$buildTime
 Add-Content -Path $traceFile -Value $traceContent -Encoding UTF8
 
 
-"-- opencv_build_run completed ($logSuffix version)" | log
+"-- opencv_build_run completed ($nativeArch version)" | log
 Write-RunPhaseMarker "phase.run_results.end"
+"HOBL_OPENCV_LOOP=" + (@{status='passed'; seconds=$buildTime} | ConvertTo-Json -Compress)
 
 Exit 0

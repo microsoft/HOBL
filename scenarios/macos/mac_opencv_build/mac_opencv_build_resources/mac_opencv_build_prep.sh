@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/zsh
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
@@ -7,7 +7,21 @@ BIN_DIR="/Users/Shared/hobl_bin"
 export SUDO_ASKPASS=$BIN_DIR/get_password.sh
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_opencv_build_prep.log"
-mkdir -p "$LOG_DIR"
+if [ "$#" -gt 0 ]; then
+    if [ "$#" -ne 4 ]; then echo "Expected version, recipe, build tool and compiler" >&2; exit 1; fi
+    source ~/.zprofile || exit 1
+    export PYENV_VERSION=3.12.10
+    if [ "$2" = legacy ]; then
+        FFMPEG6_PREFIX="$(/opt/homebrew/bin/brew --prefix ffmpeg@6)" || exit 1
+        [ -d "$FFMPEG6_PREFIX/lib/pkgconfig" ] || { echo "Missing ffmpeg@6 pkg-config directory" >&2; exit 1; }
+        export PKG_CONFIG_PATH="$FFMPEG6_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+        pkg-config --modversion libavcodec || exit 1
+    fi
+    mkdir -p "$LOG_DIR" || exit 1
+    jobs=$(sysctl -n hw.ncpu) || exit 1
+    exec cmake "-DVERSION_LABEL=$1" "-DBUILD_CONFIG=$2" "-DBUILD_TOOL=$3" "-DCOMPILER=$4" \
+        "-DARCH=$(uname -m)" "-DJOBS=$jobs" -P "$(dirname "$0")/prepare.cmake"
+fi
 
 log() {
     echo "$1"
@@ -76,21 +90,6 @@ cd $BIN_DIR || {
     exit 1
 }
 
-# Clone repo (or verify it exists)
-log "-- Cloning repo"
-if [ -d "$BIN_DIR/opencv" ]; then
-    log "✓ OpenCV repo already exists"
-    cd $BIN_DIR/opencv
-else
-    git clone https://github.com/opencv/opencv.git
-    check_status "Git clone"
-    cd $BIN_DIR/opencv
-fi
-
-log "-- Checkout version 4.10.0"
-git checkout tags/4.10.0
-check_status "Git checkout 4.10.0"
-
 # Install Brew (or verify it exists at default location)
 log "-- Installing Brew"
 if [ -x /opt/homebrew/bin/brew ]; then
@@ -141,12 +140,11 @@ source ~/.zprofile
 check_command "pyenv" || exit 1
 
 log "-- Installing Python 3.12.10"
-pyenv install 3.12.10 -f
+pyenv install -s 3.12.10
 check_status "Python 3.12.10 installation"
 
 log "-- Setting Python version"
-pyenv global 3.12.10
-check_status "Setting Python global version"
+export PYENV_VERSION=3.12.10
 
 # Verify Python version
 PYTHON_VERSION=$(python --version 2>&1 | awk '{print $2}')
@@ -158,61 +156,9 @@ fi
 log "✓ Python version confirmed: $PYTHON_VERSION"
 
 log "-- Installing CMake and FFmpeg 6"
-brew install cmake ffmpeg@6
-check_status "CMake and FFmpeg 6 installation"
+brew install cmake ninja ffmpeg@6
+check_status "CMake, Ninja and FFmpeg 6 installation"
 check_command "cmake" || exit 1
-
-# OpenCV 4.10.0 is compatible with the FFmpeg 6 API surface. Windows uses the
-# FFmpeg revision pinned by OpenCV's 4.10 packaging; on macOS Homebrew's rolling
-# `ffmpeg` formula can advance to 7.x, which breaks OpenCV 4.10 videoio compile
-# with removed APIs like `avcodec_close`. Prefer the keg-only ffmpeg@6 formula
-# explicitly so mac stays aligned with the Windows workload.
-FFMPEG6_PREFIX="$(/opt/homebrew/bin/brew --prefix ffmpeg@6 2>/dev/null)"
-if [ -z "$FFMPEG6_PREFIX" ] || [ ! -d "$FFMPEG6_PREFIX" ]; then
-    log " ERROR - ffmpeg@6 prefix could not be resolved"
-    exit 1
-fi
-export PKG_CONFIG_PATH="$FFMPEG6_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
-log "✓ Using ffmpeg@6 from: $FFMPEG6_PREFIX"
-FFMPEG_VERSION=$(PKG_CONFIG_PATH="$PKG_CONFIG_PATH" pkg-config --modversion libavcodec 2>/dev/null)
-if [ -z "$FFMPEG_VERSION" ]; then
-    log " ERROR - pkg-config could not resolve libavcodec from ffmpeg@6"
-    exit 1
-fi
-log "✓ libavcodec version resolved via pkg-config: $FFMPEG_VERSION"
-
-log "-- Creating build directory"
-# Force a clean CMake configuration. A stale CMakeCache.txt from a previous prep
-# (e.g. one generated before ffmpeg@6 pinning) caches the resolved FFmpeg paths,
-# so re-running cmake silently keeps the old ffmpeg (8.x) and breaks the
-# OpenCV 4.10 videoio compile with removed APIs like avcodec_close and
-# av_stream_get_side_data. Removing the build dir guarantees ffmpeg@6 is picked
-# up fresh via PKG_CONFIG_PATH below.
-rm -rf $BIN_DIR/build_opencv
-mkdir -p $BIN_DIR/build_opencv
-cd $BIN_DIR/build_opencv || {
-    log " ERROR - Failed to change to build_opencv directory"
-    exit 1
-}
-
-log "-- Configuring cmake"
-cmake \
--DCMAKE_BUILD_TYPE=Release \
--DBUILD_EXAMPLES=ON \
--DWITH_PYTHON=OFF \
--DBUILD_opencv_python2=OFF \
--DBUILD_opencv_python3=OFF \
--DBUILD_opencv_python_bindings_generator=OFF \
--DBUILD_opencv_python_tests=OFF \
--DOPENCV_SKIP_PYTHON_LOADER=ON \
--DOPENCV_PYTHON_SKIP_DETECTION=ON \
--DBUILD_PERF_TESTS=OFF \
--DBUILD_TESTS=OFF \
--DPYTHON_EXECUTABLE= \
--DPYTHON3_EXECUTABLE= \
--DPYTHON2_EXECUTABLE= \
-../opencv
-check_status "CMake configuration"
 
 log ""
 log "✓ All checks passed"
