@@ -50,9 +50,10 @@ function log {
 
 Set-Content -Path $logFile -encoding utf8 "-- net_aspire teardown started ($logSuffix version)"
 
-if (Test-Path "$scriptDrive\aspire") {
+$aspireDir = "$scriptDrive\aspire_v17"
+if (Test-Path $aspireDir) {
     "-- Cleaning Aspire build artifacts" | log
-    Set-Location $scriptDrive\aspire
+    Set-Location $aspireDir
     dotnet clean Aspire.slnx 2>&1 | Out-Null
     "   Clean completed" | log
 } else {

@@ -75,7 +75,7 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_run.log" }
 $metricsFile = "$scriptDrive\hobl_data\net_aspire_results.csv"
 $traceFile = "$scriptDrive\hobl_data\net_aspire_results.trace"
-$aspireDir = "$scriptDrive\aspire"
+$aspireDir = "$scriptDrive\aspire_v17"
 
 # Ensure log directory exists
 $logDir = Split-Path $logFile -Parent
@@ -123,12 +123,12 @@ if (-not (Test-Path ".\Aspire.slnx")) {
 #
 # The Aspire repo uses Microsoft's Arcade SDK, which includes an MSBuild task called
 # InstallDotNetCore. This task runs DURING the build (not before it) and downloads
-# additional .NET runtimes into a local .dotnet directory (e.g. C:\aspire\.dotnet\).
+# additional .NET runtimes into a local .dotnet directory (e.g. C:\aspire_v17\.dotnet\).
 # The problem: those downloaded runtimes are x64-only, which causes hostpolicy.dll
 # load failures (HRESULT 0x800700C1 = bad image format) on ARM64 hosts.
 #
 # Setting DOTNET_INSTALL_DIR tells the Arcade SDK "the .NET install lives here" —
-# so instead of creating C:\aspire\.dotnet\ with x64 binaries, it points at
+# so instead of creating C:\aspire_v17\.dotnet\ with x64 binaries, it points at
 # C:\Program Files\dotnet where the correct ARM64 SDK and runtimes were installed
 # during prep. The Arcade bootstrap sees the runtimes already exist and skips the
 # x64 download entirely.
@@ -151,6 +151,12 @@ dotnet --list-sdks 2>&1 | ForEach-Object { "   $_" | log }
 # Increase Playwright browser download timeout (default is too short for slow CDN)
 $env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT = "300000"
 "-- Set PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000 (5 minutes)" | log
+
+# Aspire v17.0.0 installs Playwright browsers after compiling four test projects on local
+# Windows builds. Upstream made this opt-in (microsoft/aspire#22815, after v17.0.0); MSBuild
+# reads environment variables as properties, so this applies the same behavior.
+$env:InstallBrowsersForPlaywright = "false"
+"-- Set InstallBrowsersForPlaywright=false (matches microsoft/aspire#22815)" | log
 
 # ============================================================================
 # Clean phase (not timed)

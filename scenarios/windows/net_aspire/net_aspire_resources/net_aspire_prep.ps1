@@ -16,6 +16,12 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 }
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_prep.log" }
 
+# Aspire v17 lives in its own directory so it never overwrites the v9.4.2 checkout
+# (<drive>\aspire) used by older prep_versions of this scenario.
+$aspireTag = "v17.0.0"
+$aspireDir = "$scriptDrive\aspire_v17"
+$dotnetSdkVersion = "11.0.100"
+
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Determine processor architecture and set appropriate variables
@@ -128,16 +134,16 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
-"-- Installing .NET SDK 10.0 - 10.0.100-preview.5.25277.114 same version that's in restore.cmd" | log
-winget install --id Microsoft.DotNet.SDK.Preview --source winget --version 10.0.100-preview.5.25277.114 --accept-source-agreements --accept-package-agreements
+"-- Installing .NET SDK $dotnetSdkVersion - same version that's in Aspire $aspireTag global.json" | log
+winget install --id Microsoft.DotNet.SDK.11 --source winget --version $dotnetSdkVersion --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 # -------------------------------------------------------------------
-# Install .NET 8.0 SDK
+# Install .NET 10.0 SDK (provides the net10.0 runtimes Aspire $aspireTag also targets)
 # -------------------------------------------------------------------
-"-- Installing .NET 8.0 SDK" | log
-winget install --id Microsoft.DotNet.SDK.8 --source winget --accept-source-agreements --accept-package-agreements
+"-- Installing .NET 10.0 SDK" | log
+winget install --id Microsoft.DotNet.SDK.10 --source winget --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
@@ -180,15 +186,23 @@ check($lastexitcode)
 # -------------------------------------------------------------------
 # Clone and checkout Aspire repo
 # -------------------------------------------------------------------
-"-- Cloning dotnet/aspire repository" | log
+"-- Cloning dotnet/aspire repository to $aspireDir" | log
 Set-Location $scriptDrive\
-git clone https://github.com/dotnet/aspire.git
-checkGitClone $lastexitcode "$scriptDrive\aspire"
+git clone https://github.com/dotnet/aspire.git $aspireDir
+checkGitClone $lastexitcode $aspireDir
 
-"-- Checking out tag v9.4.2" | log
-checkSetLocation "$scriptDrive\aspire"
-git checkout v9.4.2
+"-- Checking out tag $aspireTag" | log
+checkSetLocation $aspireDir
+git checkout $aspireTag
 check($lastexitcode)
+
+# global.json pins the SDK; confirm the one we installed is the one selected.
+$activeSdkVersion = (dotnet --version 2>&1 | Out-String).Trim()
+if ($activeSdkVersion -ne $dotnetSdkVersion) {
+    " ERROR - Expected .NET SDK $dotnetSdkVersion in $aspireDir, but dotnet selected '$activeSdkVersion'." | log
+    Exit 1
+}
+"-- Aspire SDK version: $activeSdkVersion" | log
 
 # -------------------------------------------------------------------
 # ARM64 workaround: remove incompatible .NET Core 2.0.9 runtime
@@ -224,6 +238,10 @@ $env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
 # -------------------------------------------------------------------
 $env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT = "300000"
 "-- Set PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000 (5 minutes)" | log
+
+# Skip Playwright browser provisioning (opt-in upstream since microsoft/aspire#22815).
+$env:InstallBrowsersForPlaywright = "false"
+"-- Set InstallBrowsersForPlaywright=false (matches microsoft/aspire#22815)" | log
 
 # -------------------------------------------------------------------
 # Initial restore (so run iterations only need build)
