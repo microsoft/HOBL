@@ -1,0 +1,126 @@
+[
+    {
+        "author": "",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-11-18",
+        "description": "Ends the background Teams call once [teams:duration] seconds of the run phase have elapsed; Teams stays running and idle.",
+        "enabled": true,
+        "id": "1Y538F9",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Decide whether to end the Teams call now",
+        "enabled": true,
+        "file_name": [
+            "code_1Y538F8.py"
+        ],
+        "id": "1Y538F8",
+        "type": "Code"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0.5",
+                "description": "Refresh the taskbar capture used by teams_switch_to; the setup capture can predate the Teams icon",
+                "enabled": true,
+                "file_name": [
+                    "image_TYH95X.png"
+                ],
+                "h": "0.100",
+                "id": "TYH95X",
+                "recapture": true,
+                "type": "Capture",
+                "w": "1.000",
+                "x": "0.000",
+                "y": "0.900"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1Y538FA",
+                "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "Leave the call but keep Teams running",
+                "enabled": true,
+                "id": "1Y538FC",
+                "include_path": "scenarios\\windows\\_library\\Teams\\teams_leave_meeting",
+                "params": [
+                    {
+                        "name": "[teams:close_teams_after_leave]",
+                        "val_options": "0,1",
+                        "value": "0"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0.0",
+                "description": "Tells ec_v1_0 teardown the call already ended",
+                "enabled": true,
+                "id": "1Y538FE",
+                "name": "[ec_v1_0:teams_call_ended]",
+                "type": "Set",
+                "value": "1"
+            },
+            {
+                "children": [],
+                "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"(New-Object -ComObject Shell.Application).MinimizeAll()\"",
+                "delay": "5",
+                "description": "Minimize all so the Edge taskbar click restores Edge",
+                "enabled": true,
+                "id": "1Y538FF",
+                "type": "Command"
+            },
+            {
+                "children": [],
+                "delay": "0.5",
+                "description": "Refresh the taskbar capture with no app in the foreground so the Edge icon matches its normal state",
+                "enabled": true,
+                "file_name": [
+                    "image_TYH95X.png"
+                ],
+                "h": "0.100",
+                "id": "TYH95X",
+                "recapture": true,
+                "type": "Capture",
+                "w": "1.000",
+                "x": "0.000",
+                "y": "0.900"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1Y538FH",
+                "include_path": "scenarios\\windows\\_library\\web\\web_switchto",
+                "type": "Include"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "eval_method": "==",
+        "id": "1Y538FJ",
+        "left_term": "[ec_v1_0:teams_end_call_now]",
+        "right_term": "1",
+        "type": "If"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "1Y538FK",
+        "type": "End If"
+    }
+]
