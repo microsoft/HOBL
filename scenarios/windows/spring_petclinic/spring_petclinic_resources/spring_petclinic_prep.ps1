@@ -2,7 +2,11 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [ValidatePattern('^[A-Za-z]$')][string]$workspaceDrive = 'E',
+    [string]$expectedVolumeId,
+    [ValidateSet('NTFS','ReFS')][string]$expectedFileSystem,
+    [ValidatePattern('^[A-Za-z0-9_-]+\.ready$')][string]$prepReceipt
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -47,6 +51,7 @@ function checkCmd {
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- spring_petclinic prep started"
+. "$PSScriptRoot\spring_petclinic_volume.ps1"
 
 # --- Remove the msstore source before any winget install so a broken pinned
 # certificate on that source cannot fail the command (winget 0x8a15005e /
@@ -60,38 +65,20 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
-"-- Installing OpenJDK 25" | log
-winget install --id Microsoft.OpenJDK.25 --source winget --version 25.0.0.36 --accept-source-agreements --accept-package-agreements
-
 "-- Installing git" | log
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 "-- Setting up Java 25 environment" | log
-# Find the Microsoft JDK installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
-
-if (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
-    }
+$root = Set-PetClinicVolume $workspaceDrive -Prep -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
+if ($prepReceipt) {
+    $receiptPath = Join-Path $root $prepReceipt
+    if (Test-Path -LiteralPath $receiptPath) { Remove-Item -LiteralPath $receiptPath -ErrorAction Stop }
 }
-
-if ($javaHome -and (Test-Path $javaHome)) {
-    $Env:JAVA_HOME = $javaHome
-    "Set JAVA_HOME to: $javaHome" | log
-} else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
-    Exit 1
-}
-
-# Refresh PATH to include new Java
-$Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
-"Updated PATH to prioritize Java 25" | log
+$workspace = "$root\spring-petclinic"
+$repo = "$root\m2\repository"
+. "$PSScriptRoot\petclinic_jdk.ps1"
+Use-PetClinicJdk $root -Install
 
 # Verify Java version
 "-- Verifying Java version" | log
@@ -101,12 +88,12 @@ java -version 2>&1 | log
 $javaExe = "$Env:JAVA_HOME\bin\java.exe"
 if (Test-Path $javaExe) {
     try {
-        # Remove existing Java firewall rules to avoid conflicts
-        Get-NetFirewallRule -DisplayName "*OpenJDK Platform binary*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        $rule = "HOBL PetClinic $workspaceDrive OpenJDK"
+        Get-NetFirewallRule -DisplayName "$rule (Inbound *)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
         
         # Add firewall rules for Java on both private and public networks
-        New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
-        New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
+        New-NetFirewallRule -DisplayName "$rule (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
+        New-NetFirewallRule -DisplayName "$rule (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
 
         "Added Windows Firewall rules for Java (TCP and UDP inbound) on private and public networks" | log
     } catch {
@@ -117,28 +104,28 @@ if (Test-Path $javaExe) {
 }
 
 "-- Cloning git repo" | log
-Set-Location "$scriptDrive\"
-git clone https://github.com/spring-projects/spring-petclinic.git
+if (!(Test-Path -LiteralPath $workspace)) {
+    git clone https://github.com/spring-projects/spring-petclinic.git $workspace
+    check($LASTEXITCODE)
+}
+Set-Location -LiteralPath $workspace -ErrorAction Stop
 "-- Checking out a specific version of spring pet clinic to ensure consistent version" | log
 git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
+check($LASTEXITCODE)
 
 "-- Setting up Maven local repository" | log
-if (Test-Path "$scriptDrive\temp\m2-spring-petclinic") {
-    Remove-Item -Path "$scriptDrive\temp\m2-spring-petclinic" -Recurse -Force
-    "Removed existing Maven repository" | log
-}
-mkdir "$scriptDrive\temp\m2-spring-petclinic"
-"Created fresh Maven repository directory" | log
+New-Item -ItemType Directory -Force -Path $repo -ErrorAction Stop | Out-Null
+"Using Maven repository: $repo" | log
 
 "-- Verify repo" | log
-Set-Location "$scriptDrive\spring-petclinic"
 "-- Warming Maven cache online" | log
-.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" "-DskipTests" dependency:go-offline
+.\mvnw.cmd "-Dmaven.repo.local=$repo" "-DskipTests" dependency:go-offline
 check($LASTEXITCODE)
 
 "-- Verifying repo online" | log
-.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" clean verify
+.\mvnw.cmd "-Dmaven.repo.local=$repo" clean verify
 check($LASTEXITCODE)
 
 "-- spring_petclinic prep completed" | log
+if ($prepReceipt) { New-Item -ItemType File -Path $receiptPath -ErrorAction Stop | Out-Null }
 Exit 0
