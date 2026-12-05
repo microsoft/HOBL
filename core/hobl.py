@@ -483,17 +483,12 @@ def prep_check(test_name):
 
 
 def write_desktop_ini(path, status):
-    output = host_call(r"cmd /C utilities\open_source\UpdateIcon\UpdateIcon.exe " + path + " " + status)
+    output = host_call(r"cmd /C utilities\open_source\UpdateIcon\bin\Release\net10.0\UpdateIcon.exe " + path + " " + status)
     if output == "0":
         return
     else:
-        # Most likely failure of UpdateIcon is that .net runtime is not installed, so install it.
-        print ("Installing dotnet runtime")
-        host_call(r"cmd /C setup\src\dotnet-runtime-6.0.7-win-x86.exe /quiet")
-        time.sleep(15)
-        # Then try again
-        host_call(r"cmd /C utilities\open_source\UpdateIcon\UpdateIcon.exe " + path + " " + status)
-
+        # Most likely failure of UpdateIcon is that expected .net runtime is not installed.
+        print (" ERROR - Execution of UpdateIcon failed.  Most likely due to missing expected .net runtime.")
 
 def get_test_module(test_name, ext_paths=[]):
     parent_modules = get_parent_modules(["scenarios"], ext_paths=ext_paths)
