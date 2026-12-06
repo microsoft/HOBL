@@ -22,7 +22,7 @@ class LvpPrep(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]
     # Set default parameters
     Params.setDefault(module, 'video_file', 'ToS-4k-1920.mov')
-    Params.setDefault(module, 'video_url', 'http://ftp.nluug.nl/pub/graphics/blender/demo/movies/ToS/ToS-4k-1920.mov')
+    Params.setDefault(module, 'video_url', 'http://ftp.nluug.nl/pub/graphics/blender/demo/movies/ToS/ToS-4k-1920.mov.zip')
     # default time to wait for application to populate its video library
     Params.setDefault(module, 'duration', '15')  # Seconds
 

@@ -2105,8 +2105,8 @@ class Scenario(unittest.TestCase):
 
 
     ''' Checks specified artifact package exists in specified path on host, if not download to specified path '''
-    def _check_and_download(self, name, path, url=""):
-        target = path + "\\" + name
+    def _check_and_download(self, name, path, url="", target_is_dir=False):
+        target = os.path.join(path, name)
         lock = target + ".lock"
         logging.info("Trying to acquire lock: " + lock)
         for count in range(1000):
@@ -2123,37 +2123,25 @@ class Scenario(unittest.TestCase):
         try:
             if not os.path.exists(target):
                 logging.info("Downloading resource: " + name)
-                command = '"c:\\Program Files\\Microsoft SDKs\\Azure\\CLI2\\wbin\\az.cmd" artifacts universal download --organization https://msftdevicespartners.visualstudio.com/ --project="Power" --scope project --feed hobl_resources --name ' + name + ' --version * --path ' + target
-                if url == "": # assume artifact
-                    result = self._host_call(command, expected_exit_code="", output=False)
-                    logging.debug("az call output: " + result)
-                    if "run the login command" in result:
-                        logging.info("Follow instructions in browser to login to Azure...")
-                        result = self._host_call('"c:\\Program Files\\Microsoft SDKs\\Azure\\CLI2\\wbin\\az.cmd" login --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47 --allow-no-subscriptions > nul', expected_exit_code="", output=False)
-                        logging.debug("az login output: " + result)
-                        result = self._host_call(command, expected_exit_code="", output=False)
-                        logging.debug("2nd az call output: " + result)
-                    if "Personal Access Token used has expired" in result:
-                        logging.error("The host computer is using an expired Personal Access Token for https://msftdevicespartners.visualstudio.com.  Please regenerate and try again.")
-                        # os.rmdir(lock)
-                        raise Exception("The host computer is using an expired Personal Access Token for https://msftdevicespartners.visualstudio.com.  Please regenerate and try again.")
-                    elif "You are not authorized" in result:
-                        logging.error("The Personal Access Token being used for https://msftdevicespartners.visualstudio.com is not authorized to access the specified resource.  Please edit the PAT to make sure the 'Packaging' Read scope is selected.")
-                        # os.rmdir(lock)
-                        raise Exception("The Personal Access Token being used for https://msftdevicespartners.visualstudio.com is not authorized to access the specified resource.  Please edit the PAT to make sure the 'Packaging' Read scope is selected.")
-                    elif "Cannot find the package" in result:
-                        logging.error("The specified package cannot be found.")
-                        # os.rmdir(lock)
-                        raise Exception("The specified package cannot be found.")
-                    elif "system cannot find the path" in result:
-                        logging.error("Azure CLI is not installed.  Please run host_setup to install it.")
-                        # os.rmdir(lock)
-                        raise Exception("The specified package cannot be found.")
-                    elif "ERROR" in result:
-                        # os.rmdir(lock)
-                        raise Exception("Error downloading artifact.")
-             
-                else:
+                if target_is_dir:
+                    os.makedirs(target, exist_ok=True)
+                if url.endswith(".zip"):
+                    # get last part of the URL as the filename
+                    name = url.split('/')[-1]
+                    with requests.get(url, stream=True) as r:
+                        with open(name, 'wb') as f:
+                            shutil.copyfileobj(r.raw, f)
+                    # check status code of the request
+                    if r.status_code != 200:
+                        logging.error(f"Failed to download {url}, status code: {r.status_code}")
+                        raise Exception(f"Failed to download {url}, status code: {r.status_code}")
+                    with zipfile.ZipFile(name, 'r') as zip_ref:
+                        if target_is_dir:
+                            zip_ref.extractall(target)
+                        else:
+                            zip_ref.extractall(os.path.dirname(target))
+                    os.remove(name)
+                else: # basic download
                     with requests.get(url, stream=True) as r:
                         with open(target, 'wb') as f:
                             shutil.copyfileobj(r.raw, f)
