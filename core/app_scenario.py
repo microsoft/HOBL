@@ -3731,7 +3731,9 @@ class Scenario(unittest.TestCase):
             self._sleep_to(float(action["delay"]))
         elif "delay" in action:
             self.prev_action = action
-            self._sleep_by(float(action["delay"]))
+            delay_value = float(action["delay"])
+            if delay_value != 0.0:
+                self._sleep_by(delay_value)
         return 0 # Return success
 
         # ###########################################################################################
