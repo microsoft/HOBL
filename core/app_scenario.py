@@ -3509,7 +3509,8 @@ class Scenario(unittest.TestCase):
             typing_delay = int(action["typing_delay"]) if "typing_delay" in action else self.typing_delay
             self._send_text(action["text"], typing_delay=typing_delay, trace_label=action["clip"], trace_x=action["trace_x"], trace_y=action["trace_y"], trace_w=action["trace_w"], trace_h=action["trace_h"], trace_len=action["trace_len"], trace_framerate=int(action["trace_framerate"]))
             if "delay" in action:
-                calculated_delay_time = (typing_delay / 1000.0) * len(action["text"])
+                # Allow for the InputInject command's network round trip.
+                calculated_delay_time = (typing_delay / 1000.0) * len(action["text"]) + 0.5
                 # round up to nearest tenth of a second
                 calculated_delay_time = round(calculated_delay_time, 1)
                 if float(action["delay"]) < calculated_delay_time:

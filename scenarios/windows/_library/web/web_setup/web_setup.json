@@ -46,7 +46,7 @@
         "children": [
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.1",
                 "description": "Web Replay with Delay",
                 "enabled": true,
                 "file_name": [
@@ -338,7 +338,7 @@
     },
     {
         "children": [],
-        "delay": "0.0",
+        "delay": "0.5",
         "description": "Browser",
         "enabled": true,
         "id": "1ER66JH",

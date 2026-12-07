@@ -28,7 +28,7 @@
     {
         "capture_id": "UEXJAT",
         "children": [],
-        "delay": "2",
+        "delay": "6",
         "description": "Close button",
         "enabled": true,
         "exception_on": "Never",
