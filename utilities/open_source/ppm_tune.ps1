@@ -113,11 +113,10 @@ if ($Action -eq 'Apply') {
     $saved = @{
         schemeGuid      = $schemeGuid
         effectiveOrig   = @{}
-        overlayApplied  = $false
+        overlayApplied  = $true
         overlayGuid     = $bestPerfOverlay
     }
 
-    $appliedTargets = @()
     foreach ($t in $targets) {
         $orig = Get-HiddenAcValue $schemeGuid $t.Guid
         if ($null -eq $orig) {
@@ -130,37 +129,11 @@ if ($Action -eq 'Apply') {
             Write-Host " ERROR - Failed to set $($t.Name) on scheme $schemeGuid"
             exit 1
         }
-        $appliedTargets += $t
+        # Also apply to the Windows 11 Best Performance overlay so it does not override scheme values
+        Invoke-PowerCfg @('/setacvalueindex', $bestPerfOverlay, $subProc, $t.Guid, "$($t.Value)") | Out-Null
     }
     Invoke-PowerCfg @('/setactive', $schemeGuid) | Out-Null
     Start-Sleep -Seconds 2
-
-    $parkAfterScheme = [HoblCpuSetProbe]::DumpParked()
-    Write-Host "PPM AFTER SCHEME ($schemeGuid): $($parkAfterScheme.Split("`n")[0])"
-
-    # Check if an active power mode overlay (e.g., Best Performance) overrode any target setting or kept cores parked
-    $needsOverlay = $false
-    if ($CpMinCores -ge 100 -and $parkAfterScheme -match 'parked=([1-9]\d*)') {
-        $needsOverlay = $true
-    } else {
-        foreach ($t in $appliedTargets) {
-            $cur = Get-HiddenAcValue $schemeGuid $t.Guid
-            if ($null -ne $cur -and $cur -ne $t.Value) {
-                $needsOverlay = $true
-                break
-            }
-        }
-    }
-
-    if ($needsOverlay) {
-        Write-Host "Overlay override detected; applying settings to Best Performance overlay $bestPerfOverlay..."
-        $saved.overlayApplied = $true
-        foreach ($t in $appliedTargets) {
-            Invoke-PowerCfg @('/setacvalueindex', $bestPerfOverlay, $subProc, $t.Guid, "$($t.Value)") | Out-Null
-        }
-        Invoke-PowerCfg @('/setactive', $schemeGuid) | Out-Null
-        Start-Sleep -Seconds 2
-    }
 
     $saved | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 -LiteralPath $stateFile
     (Invoke-PowerCfg @('/qh', $schemeGuid, $subProc)).Output | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_after.txt')
