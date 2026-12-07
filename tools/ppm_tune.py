@@ -28,6 +28,10 @@ class Tool(Scenario):
     epp = Params.get(module, 'epp')
     sched_policy = Params.get(module, 'sched_policy')
 
+    _is_windows = False
+    _applied = False
+    _script_path = ''
+
     def _parse_int_param(self, name, raw, low, high):
         try:
             val = int(str(raw).strip())

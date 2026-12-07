@@ -76,23 +76,36 @@ public static class HoblCpuSetProbe {
 "@
 }
 
+function Invoke-PowerCfg([string[]]$PowerCfgArgs) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & powercfg @PowerCfgArgs 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    return @{ ExitCode = $code; Output = $out }
+}
+
 function Get-HiddenAcValue([string]$scheme, [string]$settingGuid) {
-    $out = & powercfg /qh $scheme $subProc $settingGuid 2>$null
-    if ($LASTEXITCODE -ne 0) { return $null }
-    $line = $out | Select-String 'Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)' | Select-Object -First 1
+    $res = Invoke-PowerCfg @('/qh', $scheme, $subProc, $settingGuid)
+    if ($res.ExitCode -ne 0) { return $null }
+    $line = $res.Output | Select-String 'Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)' | Select-Object -First 1
     if ($line) { return [Convert]::ToInt32($line.Matches[0].Groups[1].Value, 16) }
     return $null
 }
 
 if ($Action -eq 'Apply') {
-    $activeLine = (& powercfg /getactivescheme) -join "`n"
-    if ($LASTEXITCODE -ne 0) {
+    $activeRes = Invoke-PowerCfg @('/getactivescheme')
+    if ($activeRes.ExitCode -ne 0) {
         Write-Host " ERROR - powercfg /getactivescheme failed."
         exit 1
     }
+    $activeLine = ($activeRes.Output | Out-String)
     $schemeGuid = if ($activeLine -match '([0-9a-fA-F-]{36})') { $Matches[1] } else { 'SCHEME_CURRENT' }
 
-    & powercfg /qh $schemeGuid $subProc | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_before.txt')
+    (Invoke-PowerCfg @('/qh', $schemeGuid, $subProc)).Output | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_before.txt')
     $parkBefore = [HoblCpuSetProbe]::DumpParked()
     $parkBefore | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'parked_before.txt')
     Write-Host "PPM BEFORE ($schemeGuid): $($parkBefore.Split("`n")[0])"
@@ -104,16 +117,22 @@ if ($Action -eq 'Apply') {
         overlayGuid     = $bestPerfOverlay
     }
 
+    $appliedTargets = @()
     foreach ($t in $targets) {
         $orig = Get-HiddenAcValue $schemeGuid $t.Guid
+        if ($null -eq $orig) {
+            Write-Host "Skipping unsupported PPM setting $($t.Name) ($($t.Guid))"
+            continue
+        }
         $saved.effectiveOrig[$t.Guid] = $orig
-        & powercfg /setacvalueindex $schemeGuid $subProc $t.Guid $t.Value | Out-Null
-        if ($LASTEXITCODE -ne 0) {
+        $setRes = Invoke-PowerCfg @('/setacvalueindex', $schemeGuid, $subProc, $t.Guid, "$($t.Value)")
+        if ($setRes.ExitCode -ne 0) {
             Write-Host " ERROR - Failed to set $($t.Name) on scheme $schemeGuid"
             exit 1
         }
+        $appliedTargets += $t
     }
-    & powercfg /setactive $schemeGuid | Out-Null
+    Invoke-PowerCfg @('/setactive', $schemeGuid) | Out-Null
     Start-Sleep -Seconds 2
 
     $parkAfterScheme = [HoblCpuSetProbe]::DumpParked()
@@ -124,7 +143,7 @@ if ($Action -eq 'Apply') {
     if ($CpMinCores -ge 100 -and $parkAfterScheme -match 'parked=([1-9]\d*)') {
         $needsOverlay = $true
     } else {
-        foreach ($t in $targets) {
+        foreach ($t in $appliedTargets) {
             $cur = Get-HiddenAcValue $schemeGuid $t.Guid
             if ($null -ne $cur -and $cur -ne $t.Value) {
                 $needsOverlay = $true
@@ -136,15 +155,15 @@ if ($Action -eq 'Apply') {
     if ($needsOverlay) {
         Write-Host "Overlay override detected; applying settings to Best Performance overlay $bestPerfOverlay..."
         $saved.overlayApplied = $true
-        foreach ($t in $targets) {
-            & powercfg /setacvalueindex $bestPerfOverlay $subProc $t.Guid $t.Value 2>$null | Out-Null
+        foreach ($t in $appliedTargets) {
+            Invoke-PowerCfg @('/setacvalueindex', $bestPerfOverlay, $subProc, $t.Guid, "$($t.Value)") | Out-Null
         }
-        & powercfg /setactive $schemeGuid | Out-Null
+        Invoke-PowerCfg @('/setactive', $schemeGuid) | Out-Null
         Start-Sleep -Seconds 2
     }
 
     $saved | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 -LiteralPath $stateFile
-    & powercfg /qh $schemeGuid $subProc | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_after.txt')
+    (Invoke-PowerCfg @('/qh', $schemeGuid, $subProc)).Output | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_after.txt')
     $parkFinal = [HoblCpuSetProbe]::DumpParked()
     $parkFinal | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'parked_after.txt')
     Write-Host "PPM FINAL: $($parkFinal.Split("`n")[0])"
@@ -159,16 +178,16 @@ if ($Action -eq 'Apply') {
 
     foreach ($p in $saved.effectiveOrig.PSObject.Properties) {
         if ($null -ne $p.Value) {
-            & powercfg /setacvalueindex $schemeGuid $subProc $p.Name ([int]$p.Value) 2>$null | Out-Null
+            Invoke-PowerCfg @('/setacvalueindex', $schemeGuid, $subProc, $p.Name, "$([int]$p.Value)") | Out-Null
             if ($saved.overlayApplied) {
-                & powercfg /setacvalueindex $overlayGuid $subProc $p.Name ([int]$p.Value) 2>$null | Out-Null
+                Invoke-PowerCfg @('/setacvalueindex', $overlayGuid, $subProc, $p.Name, "$([int]$p.Value)") | Out-Null
             }
         }
     }
-    & powercfg /setactive $schemeGuid | Out-Null
+    Invoke-PowerCfg @('/setactive', $schemeGuid) | Out-Null
     Start-Sleep -Seconds 1
 
-    & powercfg /qh $schemeGuid $subProc | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_restored.txt')
+    (Invoke-PowerCfg @('/qh', $schemeGuid, $subProc)).Output | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_restored.txt')
     $parkRestored = [HoblCpuSetProbe]::DumpParked()
     $parkRestored | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'parked_restored.txt')
     Remove-Item -LiteralPath $stateFile -Force -ErrorAction SilentlyContinue
