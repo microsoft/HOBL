@@ -13,9 +13,9 @@ if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_teardown.log"
 
 # Refresh PATH from Machine+User environment so dotnet (installed via winget during prep)
 # is visible to this session. The HOBL RPC service started before prep ran, so the inherited
-# PATH is stale and does not include the installed dotnet without this refresh.
+# PATH is stale and does not include C:\Program Files\dotnet without this refresh.
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-$dotnetDir = Join-Path $env:ProgramFiles "dotnet"
+$dotnetDir = "C:\Program Files\dotnet"
 if ((Test-Path "$dotnetDir\dotnet.exe") -and (";$env:Path;" -notlike "*;$dotnetDir;*")) {
     $env:Path = "$dotnetDir;$env:Path"
 }

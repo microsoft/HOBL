@@ -55,12 +55,12 @@ $scriptDrive = Split-Path -Qualifier $PSScriptRoot
 
 # Refresh PATH from Machine+User environment so dotnet (installed via winget during prep)
 # is visible to this session. The HOBL RPC service started before prep ran, so the inherited
-# PATH is stale and does not include the installed dotnet without this refresh.
+# PATH is stale and does not include C:\Program Files\dotnet without this refresh.
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 # Fallback: ensure the default dotnet install directory is on PATH even if the env var
 # was not updated (e.g. dotnet installed by a non-winget installer that did not update PATH).
-$dotnetDir = Join-Path $env:ProgramFiles "dotnet"
+$dotnetDir = "C:\Program Files\dotnet"
 if ((Test-Path "$dotnetDir\dotnet.exe") -and (";$env:Path;" -notlike "*;$dotnetDir;*")) {
     $env:Path = "$dotnetDir;$env:Path"
 }
@@ -126,13 +126,13 @@ if (-not (Test-Path ".\Aspire.slnx")) {
 #
 # The Aspire repo uses Microsoft's Arcade SDK, which includes an MSBuild task called
 # InstallDotNetCore. This task runs DURING the build (not before it) and downloads
-# additional .NET runtimes into a repo-local .dotnet directory.
+# additional .NET runtimes into a local .dotnet directory (e.g. C:\aspire_pr22815\.dotnet\).
 # The problem: those downloaded runtimes are x64-only, which causes hostpolicy.dll
 # load failures (HRESULT 0x800700C1 = bad image format) on ARM64 hosts.
 #
 # Setting DOTNET_INSTALL_DIR tells the Arcade SDK "the .NET install lives here" —
-# so instead of creating repo-local x64 binaries, it points at
-# the discovered dotnet install where the correct ARM64 SDK and runtimes were installed
+# so instead of creating C:\aspire_pr22815\.dotnet\ with x64 binaries, it points at
+# C:\Program Files\dotnet where the correct ARM64 SDK and runtimes were installed
 # during prep. The Arcade bootstrap sees the runtimes already exist and skips the
 # x64 download entirely.
 #

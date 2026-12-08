@@ -46,5 +46,5 @@ dotnet build Aspire.slnx --no-restore
 
 - On ARM64, HOBL points `DOTNET_INSTALL_DIR` at the system dotnet to avoid pulling an
   x64-only legacy runtime. If `dotnet restore` complains about an old runtime, set
-  `$env:DOTNET_INSTALL_DIR = Split-Path -Parent (Get-Command dotnet).Source`.
+  `$env:DOTNET_INSTALL_DIR="C:\Program Files\dotnet"`.
 - Aspire restores only from Microsoft/dnceng NuGet feeds. Default: 4 loops.

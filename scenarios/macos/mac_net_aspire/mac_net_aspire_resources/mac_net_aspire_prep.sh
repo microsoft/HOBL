@@ -170,12 +170,8 @@ source ~/.zprofile
 check_command "pyenv" || exit 1
 
 log "-- Installing Python 3.12.10"
-if ! pyenv versions --bare | grep -qx "3.12.10"; then
-    pyenv install 3.12.10
-    check_status "Python 3.12.10 installation"
-else
-    log "Python 3.12.10 already installed via pyenv - preserving existing install"
-fi
+pyenv install 3.12.10 -f
+check_status "Python 3.12.10 installation"
 
 log "-- Setting Python version"
 pyenv global 3.12.10
