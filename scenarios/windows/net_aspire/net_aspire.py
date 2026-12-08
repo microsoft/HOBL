@@ -21,6 +21,7 @@ class NetAspire(core.app_scenario.Scenario):
     # Set default parameters
     Params.setDefault(module, 'loops', '4')
     Params.setDefault(module, 'binlog', '0', desc="Collect an MSBuild binary log for each build (adds overhead).", valOptions=['0', '1'])
+    Params.setDefault(module, 'defender_exclusion', '0', desc="Experiment: temporarily exclude the Aspire checkout, NuGet cache and dotnet install from Microsoft Defender during each run (requires admin; removed afterwards).", valOptions=['0', '1'])
 
 
     def setUp(self):
@@ -28,6 +29,7 @@ class NetAspire(core.app_scenario.Scenario):
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
         self.binlog = Params.get(self.module, 'binlog') == '1'
+        self.defender_exclusion = Params.get(self.module, 'defender_exclusion') == '1'
 
         self.target = f"{self.dut_exec_path}\\{self.resources}"
 
@@ -55,6 +57,8 @@ class NetAspire(core.app_scenario.Scenario):
     def runTest(self):
         start_time = datetime.now().astimezone().isoformat()
         run_args = " -binlog" if self.binlog else ""
+        if self.defender_exclusion:
+            run_args += " -defenderExclusion"
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
             self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}{run_args}"])
