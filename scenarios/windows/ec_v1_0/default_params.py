@@ -17,6 +17,7 @@ def run():
     Params.setDefault('ec_v1_0', 'file_explorer', '0', desc='', valOptions=['0', '1'])
     Params.setDefault('ec_v1_0', 'snipping_tool', '0', desc='', valOptions=['0', '1'])
     Params.setDefault('ec_v1_0', 'settings_app', '0', desc='', valOptions=['0', '1'])
+    Params.setDefault('ec_v1_0', 'office_inapp', '1', desc='Run short in-app Office operations between opening and closing the Office apps (needs simple_office_launch=1, which perf_run=1 sets)', valOptions=['0', '1'])
     return
 
 def run_user_only():
@@ -31,9 +32,12 @@ def run_user_only():
     import_run_user_only('scenarios\\windows\\_library\\misc\\recording_phase_begin')
     import_run_user_only('scenarios\\windows\\_library\\misc\\recording_phase_end')
     import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_close')
+    import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_excel_switchto')
     import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_kill')
     import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_open')
+    import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_powerpoint_switchto')
     import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_setup')
+    import_run_user_only('scenarios\\windows\\_library\\productivity\\prod_word_switchto')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_check')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_close_tabs')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_kill')
@@ -42,4 +46,17 @@ def run_user_only():
     import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\diagnostics_disable')
     import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\diagnostics_enable')
     import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\ec_web_run')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\ec_office_setup')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_export_to_pdf')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_format_table_and_vlookup')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_insert_pivot')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_sort_table')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\outlook_classic_compose')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_add_image_and_save')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_apply_animation')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_export_to_pdf')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\prod_save_document')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_add_paragraph_and_save')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_find_and_replace')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_undo_redo')
     return

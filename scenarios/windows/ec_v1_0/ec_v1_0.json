@@ -118,6 +118,17 @@
         "value": "0"
     },
     {
+        "children": [],
+        "delay": "0.0",
+        "description": "Run short in-app Office operations between opening and closing the Office apps (needs simple_office_launch=1, which perf_run=1 sets)",
+        "enabled": true,
+        "id": "3E0001",
+        "name": "[office_inapp]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
         "children": [
             {
                 "children": [
@@ -326,6 +337,33 @@
                         "id": "19K4E5H",
                         "include_path": "scenarios\\windows\\_library\\productivity\\prod_setup",
                         "type": "Include"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0003",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\ec_office_setup",
+                                "type": "Include"
+                            }
+                        ],
+                        "description": "",
+                        "enabled": true,
+                        "eval_method": "==",
+                        "id": "3E0002",
+                        "left_term": "[office_inapp]",
+                        "right_term": "1",
+                        "type": "If"
+                    },
+                    {
+                        "children": [],
+                        "description": "",
+                        "enabled": true,
+                        "id": "3E0004",
+                        "type": "End If"
                     }
                 ],
                 "description": "",
@@ -457,6 +495,518 @@
                         "id": "19K5834",
                         "include_path": "scenarios\\windows\\_library\\productivity\\prod_open",
                         "type": "Include"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Round 1: compose mail, add Word paragraphs, export an Excel report to PDF, animate a PowerPoint slide",
+                                "enabled": true,
+                                "id": "3E0011",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "Compose and discard a mail",
+                                "enabled": true,
+                                "id": "3E0012",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\outlook_classic_compose",
+                                "params": [
+                                    {
+                                        "name": "[attachment1]",
+                                        "val_options": "",
+                                        "value": "none"
+                                    },
+                                    {
+                                        "name": "[attachment2]",
+                                        "val_options": "",
+                                        "value": "none"
+                                    },
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "OutlookR1Compose"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0013",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0014",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0015",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_add_paragraph_and_save",
+                                "params": [
+                                    {
+                                        "name": "[short_typing]",
+                                        "val_options": "0,1",
+                                        "value": "0"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0016",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_word"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0017",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0018",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0019",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_export_to_pdf",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E001A",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_excel"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E001B",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_apply_animation",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Round 2: Word find and replace (cuts the last paragraph to the clipboard), Excel table format and VLOOKUP, paste and insert a picture in PowerPoint, mail with two attachments",
+                                "enabled": true,
+                                "id": "3E0020",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0021",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0022",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_find_and_replace",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0023",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0024",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0025",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_format_table_and_vlookup",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0026",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_excel"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0027",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_add_image_and_save",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "Compose a mail with two attachments and discard it",
+                                "enabled": true,
+                                "id": "3E0028",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\outlook_classic_compose",
+                                "params": [
+                                    {
+                                        "name": "[attachment1]",
+                                        "val_options": "",
+                                        "value": "asample.pptx"
+                                    },
+                                    {
+                                        "name": "[attachment2]",
+                                        "val_options": "",
+                                        "value": "Test-Scrolling-3d.docx"
+                                    },
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "OutlookR2Attach"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Round 3: Word undo, Excel sort and pivot table, PowerPoint export to PDF, mail with an attachment",
+                                "enabled": true,
+                                "id": "3E0030",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0031",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0032",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0033",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_undo_redo",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0034",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_word"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0035",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0036",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0037",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_sort_table",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0038",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_insert_pivot",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0039",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_excel"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E003A",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_export_to_pdf",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "Compose a mail with an attachment and discard it",
+                                "enabled": true,
+                                "id": "3E003B",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\outlook_classic_compose",
+                                "params": [
+                                    {
+                                        "name": "[attachment1]",
+                                        "val_options": "",
+                                        "value": "Test-Scrolling-3d.docx"
+                                    },
+                                    {
+                                        "name": "[attachment2]",
+                                        "val_options": "",
+                                        "value": "none"
+                                    },
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "OutlookR3Attach"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Save the edited documents so prod_close does not stop on a save prompt",
+                                "enabled": true,
+                                "id": "3E0040",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0041",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0042",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\prod_save_document",
+                                "params": [
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "WordSave"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0043",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0044",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\prod_save_document",
+                                "params": [
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "ExcelSave"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "10",
+                                "description": "Let the large workbook finish saving",
+                                "enabled": true,
+                                "id": "3E0045",
+                                "type": "Delay"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0046",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_powerpoint_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0047",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\prod_save_document",
+                                "params": [
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "PowerPointSave"
+                                    }
+                                ],
+                                "type": "Include"
+                            }
+                        ],
+                        "description": "In-app Office operations",
+                        "enabled": true,
+                        "eval_method": "==",
+                        "id": "3E0010",
+                        "left_term": "[office_inapp]",
+                        "right_term": "1",
+                        "type": "If"
+                    },
+                    {
+                        "children": [],
+                        "description": "",
+                        "enabled": true,
+                        "id": "3E004F",
+                        "type": "End If"
                     },
                     {
                         "children": [],
