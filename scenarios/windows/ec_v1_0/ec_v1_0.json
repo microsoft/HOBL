@@ -129,6 +129,28 @@
         "value": "1"
     },
     {
+        "children": [],
+        "delay": "0.0",
+        "description": "Bring Teams to the foreground after the first web tab and keep it there until the call ends at [teams:duration] (needs background_teams=1)",
+        "enabled": true,
+        "id": "3F0020",
+        "name": "[teams_foreground]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Most seconds Teams stays in the foreground; if the call has longer left, Edge comes back and a later tab boundary ends the call",
+        "enabled": true,
+        "id": "3F0021",
+        "name": "[teams_foreground_max]",
+        "type": "Set Default",
+        "val_options": "",
+        "value": "180"
+    },
+    {
         "children": [
             {
                 "children": [
@@ -270,6 +292,16 @@
                         "enabled": true,
                         "id": "1Y538H1",
                         "name": "[ec_v1_0:teams_call_ended]",
+                        "type": "Set",
+                        "value": "0"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Set to 1 while ec_teams_foreground has Teams in front",
+                        "enabled": true,
+                        "id": "3F0022",
+                        "name": "[ec_v1_0:teams_in_foreground]",
                         "type": "Set",
                         "value": "0"
                     },

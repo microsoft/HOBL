@@ -18,6 +18,8 @@ def run():
     Params.setDefault('ec_v1_0', 'snipping_tool', '0', desc='', valOptions=['0', '1'])
     Params.setDefault('ec_v1_0', 'settings_app', '0', desc='', valOptions=['0', '1'])
     Params.setDefault('ec_v1_0', 'office_inapp', '1', desc='Run short in-app Office operations between opening and closing the Office apps (needs simple_office_launch=1, which perf_run=1 sets)', valOptions=['0', '1'])
+    Params.setDefault('ec_v1_0', 'teams_foreground', '1', desc='Bring Teams to the foreground after the first web tab and keep it there until the call ends at [teams:duration] (needs background_teams=1)', valOptions=['0', '1'])
+    Params.setDefault('ec_v1_0', 'teams_foreground_max', '180', desc='Most seconds Teams stays in the foreground; if the call has longer left, Edge comes back and a later tab boundary ends the call', valOptions=[])
     return
 
 def run_user_only():

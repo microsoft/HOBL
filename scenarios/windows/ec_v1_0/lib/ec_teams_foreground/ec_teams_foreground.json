@@ -1,0 +1,313 @@
+[
+    {
+        "author": "",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-12-08",
+        "description": "Brings the Teams call to the foreground at a web tab boundary and keeps it there until [teams:duration], then ends the call from Teams and switches back to Edge. Records the switch response and the time in front as teams phases.",
+        "enabled": true,
+        "id": "3F0001",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Decide whether to bring Teams to the foreground and until when",
+        "enabled": true,
+        "file_name": [
+            "code_3F0002.py"
+        ],
+        "id": "3F0002",
+        "type": "Code"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0.5",
+                "description": "Refresh the taskbar capture so the Teams icon is current",
+                "enabled": true,
+                "file_name": [
+                    "image_TYH95X.png"
+                ],
+                "h": "0.100",
+                "id": "TYH95X",
+                "recapture": true,
+                "type": "Capture",
+                "w": "1.000",
+                "x": "0.000",
+                "y": "0.900"
+            },
+            {
+                "children": [],
+                "delay": "0.5",
+                "description": "Region the Leave check watches; the check refreshes it after the click",
+                "enabled": true,
+                "file_name": [
+                    "image_3F0005.png"
+                ],
+                "h": "0.500",
+                "id": "3F0005",
+                "recapture": true,
+                "type": "Capture",
+                "w": "0.500",
+                "x": "0.500",
+                "y": "0.000"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "3F0006",
+                "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+                "params": [
+                    {
+                        "name": "[event_tag]",
+                        "val_options": "",
+                        "value": "TeamsForeground"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "3F0007",
+                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                "type": "Include"
+            },
+            {
+                "capture_id": "TYH95X",
+                "children": [],
+                "delay": "0",
+                "description": "Click Teams Icon (same template as teams_switch_to, without its 2 s delay)",
+                "enabled": true,
+                "exception_on": "No match",
+                "file_name": [
+                    "image_3F0008.png"
+                ],
+                "id": "3F0008",
+                "match_threshold": "0.5",
+                "primary": true,
+                "scale": "",
+                "type": "Click",
+                "x": "0.500",
+                "y": "0.500"
+            },
+            {
+                "children": [
+                    {
+                        "capture_id": "3F0005",
+                        "children": [],
+                        "delay": "0",
+                        "description": "Teams call controls (Leave button) are on screen",
+                        "enabled": true,
+                        "file_name": [
+                            "image_3F000A.png"
+                        ],
+                        "h": "0.500",
+                        "id": "3F000A",
+                        "timeout": "20",
+                        "type": "Check Until Found",
+                        "w": "0.500",
+                        "x": "0.500",
+                        "y": "0.000"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "3F000B",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                        "params": [
+                            {
+                                "name": "[phase_category]",
+                                "val_options": "",
+                                "value": "teams"
+                            },
+                            {
+                                "name": "[phase_name]",
+                                "val_options": "",
+                                "value": "switch_to"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Tells ec_teams_end_call that Teams is already in front",
+                        "enabled": true,
+                        "id": "3F000C",
+                        "name": "[ec_v1_0:teams_in_foreground]",
+                        "type": "Set",
+                        "value": "1"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "id": "3F0009",
+                "type": "Try"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "3F000D",
+                "type": "Except"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "3F000E",
+                "type": "On Success"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "3F000F",
+                "type": "End Try"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "3F000G",
+                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0.0",
+                "description": "Keep Teams in the foreground until the planned time",
+                "enabled": true,
+                "file_name": [
+                    "code_3F000H.py"
+                ],
+                "id": "3F000H",
+                "type": "Code"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "3F000J",
+                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                "params": [
+                    {
+                        "name": "[phase_category]",
+                        "val_options": "",
+                        "value": "teams"
+                    },
+                    {
+                        "name": "[phase_name]",
+                        "val_options": "",
+                        "value": "foreground"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "End the call from Teams, then switch back to Edge",
+                        "enabled": true,
+                        "id": "3F000L",
+                        "include_path": "scenarios\\windows\\ec_v1_0\\lib\\ec_teams_end_call",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "3F000K",
+                "left_term": "[ec_v1_0:teams_fg_end_call]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"(New-Object -ComObject Shell.Application).MinimizeAll()\"",
+                        "delay": "5",
+                        "description": "Minimize all so the Edge taskbar click restores Edge",
+                        "enabled": true,
+                        "id": "3F000N",
+                        "type": "Command"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.5",
+                        "description": "Refresh the taskbar capture with no app in the foreground so the Edge icon matches its normal state",
+                        "enabled": true,
+                        "file_name": [
+                            "image_TYH95X.png"
+                        ],
+                        "h": "0.100",
+                        "id": "TYH95X",
+                        "recapture": true,
+                        "type": "Capture",
+                        "w": "1.000",
+                        "x": "0.000",
+                        "y": "0.900"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "The call continues in the background and a later tab boundary ends it",
+                        "enabled": true,
+                        "id": "3F000P",
+                        "include_path": "scenarios\\windows\\_library\\web\\web_switchto",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "id": "3F000M",
+                "type": "Else"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "3F000Q",
+                "type": "End If"
+            },
+            {
+                "children": [],
+                "delay": "0.0",
+                "description": "",
+                "enabled": true,
+                "id": "3F000R",
+                "name": "[ec_v1_0:teams_in_foreground]",
+                "type": "Set",
+                "value": "0"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "eval_method": "==",
+        "id": "3F0003",
+        "left_term": "[ec_v1_0:teams_fg_now]",
+        "right_term": "1",
+        "type": "If"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "3F000S",
+        "type": "End If"
+    }
+]

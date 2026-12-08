@@ -27,5 +27,6 @@ def run_user_only():
     import_run_user_only('scenarios\\windows\\_library\\web\\web_clear_cache')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_new_tab')
     import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\ec_teams_end_call')
+    import_run_user_only('scenarios\\windows\\ec_v1_0\\lib\\ec_teams_foreground')
     Params.setUserDefault(None, 'web_workload', 'amazongot amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos', desc='Specific websites to run.', valOptions=['amazonbsg', 'amazongot', 'amazonvacuum', 'googleimagesapollo', 'googleimageslondon', 'googlesearchbelgium', 'googlesearchsuperbowl', 'instagram', 'reddit', 'theverge', 'wikipedia', 'youtubenasa', 'youtubetos'], multiple=True)
     return

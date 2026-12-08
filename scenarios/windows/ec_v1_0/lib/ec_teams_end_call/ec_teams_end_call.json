@@ -23,29 +23,47 @@
     {
         "children": [
             {
-                "children": [],
-                "delay": "0.5",
-                "description": "Refresh the taskbar capture used by teams_switch_to; the setup capture can predate the Teams icon",
-                "enabled": true,
-                "file_name": [
-                    "image_TYH95X.png"
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.5",
+                        "description": "Refresh the taskbar capture used by teams_switch_to; the setup capture can predate the Teams icon",
+                        "enabled": true,
+                        "file_name": [
+                            "image_TYH95X.png"
+                        ],
+                        "h": "0.100",
+                        "id": "TYH95X",
+                        "recapture": true,
+                        "type": "Capture",
+                        "w": "1.000",
+                        "x": "0.000",
+                        "y": "0.900"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1Y538FA",
+                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
+                        "type": "Include"
+                    }
                 ],
-                "h": "0.100",
-                "id": "TYH95X",
-                "recapture": true,
-                "type": "Capture",
-                "w": "1.000",
-                "x": "0.000",
-                "y": "0.900"
+                "description": "Skip when ec_teams_foreground already brought Teams to the front; clicking its icon again would minimize it",
+                "enabled": true,
+                "eval_method": "!=",
+                "id": "3F0023",
+                "left_term": "[ec_v1_0:teams_in_foreground]",
+                "right_term": "1",
+                "type": "If"
             },
             {
                 "children": [],
-                "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "1Y538FA",
-                "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
-                "type": "Include"
+                "id": "3F0024",
+                "type": "End If"
             },
             {
                 "children": [],

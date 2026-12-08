@@ -131,6 +131,33 @@
         "type": "Include"
     },
     {
+        "children": [
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "3F0026",
+                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\ec_teams_foreground",
+                "type": "Include"
+            }
+        ],
+        "description": "Bring Teams to the foreground until the call ends",
+        "enabled": true,
+        "eval_method": "==",
+        "id": "3F0025",
+        "left_term": "[ec_v1_0:teams_foreground]",
+        "right_term": "1",
+        "type": "If"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "3F0027",
+        "type": "End If"
+    },
+    {
         "children": [],
         "delay": "0.0",
         "description": "Tab 2",
