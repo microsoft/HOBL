@@ -87,4 +87,20 @@ class Tool(Scenario):
 
     def cleanup(self):
         logging.debug("ppm_tune: cleanup")
-        self._restore(fail_on_exception=False)
+        if self._applied:
+            self._restore(fail_on_exception=False)
+            return
+
+        # Crash-recovery path: HOBL may invoke cleanup() on a fresh Tool instance
+        # without calling initCallback()/testBeginCallback(). Restore from any
+        # persisted saved_state.json left on the DUT (no-op if already restored).
+        is_windows = self._is_windows or str(getattr(self, 'platform', '')).lower() == 'windows'
+        dut_exec_path = getattr(self, 'dut_exec_path', '')
+        script_path = self._script_path or (f"{dut_exec_path}\\ppm_tune.ps1" if dut_exec_path else '')
+        if not is_windows or not script_path:
+            return
+        cmd = (
+            f'-NoProfile -ExecutionPolicy Bypass -Command '
+            f'"if (Test-Path -LiteralPath \'{script_path}\') {{ & \'{script_path}\' -Action Restore }}"'
+        )
+        self._call(["powershell.exe", cmd], fail_on_exception=False)

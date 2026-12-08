@@ -117,6 +117,7 @@ if ($Action -eq 'Apply') {
         overlayGuid     = $bestPerfOverlay
     }
 
+    $toApply = @()
     foreach ($t in $targets) {
         $orig = Get-HiddenAcValue $schemeGuid $t.Guid
         if ($null -eq $orig) {
@@ -124,6 +125,13 @@ if ($Action -eq 'Apply') {
             continue
         }
         $saved.effectiveOrig[$t.Guid] = $orig
+        $toApply += $t
+    }
+
+    # Persist original values BEFORE modifying any setting so crash-recovery Restore always has them
+    $saved | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 -LiteralPath $stateFile
+
+    foreach ($t in $toApply) {
         $setRes = Invoke-PowerCfg @('/setacvalueindex', $schemeGuid, $subProc, $t.Guid, "$($t.Value)")
         if ($setRes.ExitCode -ne 0) {
             Write-Host " ERROR - Failed to set $($t.Name) on scheme $schemeGuid"
@@ -135,7 +143,6 @@ if ($Action -eq 'Apply') {
     Invoke-PowerCfg @('/setactive', $schemeGuid) | Out-Null
     Start-Sleep -Seconds 2
 
-    $saved | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 -LiteralPath $stateFile
     (Invoke-PowerCfg @('/qh', $schemeGuid, $subProc)).Output | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'ppm_after.txt')
     $parkFinal = [HoblCpuSetProbe]::DumpParked()
     $parkFinal | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'parked_after.txt')
