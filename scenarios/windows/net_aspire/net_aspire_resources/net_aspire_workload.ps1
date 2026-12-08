@@ -5,7 +5,7 @@
 param([string]$WorkloadDrive = "")
 
 if (-not $WorkloadDrive) {
-    return "$(Split-Path -Qualifier $PSScriptRoot)\aspire_v17_playwright"
+    return "$(Split-Path -Qualifier $PSScriptRoot)\aspire_pr22815"
 }
 if ($WorkloadDrive -notmatch '\A[A-Za-z]:\z' -or -not (Test-Path -LiteralPath "$WorkloadDrive\")) {
     " ERROR - Aspire workload drive not found: $WorkloadDrive" | log
@@ -23,4 +23,4 @@ $env:Path = "$env:DOTNET_ROOT;$env:Path"
 New-Item -ItemType Directory -Force -Path $env:NUGET_PACKAGES, $env:NUGET_HTTP_CACHE_PATH, $env:TEMP -ErrorAction Stop | Out-Null
 "-- Aspire workload drive: $WorkloadDrive ($((Get-Volume -DriveLetter $WorkloadDrive[0]).FileSystem)); .NET, NuGet packages, HTTP cache and TEMP under $cache" | log
 "-- fsutil devdrv query ${WorkloadDrive} -> $((fsutil devdrv query $WorkloadDrive 2>&1 | Out-String).Trim() -replace '\s*\r?\n\s*', ' ')" | log
-return "$WorkloadDrive\aspire_v17_playwright"
+return "$WorkloadDrive\aspire_pr22815"

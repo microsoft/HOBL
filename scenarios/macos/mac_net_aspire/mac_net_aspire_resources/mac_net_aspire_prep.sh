@@ -2,8 +2,6 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
 export SUDO_ASKPASS=$BIN_DIR/get_password.sh
@@ -93,9 +91,10 @@ cd $BIN_DIR || {
     exit 1
 }
 
-# Keep the patched checkout separate from the unmodified v17 and v9.4.2 workloads.
-ASPIRE_TAG="v17.0.0"
-ASPIRE_DIR="$BIN_DIR/aspire_v17_playwright"
+# Merge commit of microsoft/aspire#22815 on main (Aspire 17.1 dev); no release tag contains it yet.
+# It gets its own checkout so the v17.0.0 and v9.4.2 workloads are never touched.
+ASPIRE_COMMIT="23127cfd3d0233fb92c258e9cbbb441d6fa00364"
+ASPIRE_DIR="$BIN_DIR/aspire_pr22815"
 
 # Clone repo (or verify it exists)
 log "-- Cloning repo to $ASPIRE_DIR"
@@ -108,24 +107,9 @@ else
     cd $ASPIRE_DIR
 fi
 
-log "-- Checkout version $ASPIRE_TAG"
-git checkout $ASPIRE_TAG
-check_status "Git checkout $ASPIRE_TAG"
-
-log "-- Applying microsoft/aspire#22815 (local Windows Playwright provisioning is opt-in)"
-PLAYWRIGHT_PATCH="$SCRIPT_DIR/aspire-22815.patch"
-if [ ! -f "$PLAYWRIGHT_PATCH" ]; then
-    log " ERROR - Playwright patch not found: $PLAYWRIGHT_PATCH"
-    exit 1
-fi
-if git apply --reverse --check "$PLAYWRIGHT_PATCH" 2>/dev/null; then
-    log "   Playwright patch already applied"
-else
-    git apply --check "$PLAYWRIGHT_PATCH"
-    check_status "Playwright patch validation"
-    git apply "$PLAYWRIGHT_PATCH"
-    check_status "Playwright patch application"
-fi
+log "-- Checkout commit $ASPIRE_COMMIT (microsoft/aspire#22815)"
+git checkout $ASPIRE_COMMIT
+check_status "Git checkout $ASPIRE_COMMIT"
 
 # Install Brew (or verify it exists at default location)
 log "-- Installing Brew"

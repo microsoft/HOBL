@@ -105,7 +105,7 @@ else
 fi
 
 # Set BIN_DIR to aspire repo
-BIN_DIR="/Users/Shared/hobl_bin/aspire_v17_playwright"
+BIN_DIR="/Users/Shared/hobl_bin/aspire_pr22815"
 
 log "-- Changing directory to: $BIN_DIR"
 

@@ -17,8 +17,9 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 }
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_prep.log" }
 
-# Keep the patched checkout separate from the unmodified v17 and v9.4.2 workloads.
-$aspireTag = "v17.0.0"
+# Merge commit of microsoft/aspire#22815 on main (Aspire 17.1 dev); no release tag contains it yet.
+# It gets its own checkout so the v17.0.0 and v9.4.2 workloads are never touched.
+$aspireCommit = "23127cfd3d0233fb92c258e9cbbb441d6fa00364"
 $dotnetSdkVersion = "11.0.100"
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -133,13 +134,13 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
-"-- Installing .NET SDK $dotnetSdkVersion - same version that's in Aspire $aspireTag global.json" | log
+"-- Installing .NET SDK $dotnetSdkVersion - same version that's in Aspire $aspireCommit global.json" | log
 winget install --id Microsoft.DotNet.SDK.11 --source winget --version $dotnetSdkVersion --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 # -------------------------------------------------------------------
-# Install .NET 10.0 SDK (provides the net10.0 runtimes Aspire $aspireTag also targets)
+# Install .NET 10.0 SDK (provides the net10.0 runtimes Aspire also targets)
 # -------------------------------------------------------------------
 "-- Installing .NET 10.0 SDK" | log
 winget install --id Microsoft.DotNet.SDK.10 --source winget --accept-source-agreements --accept-package-agreements
@@ -200,26 +201,10 @@ Set-Location (Split-Path -Parent $aspireDir)
 git clone https://github.com/dotnet/aspire.git $aspireDir
 checkGitClone $lastexitcode $aspireDir
 
-"-- Checking out tag $aspireTag" | log
+"-- Checking out commit $aspireCommit (microsoft/aspire#22815)" | log
 checkSetLocation $aspireDir
-git checkout $aspireTag
+git checkout $aspireCommit
 check($lastexitcode)
-
-"-- Applying microsoft/aspire#22815 (local Windows Playwright provisioning is opt-in)" | log
-$playwrightPatch = Join-Path $PSScriptRoot "aspire-22815.patch"
-if (-not (Test-Path -LiteralPath $playwrightPatch)) {
-    " ERROR - Playwright patch not found: $playwrightPatch" | log
-    Exit 1
-}
-git apply --reverse --check $playwrightPatch 2>$null
-if ($lastexitcode -eq 0) {
-    "   Playwright patch already applied" | log
-} else {
-    git apply --check $playwrightPatch
-    check($lastexitcode)
-    git apply $playwrightPatch
-    check($lastexitcode)
-}
 
 # global.json pins the SDK; confirm the one we installed is the one selected.
 $activeSdkVersion = (dotnet --version 2>&1 | Out-String).Trim()
