@@ -3,7 +3,9 @@
 
 param(
     [string]$logFile = "",
-    [string]$startTime = (Get-Date).ToString("o")
+    [string]$startTime = (Get-Date).ToString("o"),
+    [string]$WorkloadDrive = "",
+    [switch]$binlog
 )
 
 # Require PowerShell > 7
@@ -53,12 +55,12 @@ $scriptDrive = Split-Path -Qualifier $PSScriptRoot
 
 # Refresh PATH from Machine+User environment so dotnet (installed via winget during prep)
 # is visible to this session. The HOBL RPC service started before prep ran, so the inherited
-# PATH is stale and does not include C:\Program Files\dotnet without this refresh.
+# PATH is stale and does not include the installed dotnet without this refresh.
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 # Fallback: ensure the default dotnet install directory is on PATH even if the env var
 # was not updated (e.g. dotnet installed by a non-winget installer that did not update PATH).
-$dotnetDir = "C:\Program Files\dotnet"
+$dotnetDir = Join-Path $env:ProgramFiles "dotnet"
 if ((Test-Path "$dotnetDir\dotnet.exe") -and (";$env:Path;" -notlike "*;$dotnetDir;*")) {
     $env:Path = "$dotnetDir;$env:Path"
 }
@@ -75,7 +77,6 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_run.log" }
 $metricsFile = "$scriptDrive\hobl_data\net_aspire_results.csv"
 $traceFile = "$scriptDrive\hobl_data\net_aspire_results.trace"
-$aspireDir = "$scriptDrive\aspire"
 
 # Ensure log directory exists
 $logDir = Split-Path $logFile -Parent
@@ -104,6 +105,8 @@ function check {
 "-- net_aspire run started" | log
 Write-RunPhaseMarker "phase.run_prep.start"
 
+$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ErrorAction Stop
+
 # Change to aspire directory
 if (-not (Test-Path $aspireDir)) {
     " ERROR - Aspire directory not found: $aspireDir" | log
@@ -123,26 +126,30 @@ if (-not (Test-Path ".\Aspire.slnx")) {
 #
 # The Aspire repo uses Microsoft's Arcade SDK, which includes an MSBuild task called
 # InstallDotNetCore. This task runs DURING the build (not before it) and downloads
-# additional .NET runtimes into a local .dotnet directory (e.g. C:\aspire\.dotnet\).
+# additional .NET runtimes into a repo-local .dotnet directory.
 # The problem: those downloaded runtimes are x64-only, which causes hostpolicy.dll
 # load failures (HRESULT 0x800700C1 = bad image format) on ARM64 hosts.
 #
 # Setting DOTNET_INSTALL_DIR tells the Arcade SDK "the .NET install lives here" —
-# so instead of creating C:\aspire\.dotnet\ with x64 binaries, it points at
-# C:\Program Files\dotnet where the correct ARM64 SDK and runtimes were installed
+# so instead of creating repo-local x64 binaries, it points at
+# the discovered dotnet install where the correct ARM64 SDK and runtimes were installed
 # during prep. The Arcade bootstrap sees the runtimes already exist and skips the
 # x64 download entirely.
 #
 # This must be set in every process because HOBL launches run in a separate shell
 # that doesn't inherit env vars set during prep.
-$env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
-"-- DOTNET_INSTALL_DIR set to '$($env:DOTNET_INSTALL_DIR)' (prevents Arcade SDK from downloading x64 runtimes)" | log
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
 if (-not $dotnetCmd) {
     " ERROR - dotnet not found on PATH. Prep may not have completed, or PATH was not refreshed." | log
     " ERROR - PATH: $env:Path" | log
     Exit 1
 }
+if ($WorkloadDrive -and $dotnetCmd.Source -ne "$env:DOTNET_ROOT\dotnet.exe") {
+    " ERROR - Expected dotnet from $env:DOTNET_ROOT on the workload drive, found $($dotnetCmd.Source). Re-run prep." | log
+    Exit 1
+}
+$env:DOTNET_INSTALL_DIR = Split-Path -Parent $dotnetCmd.Source
+"-- DOTNET_INSTALL_DIR set to '$($env:DOTNET_INSTALL_DIR)' (prevents Arcade SDK from downloading x64 runtimes)" | log
 "-- dotnet on PATH: $($dotnetCmd.Source)" | log
 "-- Active SDK version: $(dotnet --version 2>&1)" | log
 "-- All installed SDKs:" | log
@@ -171,12 +178,20 @@ check($lastexitcode)
 # ============================================================================
 # Build phase (timed)
 # ============================================================================
+$buildArgs = @("build", "Aspire.slnx", "--no-restore")
+if ($binlog) {
+    $binlogFile = Join-Path "$scriptDrive\hobl_data" "net_aspire_build_$(Get-Date -Format 'yyyyMMdd_HHmmss_fffffff').binlog"
+    $buildArgs += "-bl:$binlogFile"
+    "-- Binary logging enabled (adds build overhead): $binlogFile" | log
+}
+
+"-- Build command: dotnet $($buildArgs -join ' ')" | log
 "-- net_aspire build started" | log
 Write-RunPhaseMarker "phase.run_prep.end"
 Write-RunPhaseMarker "phase.run_build.start"
 
 $buildDuration = Measure-Command {
-    dotnet build Aspire.slnx --no-restore > "$logDir\net_aspire_build.log" 2>&1
+    dotnet @buildArgs > "$logDir\net_aspire_build.log" 2>&1
 }
 check($lastexitcode)
 

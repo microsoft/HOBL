@@ -2,7 +2,8 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -15,6 +16,10 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_prep.log" }
+
+# Keep the patched checkout separate from the unmodified v17 and v9.4.2 workloads.
+$aspireTag = "v17.0.0"
+$dotnetSdkVersion = "11.0.100"
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -128,16 +133,16 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
-"-- Installing .NET SDK 10.0 - 10.0.100-preview.5.25277.114 same version that's in restore.cmd" | log
-winget install --id Microsoft.DotNet.SDK.Preview --source winget --version 10.0.100-preview.5.25277.114 --accept-source-agreements --accept-package-agreements
+"-- Installing .NET SDK $dotnetSdkVersion - same version that's in Aspire $aspireTag global.json" | log
+winget install --id Microsoft.DotNet.SDK.11 --source winget --version $dotnetSdkVersion --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 # -------------------------------------------------------------------
-# Install .NET 8.0 SDK
+# Install .NET 10.0 SDK (provides the net10.0 runtimes Aspire $aspireTag also targets)
 # -------------------------------------------------------------------
-"-- Installing .NET 8.0 SDK" | log
-winget install --id Microsoft.DotNet.SDK.8 --source winget --accept-source-agreements --accept-package-agreements
+"-- Installing .NET 10.0 SDK" | log
+winget install --id Microsoft.DotNet.SDK.10 --source winget --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
@@ -180,21 +185,56 @@ check($lastexitcode)
 # -------------------------------------------------------------------
 # Clone and checkout Aspire repo
 # -------------------------------------------------------------------
-"-- Cloning dotnet/aspire repository" | log
-Set-Location $scriptDrive\
-git clone https://github.com/dotnet/aspire.git
-checkGitClone $lastexitcode "$scriptDrive\aspire"
+$systemDotnetDir = Split-Path -Parent $dotnetExe.Source
+$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ErrorAction Stop
+if ($WorkloadDrive) {
+    "-- Copying $systemDotnetDir to $env:DOTNET_ROOT" | log
+    robocopy $systemDotnetDir $env:DOTNET_ROOT /MIR /MT:16 /R:2 /W:5 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($lastexitcode -ge 8) {
+        " ERROR - Copying the .NET install failed (robocopy exit code $lastexitcode)" | log
+        Exit 1
+    }
+}
+"-- Cloning dotnet/aspire repository to $aspireDir" | log
+Set-Location (Split-Path -Parent $aspireDir)
+git clone https://github.com/dotnet/aspire.git $aspireDir
+checkGitClone $lastexitcode $aspireDir
 
-"-- Checking out tag v9.4.2" | log
-checkSetLocation "$scriptDrive\aspire"
-git checkout v9.4.2
+"-- Checking out tag $aspireTag" | log
+checkSetLocation $aspireDir
+git checkout $aspireTag
 check($lastexitcode)
+
+"-- Applying microsoft/aspire#22815 (local Windows Playwright provisioning is opt-in)" | log
+$playwrightPatch = Join-Path $PSScriptRoot "aspire-22815.patch"
+if (-not (Test-Path -LiteralPath $playwrightPatch)) {
+    " ERROR - Playwright patch not found: $playwrightPatch" | log
+    Exit 1
+}
+git apply --reverse --check $playwrightPatch 2>$null
+if ($lastexitcode -eq 0) {
+    "   Playwright patch already applied" | log
+} else {
+    git apply --check $playwrightPatch
+    check($lastexitcode)
+    git apply $playwrightPatch
+    check($lastexitcode)
+}
+
+# global.json pins the SDK; confirm the one we installed is the one selected.
+$activeSdkVersion = (dotnet --version 2>&1 | Out-String).Trim()
+if ($activeSdkVersion -ne $dotnetSdkVersion) {
+    " ERROR - Expected .NET SDK $dotnetSdkVersion in $aspireDir, but dotnet selected '$activeSdkVersion'." | log
+    Exit 1
+}
+"-- Aspire SDK version: $activeSdkVersion" | log
 
 # -------------------------------------------------------------------
 # ARM64 workaround: remove incompatible .NET Core 2.0.9 runtime
 # -------------------------------------------------------------------
 if ($isARM64) {
-    $net20RuntimePath = "C:\Program Files\dotnet\shared\Microsoft.NETCore.App\2.0.9"
+    $dotnetInstallDir = if ($WorkloadDrive) { $env:DOTNET_ROOT } else { $systemDotnetDir }
+    $net20RuntimePath = Join-Path $dotnetInstallDir "shared\Microsoft.NETCore.App\2.0.9"
     if (Test-Path $net20RuntimePath) {
         # Workaround: .NET Core 2.0.9 runtime does not have ARM64 Windows binaries (EOL Oct 2018).
         # The Azure Functions ExtensionsMetadataGenerator v4.0.1 targets netcoreapp2.0 and fails
@@ -216,7 +256,7 @@ if ($isARM64) {
 # native binaries on ARM64 hosts, causing hostpolicy.dll load failures (0x800700C1).
 # Setting DOTNET_INSTALL_DIR to the system SDK tells the Arcade bootstrap to skip
 # installing its own SDK, and using 'dotnet' directly bypasses build.cmd entirely.
-$env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
+$env:DOTNET_INSTALL_DIR = if ($WorkloadDrive) { $env:DOTNET_ROOT } else { $systemDotnetDir }
 "-- Set DOTNET_INSTALL_DIR=$($env:DOTNET_INSTALL_DIR) to use system SDK" | log
 
 # -------------------------------------------------------------------

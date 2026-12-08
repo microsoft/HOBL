@@ -1,2 +1,3 @@
 *.sh text eol=lf
+aspire-22815.patch text eol=lf -whitespace
 setup/dut_setup.sh binary

@@ -2,6 +2,8 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
 export SUDO_ASKPASS=$BIN_DIR/get_password.sh
@@ -91,20 +93,39 @@ cd $BIN_DIR || {
     exit 1
 }
 
+# Keep the patched checkout separate from the unmodified v17 and v9.4.2 workloads.
+ASPIRE_TAG="v17.0.0"
+ASPIRE_DIR="$BIN_DIR/aspire_v17_playwright"
+
 # Clone repo (or verify it exists)
-log "-- Cloning repo"
-if [ -d "$BIN_DIR/aspire" ]; then
+log "-- Cloning repo to $ASPIRE_DIR"
+if [ -d "$ASPIRE_DIR" ]; then
     log "✓ Aspire repo already exists"
-    cd $BIN_DIR/aspire
+    cd $ASPIRE_DIR
 else
-    git clone https://github.com/dotnet/aspire.git
+    git clone https://github.com/dotnet/aspire.git "$ASPIRE_DIR"
     check_status "Git clone"
-    cd $BIN_DIR/aspire
+    cd $ASPIRE_DIR
 fi
 
-log "-- Checkout version 9.4.2"
-git checkout v9.4.2
-check_status "Git checkout v9.4.2"
+log "-- Checkout version $ASPIRE_TAG"
+git checkout $ASPIRE_TAG
+check_status "Git checkout $ASPIRE_TAG"
+
+log "-- Applying microsoft/aspire#22815 (local Windows Playwright provisioning is opt-in)"
+PLAYWRIGHT_PATCH="$SCRIPT_DIR/aspire-22815.patch"
+if [ ! -f "$PLAYWRIGHT_PATCH" ]; then
+    log " ERROR - Playwright patch not found: $PLAYWRIGHT_PATCH"
+    exit 1
+fi
+if git apply --reverse --check "$PLAYWRIGHT_PATCH" 2>/dev/null; then
+    log "   Playwright patch already applied"
+else
+    git apply --check "$PLAYWRIGHT_PATCH"
+    check_status "Playwright patch validation"
+    git apply "$PLAYWRIGHT_PATCH"
+    check_status "Playwright patch application"
+fi
 
 # Install Brew (or verify it exists at default location)
 log "-- Installing Brew"
@@ -165,8 +186,12 @@ source ~/.zprofile
 check_command "pyenv" || exit 1
 
 log "-- Installing Python 3.12.10"
-pyenv install 3.12.10 -f
-check_status "Python 3.12.10 installation"
+if ! pyenv versions --bare | grep -qx "3.12.10"; then
+    pyenv install 3.12.10
+    check_status "Python 3.12.10 installation"
+else
+    log "Python 3.12.10 already installed via pyenv - preserving existing install"
+fi
 
 log "-- Setting Python version"
 pyenv global 3.12.10
@@ -194,7 +219,7 @@ log "✓ Python version confirmed: $PYTHON_VERSION"
 # before validation. We do the same here during prep so that subsequent run
 # iterations (which use plain --build) pass cleanly.
 log "-- Regenerating ConfigurationSchema.json files"
-cd $BIN_DIR/aspire
+cd $ASPIRE_DIR
 # Capture build output so a failure is diagnosable. Without this the entire
 # MSBuild/dotnet error was swallowed and the prep log only said
 # "ConfigurationSchema regeneration failed" with no further clues.
