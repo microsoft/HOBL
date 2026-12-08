@@ -152,12 +152,6 @@ dotnet --list-sdks 2>&1 | ForEach-Object { "   $_" | log }
 $env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT = "300000"
 "-- Set PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000 (5 minutes)" | log
 
-# Aspire v17.0.0 installs Playwright browsers after compiling four test projects on local
-# Windows builds. Upstream made this opt-in (microsoft/aspire#22815, after v17.0.0); MSBuild
-# reads environment variables as properties, so this applies the same behavior.
-$env:InstallBrowsersForPlaywright = "false"
-"-- Set InstallBrowsersForPlaywright=false (matches microsoft/aspire#22815)" | log
-
 # ============================================================================
 # Clean phase (not timed)
 # ============================================================================

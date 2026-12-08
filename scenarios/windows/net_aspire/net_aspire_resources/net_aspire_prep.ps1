@@ -239,10 +239,6 @@ $env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
 $env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT = "300000"
 "-- Set PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000 (5 minutes)" | log
 
-# Skip Playwright browser provisioning (opt-in upstream since microsoft/aspire#22815).
-$env:InstallBrowsersForPlaywright = "false"
-"-- Set InstallBrowsersForPlaywright=false (matches microsoft/aspire#22815)" | log
-
 # -------------------------------------------------------------------
 # Initial restore (so run iterations only need build)
 # -------------------------------------------------------------------
