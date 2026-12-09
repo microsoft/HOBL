@@ -22,7 +22,7 @@ class NetAspire(core.app_scenario.Scenario):
 
     # Set default parameters
     Params.setDefault(module, 'loops', '4')
-    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, .NET, NuGet caches and TEMP (e.g. E:). Default: the HOBL script drive.")
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, NuGet caches and TEMP (e.g. E:). Default: the HOBL script drive.")
     Params.setDefault(module, 'binlog', '0', desc="Collect an MSBuild binary log for each build (adds overhead).", valOptions=['0', '1'])
 
 
