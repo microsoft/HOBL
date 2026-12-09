@@ -91,20 +91,31 @@ cd $BIN_DIR || {
     exit 1
 }
 
+# Merge commit of microsoft/aspire#22815 on main (Aspire 17.1 dev); no release tag contains it yet.
+ASPIRE_COMMIT="23127cfd3d0233fb92c258e9cbbb441d6fa00364"
+ASPIRE_DIR="$BIN_DIR/aspire"
+
 # Clone repo (or verify it exists)
-log "-- Cloning repo"
-if [ -d "$BIN_DIR/aspire" ]; then
+log "-- Cloning repo to $ASPIRE_DIR"
+if [ -d "$ASPIRE_DIR" ]; then
     log "✓ Aspire repo already exists"
-    cd $BIN_DIR/aspire
+    cd $ASPIRE_DIR
 else
-    git clone https://github.com/dotnet/aspire.git
+    git clone https://github.com/dotnet/aspire.git "$ASPIRE_DIR"
     check_status "Git clone"
-    cd $BIN_DIR/aspire
+    cd $ASPIRE_DIR
 fi
 
-log "-- Checkout version 9.4.2"
-git checkout v9.4.2
-check_status "Git checkout v9.4.2"
+# An existing checkout from an older prep_version (e.g. v9.4.2) is upgraded in place: fetch the
+# pinned commit, discard local edits such as regenerated ConfigurationSchema.json files, and
+# remove old build outputs so the tree matches a fresh clone.
+log "-- Checkout commit $ASPIRE_COMMIT (microsoft/aspire#22815)"
+git fetch origin $ASPIRE_COMMIT
+check_status "Git fetch $ASPIRE_COMMIT"
+git checkout --force $ASPIRE_COMMIT
+check_status "Git checkout $ASPIRE_COMMIT"
+git clean -xdf -q
+check_status "Git clean"
 
 # Install Brew (or verify it exists at default location)
 log "-- Installing Brew"
@@ -194,7 +205,7 @@ log "✓ Python version confirmed: $PYTHON_VERSION"
 # before validation. We do the same here during prep so that subsequent run
 # iterations (which use plain --build) pass cleanly.
 log "-- Regenerating ConfigurationSchema.json files"
-cd $BIN_DIR/aspire
+cd $ASPIRE_DIR
 # Capture build output so a failure is diagnosable. Without this the entire
 # MSBuild/dotnet error was swallowed and the prep log only said
 # "ConfigurationSchema regeneration failed" with no further clues.

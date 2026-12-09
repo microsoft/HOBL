@@ -1,24 +1,38 @@
 # .NET Aspire Build Workload
 
 Builds the [.NET Aspire](https://github.com/dotnet/aspire) cloud-app orchestration stack from
-source (tag `v9.4.2`). It restores, cleans, then performs a no-restore rebuild of
+source at commit `23127cfd`, the merge of [microsoft/aspire#22815](https://github.com/microsoft/aspire/pull/22815)
+on `main` (Aspire 17.1 dev). It restores, cleans, then performs a no-restore rebuild of
 `Aspire.slnx` and reports build time — a large managed (.NET / MSBuild) build workload.
 
 ## What HOBL sets up (from `net_aspire_resources/net_aspire_prep.ps1`)
 
-- winget: .NET SDK 10 preview, .NET SDK 8, Git
-- Clones `dotnet/aspire` @ `v9.4.2` to `<drive>\aspire`
+- winget: .NET SDK 11.0.100, .NET SDK 10, Git
+- Clones `dotnet/aspire` @ `23127cfd3d0233fb92c258e9cbbb441d6fa00364` to `<drive>\aspire`. An existing
+  checkout from an older prep_version (v9.4.2) is upgraded in place and cleaned to match a fresh clone.
+- That PR makes Playwright browser provisioning opt-in for local Windows builds. No release tag
+  contains it yet (v17.0.1 does not). Results are not comparable to v9.4.2 baselines.
+
+## Choose the build drive (e.g. NTFS vs ReFS)
+
+Set `net_aspire:workload_drive=E:` (also accepts `E`, `e:` and `E:\`).
+The checkout moves to `E:\aspire`; NuGet packages, HTTP cache, TEMP and a prep-time
+copy of the discovered .NET install move to `E:\aspire_cache`. Re-run prep after changing
+the installed SDKs. Each phase logs the filesystem and Dev Drive status.
+HOBL scripts, logs and results stay on the original drive; build timing is unchanged.
+Prep is tracked per drive (`net_aspire20_E`). An empty value or the HOBL script drive
+keeps the default paths, caches and `net_aspire20` prep marker. Drive selection is Windows-only.
 
 ## Run it standalone (Windows)
 
 ```powershell
-winget install --id Microsoft.DotNet.SDK.Preview --source winget --version 10.0.100-preview.5.25277.114
-winget install --id Microsoft.DotNet.SDK.8 --source winget
+winget install --id Microsoft.DotNet.SDK.11 --source winget --version 11.0.100
+winget install --id Microsoft.DotNet.SDK.10 --source winget
 winget install --id Git.Git --source winget
 
 git clone https://github.com/dotnet/aspire.git
 cd aspire
-git checkout v9.4.2
+git checkout 23127cfd3d0233fb92c258e9cbbb441d6fa00364
 
 # Timed workload
 dotnet restore Aspire.slnx
