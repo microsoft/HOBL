@@ -29,6 +29,11 @@ class MacNetAspire(core.app_scenario.Scenario):
 
         self.target = f"{self.dut_exec_path}/{self.resources}"
 
+        # Always upload resources so run scripts match this checkout even when prep is
+        # skipped (e.g. switching between branches that use different prep_versions).
+        logging.info(f"Uploading test files to {self.target}")
+        self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
+
         # Test if already set up
         if self.checkPrepStatus([self.module + self.prep_version]):
             logging.info("Preparing for first use.")
@@ -36,10 +41,6 @@ class MacNetAspire(core.app_scenario.Scenario):
             # Create SUDO_ASKPASS helper script to automate sudo password entry
             self._call(["zsh", f"-c \"echo '#!/bin/sh\necho {self.password}' > {self.dut_exec_path}/get_password.sh\""])
             self._call(["zsh", f"-c \"chmod 700 {self.dut_exec_path}/get_password.sh\""])
-
-            # Copy over resources to DUT
-            logging.info(f"Uploading test files to {self.target}")
-            self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
