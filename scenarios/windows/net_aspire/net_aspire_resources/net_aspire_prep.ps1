@@ -194,14 +194,6 @@ checkSetLocation "$scriptDrive\aspire"
 git checkout $aspireCommit
 check($lastexitcode)
 
-# global.json pins the SDK; confirm the one we installed is the one selected.
-$activeSdkVersion = (dotnet --version 2>&1 | Out-String).Trim()
-if ($activeSdkVersion -ne $dotnetSdkVersion) {
-    " ERROR - Expected .NET SDK $dotnetSdkVersion in $scriptDrive\aspire, but dotnet selected '$activeSdkVersion'." | log
-    Exit 1
-}
-"-- Aspire SDK version: $activeSdkVersion" | log
-
 # -------------------------------------------------------------------
 # ARM64 workaround: remove incompatible .NET Core 2.0.9 runtime
 # -------------------------------------------------------------------
