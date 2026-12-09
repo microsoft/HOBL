@@ -5,7 +5,7 @@
 # Device ping
 ##
 
-import core.parameters
+from core.parameters import Params
 import argparse
 import requests
 import json
@@ -73,12 +73,12 @@ def main():
         print('Missing profile')
         return
 
-    parameters.Params(args.profile)
-    parameters.Params.setOverrides(args.overrides)
+    Params(args.profile)
+    Params.setOverrides(args.overrides)
 
-    dashboard_url = parameters.Params.get('global', 'dashboard_url')
-    dut_name      = parameters.Params.get('global', 'dut_name')
-    dut_ip        = parameters.Params.get('global', 'dut_ip')
+    dashboard_url = Params.get('global', 'dashboard_url')
+    dut_name      = Params.get('global', 'dut_name')
+    dut_ip        = Params.get('global', 'dut_ip')
 
     battery_status = 'Unavailable'
     battery_charge = -1

@@ -70,7 +70,7 @@ class Scenario(unittest.TestCase):
     scenario_prev_time = 0
     scenario_accumulated_time = 0
 
-    web_replay_version = "v1.5.0"
+    web_replay_version = "v1.6.0"
     MAX_SCREENS = 4  # Maximum number of screens to support
 
     def __init__(self, *args, **kwargs):
@@ -4021,6 +4021,7 @@ class Scenario(unittest.TestCase):
             web_replay_cmd_args += f" --https_port={self.web_replay_https_port}"
         elif self.platform.lower() == "macos" or self.platform.lower() == "linux":
             web_replay_cmd_args += f" --http_proxy_port={self.web_replay_https_port}"
+            web_replay_cmd_args += f" --enable_real_proxy"
 
         if self.web_replay_ip == self.host_ip:
             web_replay_cmd_args += f" --out_dir={os.path.join(self.result_dir, 'web_replay')}"
@@ -4182,7 +4183,7 @@ class Scenario(unittest.TestCase):
             for service in services:
                 if "*" in service:
                     continue
-                self._call(["networksetup", f'-setwebproxy "{service}" {self.web_replay_ip} {self.web_replay_http_port}'])
+                self._call(["networksetup", f'-setwebproxy "{service}" {self.web_replay_ip} {self.web_replay_https_port}'])
                 self._call(["networksetup", f'-setsecurewebproxy "{service}" {self.web_replay_ip} {self.web_replay_https_port}'])
         else:
             self._call([
