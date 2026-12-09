@@ -106,16 +106,9 @@ else
     cd $ASPIRE_DIR
 fi
 
-# An existing checkout from an older prep_version (e.g. v9.4.2) is upgraded in place: fetch the
-# pinned commit, discard local edits such as regenerated ConfigurationSchema.json files, and
-# remove old build outputs so the tree matches a fresh clone.
 log "-- Checkout commit $ASPIRE_COMMIT (microsoft/aspire#22815)"
-git fetch origin $ASPIRE_COMMIT
-check_status "Git fetch $ASPIRE_COMMIT"
-git checkout --force $ASPIRE_COMMIT
+git checkout $ASPIRE_COMMIT
 check_status "Git checkout $ASPIRE_COMMIT"
-git clean -xdf -q
-check_status "Git clean"
 
 # Install Brew (or verify it exists at default location)
 log "-- Installing Brew"
