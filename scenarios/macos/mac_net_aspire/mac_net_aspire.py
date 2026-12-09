@@ -29,8 +29,9 @@ class MacNetAspire(core.app_scenario.Scenario):
 
         self.target = f"{self.dut_exec_path}/{self.resources}"
 
-        # Always upload resources so run scripts match this checkout even when prep is
-        # skipped (e.g. switching between branches that use different prep_versions).
+        # Upload resources on every run, not only before prep. Prep is skipped when its marker
+        # already exists on the DUT, which would leave the run scripts from whichever branch
+        # uploaded last.
         logging.info(f"Uploading test files to {self.target}")
         self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
 
