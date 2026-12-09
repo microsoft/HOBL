@@ -1,8 +1,8 @@
 # .NET Aspire Build Workload
 
 Builds the [.NET Aspire](https://github.com/dotnet/aspire) cloud-app orchestration stack from
-source at commit `23127cfd`, the merge of [microsoft/aspire#22815](https://github.com/microsoft/aspire/pull/22815)
-on `main` (Aspire 17.1 dev). It restores, cleans, then performs a no-restore rebuild of
+source at commit `23127cfd` (Aspire 17.1 dev), which includes
+[microsoft/aspire#22815](https://github.com/microsoft/aspire/pull/22815). It restores, cleans, then performs a no-restore rebuild of
 `Aspire.slnx` and reports build time — a large managed (.NET / MSBuild) build workload.
 
 ## What HOBL sets up (from `net_aspire_resources/net_aspire_prep.ps1`)
@@ -11,17 +11,6 @@ on `main` (Aspire 17.1 dev). It restores, cleans, then performs a no-restore reb
 - Clones `dotnet/aspire` @ `23127cfd3d0233fb92c258e9cbbb441d6fa00364` to `<drive>\aspire`. Delete an
   existing v9.4.2 checkout there first (on macOS, `/Users/Shared/hobl_bin/aspire`); otherwise prep
   fails at checkout because the old clone does not contain this commit.
-- That PR makes Playwright browser provisioning opt-in for local Windows builds. No release tag
-  contains it yet (v17.0.1 does not). Results are not comparable to v9.4.2 baselines.
-
-## Choose the build drive (e.g. NTFS vs ReFS)
-
-Set `net_aspire:workload_drive=E:` (also accepts `E`, `e:` and `E:\`).
-The checkout moves to `E:\aspire`; NuGet packages, HTTP cache and TEMP move to `E:\aspire_cache`.
-The .NET SDK stays in its system install location. Each phase logs the filesystem and Dev Drive status.
-HOBL scripts, logs and results stay on the original drive; build timing is unchanged.
-Prep is tracked per drive (`net_aspire10_E`). An empty value or the HOBL script drive
-keeps the default paths, caches and `net_aspire10` prep marker. Drive selection is Windows-only.
 
 ## Run it standalone (Windows)
 

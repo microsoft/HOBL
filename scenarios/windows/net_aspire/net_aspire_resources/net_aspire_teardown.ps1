@@ -2,8 +2,7 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = "",
-    [string]$WorkloadDrive = ""
+    [string]$logFile = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -51,10 +50,9 @@ function log {
 
 Set-Content -Path $logFile -encoding utf8 "-- net_aspire teardown started ($logSuffix version)"
 
-$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ErrorAction Stop
-if (Test-Path $aspireDir) {
+if (Test-Path "$scriptDrive\aspire") {
     "-- Cleaning Aspire build artifacts" | log
-    Set-Location $aspireDir
+    Set-Location $scriptDrive\aspire
     dotnet clean Aspire.slnx 2>&1 | Out-Null
     "   Clean completed" | log
 } else {
