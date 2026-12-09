@@ -20,8 +20,8 @@ The checkout moves to `E:\aspire`; NuGet packages, HTTP cache, TEMP and a prep-t
 copy of the discovered .NET install move to `E:\aspire_cache`. Re-run prep after changing
 the installed SDKs. Each phase logs the filesystem and Dev Drive status.
 HOBL scripts, logs and results stay on the original drive; build timing is unchanged.
-Prep is tracked per drive (`net_aspire20_E`). An empty value or the HOBL script drive
-keeps the default paths, caches and `net_aspire20` prep marker. Drive selection is Windows-only.
+Prep is tracked per drive (`net_aspire10_E`). An empty value or the HOBL script drive
+keeps the default paths, caches and `net_aspire10` prep marker. Drive selection is Windows-only.
 
 ## Run it standalone (Windows)
 
