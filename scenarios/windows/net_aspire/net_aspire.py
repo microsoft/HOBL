@@ -6,7 +6,9 @@
 ##
 
 import logging
+import ntpath
 import os
+import re
 import core.app_scenario
 from core.parameters import Params
 from datetime import datetime
@@ -21,6 +23,7 @@ class NetAspire(core.app_scenario.Scenario):
     # Set default parameters
     Params.setDefault(module, 'loops', '4')
     Params.setDefault(module, 'binlog', '0', desc="Collect an MSBuild binary log for each build (adds overhead).", valOptions=['0', '1'])
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, NuGet caches and TEMP (e.g. E:). Default: the HOBL script drive.")
 
 
     def setUp(self):
@@ -28,6 +31,16 @@ class NetAspire(core.app_scenario.Scenario):
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
         self.binlog = Params.get(self.module, 'binlog') == '1'
+        drive = Params.get(self.module, 'workload_drive').strip()
+        if drive:
+            match = re.fullmatch(r'([A-Za-z]):?\\?', drive)
+            if not match:
+                raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:', got {drive!r}.")
+            drive = match[1].upper() + ":"
+            if drive == ntpath.splitdrive(self.dut_exec_path)[0].upper():
+                drive = ""
+        self.drive_arg = f" -WorkloadDrive {drive}" if drive else ""
+        prep_suffix = self.prep_version + (f"_{drive[0]}" if drive else "")
 
         self.target = f"{self.dut_exec_path}\\{self.resources}"
 
@@ -38,16 +51,16 @@ class NetAspire(core.app_scenario.Scenario):
         self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", self.dut_exec_path)
 
         # Test if already set up
-        if self.checkPrepStatus([self.module + self.prep_version]):
+        if self.checkPrepStatus([self.module + prep_suffix]):
             logging.info("Preparing for first use.")
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
             try:
-                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1"])
+                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg}"])
             finally:
                 self._copy_data_from_remote(self.result_dir)
-            self.createPrepStatusControlFile(self.prep_version)
+            self.createPrepStatusControlFile(prep_suffix)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
@@ -58,7 +71,7 @@ class NetAspire(core.app_scenario.Scenario):
         run_args = " -binlog" if self.binlog else ""
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
-            self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}{run_args}"])
+            self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}{self.drive_arg}{run_args}"])
 
 
     def tearDown(self):
@@ -67,7 +80,7 @@ class NetAspire(core.app_scenario.Scenario):
         core.app_scenario.Scenario.tearDown(self)
 
         logging.info("Executing teardown script.")
-        self._call(["pwsh", f"{self.target}\\{self.module}_teardown.ps1"])
+        self._call(["pwsh", f"{self.target}\\{self.module}_teardown.ps1{self.drive_arg}"])
 
 
     def kill(self):

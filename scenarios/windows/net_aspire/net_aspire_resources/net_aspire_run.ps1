@@ -4,7 +4,8 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [switch]$binlog
+    [switch]$binlog,
+    [string]$WorkloadDrive = ""
 )
 
 # Require PowerShell > 7
@@ -76,7 +77,6 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_run.log" }
 $metricsFile = "$scriptDrive\hobl_data\net_aspire_results.csv"
 $traceFile = "$scriptDrive\hobl_data\net_aspire_results.trace"
-$aspireDir = "$scriptDrive\aspire"
 
 # Ensure log directory exists
 $logDir = Split-Path $logFile -Parent
@@ -104,6 +104,8 @@ function check {
 
 "-- net_aspire run started" | log
 Write-RunPhaseMarker "phase.run_prep.start"
+
+$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ErrorAction Stop
 
 # Change to aspire directory
 if (-not (Test-Path $aspireDir)) {
