@@ -8,8 +8,9 @@ on `main` (Aspire 17.1 dev). It restores, cleans, then performs a no-restore reb
 ## What HOBL sets up (from `net_aspire_resources/net_aspire_prep.ps1`)
 
 - winget: .NET SDK 11.0.100, .NET SDK 10, Git
-- Clones `dotnet/aspire` @ `23127cfd3d0233fb92c258e9cbbb441d6fa00364` to `<drive>\aspire`. An existing
-  checkout from an older prep_version (v9.4.2) is upgraded in place and cleaned to match a fresh clone.
+- Clones `dotnet/aspire` @ `23127cfd3d0233fb92c258e9cbbb441d6fa00364` to `<drive>\aspire`. Delete an
+  existing v9.4.2 checkout there first (on macOS, `/Users/Shared/hobl_bin/aspire`); otherwise prep
+  fails at checkout because the old clone does not contain this commit.
 - That PR makes Playwright browser provisioning opt-in for local Windows builds. No release tag
   contains it yet (v17.0.1 does not). Results are not comparable to v9.4.2 baselines.
 

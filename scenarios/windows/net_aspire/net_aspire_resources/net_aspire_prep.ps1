@@ -200,16 +200,9 @@ Set-Location (Split-Path -Parent $aspireDir)
 git clone https://github.com/dotnet/aspire.git $aspireDir
 checkGitClone $lastexitcode $aspireDir
 
-# An existing checkout from an older prep_version (e.g. v9.4.2) is upgraded in place: fetch the
-# pinned commit, discard local edits such as regenerated ConfigurationSchema.json files, and
-# remove old build outputs so the tree matches a fresh clone.
 "-- Checking out commit $aspireCommit (microsoft/aspire#22815)" | log
 checkSetLocation $aspireDir
-git fetch origin $aspireCommit
-check($lastexitcode)
-git checkout --force $aspireCommit
-check($lastexitcode)
-git -c core.longpaths=true clean -xdf -q
+git checkout $aspireCommit
 check($lastexitcode)
 
 # global.json pins the SDK; confirm the one we installed is the one selected.
