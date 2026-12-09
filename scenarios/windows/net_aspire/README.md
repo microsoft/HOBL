@@ -14,12 +14,12 @@ source at commit `23127cfd` (Aspire 17.1 dev), which includes
 
 ## Choose the build drive (e.g. NTFS vs ReFS)
 
-Set `net_aspire:workload_drive=E:` (also accepts `E`, `e:` and `E:\`).
+Set `net_aspire:workload_drive=E:`.
 The checkout moves to `E:\aspire`; NuGet packages, HTTP cache and TEMP move to `E:\aspire_cache`.
 The .NET SDK stays in its system install location. Each phase logs the filesystem and Dev Drive status.
 HOBL scripts, logs and results stay on the original drive; build timing is unchanged.
-Prep is tracked per drive (`net_aspire10_E`). An empty value or the HOBL script drive
-keeps the default paths, caches and `net_aspire10` prep marker. Drive selection is Windows-only.
+Prep is tracked per drive (`net_aspire10_E`). An empty value keeps the default paths,
+caches and `net_aspire10` prep marker. Drive selection is Windows-only.
 
 ## Run it standalone (Windows)
 

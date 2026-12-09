@@ -6,9 +6,7 @@
 ##
 
 import logging
-import ntpath
 import os
-import re
 import core.app_scenario
 from core.parameters import Params
 from datetime import datetime
@@ -31,14 +29,7 @@ class NetAspire(core.app_scenario.Scenario):
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
         self.binlog = Params.get(self.module, 'binlog') == '1'
-        drive = Params.get(self.module, 'workload_drive').strip()
-        if drive:
-            match = re.fullmatch(r'([A-Za-z]):?\\?', drive)
-            if not match:
-                raise ValueError(f"{self.module}:workload_drive must be a DUT drive letter such as 'E:', got {drive!r}.")
-            drive = match[1].upper() + ":"
-            if drive == ntpath.splitdrive(self.dut_exec_path)[0].upper():
-                drive = ""
+        drive = Params.get(self.module, 'workload_drive')
         self.drive_arg = f" -WorkloadDrive {drive}" if drive else ""
         prep_suffix = self.prep_version + (f"_{drive[0]}" if drive else "")
 
