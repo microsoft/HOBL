@@ -1,0 +1,158 @@
+[
+    {
+        "children": [],
+        "description": "Switch between Edge tabs every 60 seconds, 10 times, and stay idle to measure switch related power.",
+        "enabled": true,
+        "id": "IWEB01",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Use Microsoft Edge",
+        "enabled": true,
+        "id": "IWEB02",
+        "name": "[global:browser]",
+        "type": "Set",
+        "value": "Edge"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "IWEB03",
+        "name": "[web_replay_run]",
+        "type": "Set",
+        "value": "1"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0",
+                "description": "Select pages for this web tab switching scenario",
+                "enabled": true,
+                "id": "IWEB07",
+                "name": "[web:web_workload]",
+                "type": "Set",
+                "value": "instagram amazonbsg amazonvacuum googleimagesapollo googleimageslondon theverge googlesearchsuperbowl"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "IWEB04",
+                "include_path": "..\\_library\\web\\web_setup",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "5",
+                "description": "",
+                "enabled": true,
+                "id": "IWEB05",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "IWEB06",
+                "include_path": "..\\_library\\web\\web_run",
+                "params": [
+                    {
+                        "name": "[load_only]",
+                        "val_options": "0,1",
+                        "value": "1"
+                    }
+                ],
+                "type": "Include"
+            }
+        ],
+        "description": "Open the standard web workload in Edge without productivity apps",
+        "enabled": true,
+        "id": "IWEB08",
+        "type": "Setup"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "60",
+                "description": "Wait one minute before the first tab switch",
+                "enabled": true,
+                "id": "IWEB12",
+                "type": "Delay"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "60",
+                        "description": "Switch to the next Edge tab",
+                        "enabled": true,
+                        "id": "IWEB09",
+                        "text": "\ue009\ue004",
+                        "type": "Type",
+                        "typing_delay": "0"
+                    }
+                ],
+                "count": "10",
+                "delay": "0.0",
+                "description": "10 tab switches with a 60-second delay after each switch (600 seconds)",
+                "enabled": true,
+                "id": "IWEB10",
+                "type": "Loop"
+            }
+        ],
+        "description": "Wait 60 seconds, then switch Edge tabs 10 times, waiting 60 seconds after each switch",
+        "enabled": true,
+        "id": "IWEB11",
+        "type": "Run Test"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "IWEB13",
+                "include_path": "..\\_library\\web\\web_close_tabs",
+                "params": [
+                    {
+                        "name": "[num_tabs_to_close]",
+                        "val_options": "",
+                        "value": "1"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "IWEB14",
+                "include_path": "..\\_library\\web\\web_close_browser",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "IWEB15",
+                "include_path": "..\\_library\\web\\web_kill",
+                "type": "Include"
+            }
+        ],
+        "description": "Close Edge and stop web replay",
+        "enabled": true,
+        "id": "IWEB16",
+        "type": "Teardown"
+    }
+]
