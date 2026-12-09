@@ -14,18 +14,20 @@ import time
 class MacNetAspire(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "11"
+    prep_version = "12"
     resources = module + "_resources"
 
 
     # Set default parameters
     Params.setDefault(module, 'loops', '4')
+    Params.setDefault(module, 'binlog', '0', desc="Collect an MSBuild binary log for each build (adds overhead).", valOptions=['0', '1'])
 
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
+        self.binlog = Params.get(self.module, 'binlog') == '1'
 
         self.target = f"{self.dut_exec_path}/{self.resources}"
 
@@ -60,9 +62,10 @@ class MacNetAspire(core.app_scenario.Scenario):
 
 
     def runTest(self):
+        run_args = " --binlog" if self.binlog else ""
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
-            self._call(["zsh", f"{self.target}/{self.module}_run.sh"])
+            self._call(["zsh", f"{self.target}/{self.module}_run.sh{run_args}"])
 
             # TODO: Do we need to call teardown script between each loop to clear cache?
 
