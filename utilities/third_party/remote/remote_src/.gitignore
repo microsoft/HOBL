@@ -7,6 +7,11 @@ LibVNCServer*.tar.gz
 build/
 build_x64/
 build_ARM64/
+build_macos/
+build_linux/
+build_linux_x64/
+build_linux_ARM64/
+install_macos/
 doc/html/
 .ccls-cache
 .cachexs

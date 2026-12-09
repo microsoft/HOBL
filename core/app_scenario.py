@@ -66,8 +66,11 @@ class Scenario(unittest.TestCase):
     toolCallBacks_failed = False
     toolCallBacks_backtrace = []
     tool_failure_reason = None
+    scenario_start_time = 0
+    scenario_prev_time = 0
+    scenario_accumulated_time = 0
 
-    web_replay_version = "v1.5.0"
+    web_replay_version = "v1.6.0"
     MAX_SCREENS = 4  # Maximum number of screens to support
 
     def __init__(self, *args, **kwargs):
@@ -2032,6 +2035,9 @@ class Scenario(unittest.TestCase):
         latest = None
 
         for p in paths:
+            if not p:
+                continue
+
             path = Path(self.resolve(p))
 
             if not path.exists():
@@ -2063,7 +2069,11 @@ class Scenario(unittest.TestCase):
                     prep_str = f"{prep[0]}{prep[1]}"
             else:
                 prep_str = prep
-            if not self._check_remote_file_exists("prep_status\\" + prep_str):
+            if self.platform.lower() == "macos" or self.platform.lower() == "linux":
+                path = f"prep_status/{prep_str}"
+            else:
+                path = f"prep_status\\{prep_str}"
+            if not self._check_remote_file_exists(path):
                 prep_scenarios_to_run.append(prep)
         return prep_scenarios_to_run
 
@@ -2095,8 +2105,8 @@ class Scenario(unittest.TestCase):
 
 
     ''' Checks specified artifact package exists in specified path on host, if not download to specified path '''
-    def _check_and_download(self, name, path, url=""):
-        target = path + "\\" + name
+    def _check_and_download(self, name, path, url="", target_is_dir=False):
+        target = os.path.join(path, name)
         lock = target + ".lock"
         logging.info("Trying to acquire lock: " + lock)
         for count in range(1000):
@@ -2113,37 +2123,25 @@ class Scenario(unittest.TestCase):
         try:
             if not os.path.exists(target):
                 logging.info("Downloading resource: " + name)
-                command = '"c:\\Program Files\\Microsoft SDKs\\Azure\\CLI2\\wbin\\az.cmd" artifacts universal download --organization https://msftdevicespartners.visualstudio.com/ --project="Power" --scope project --feed hobl_resources --name ' + name + ' --version * --path ' + target
-                if url == "": # assume artifact
-                    result = self._host_call(command, expected_exit_code="", output=False)
-                    logging.debug("az call output: " + result)
-                    if "run the login command" in result:
-                        logging.info("Follow instructions in browser to login to Azure...")
-                        result = self._host_call('"c:\\Program Files\\Microsoft SDKs\\Azure\\CLI2\\wbin\\az.cmd" login --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47 --allow-no-subscriptions > nul', expected_exit_code="", output=False)
-                        logging.debug("az login output: " + result)
-                        result = self._host_call(command, expected_exit_code="", output=False)
-                        logging.debug("2nd az call output: " + result)
-                    if "Personal Access Token used has expired" in result:
-                        logging.error("The host computer is using an expired Personal Access Token for https://msftdevicespartners.visualstudio.com.  Please regenerate and try again.")
-                        # os.rmdir(lock)
-                        raise Exception("The host computer is using an expired Personal Access Token for https://msftdevicespartners.visualstudio.com.  Please regenerate and try again.")
-                    elif "You are not authorized" in result:
-                        logging.error("The Personal Access Token being used for https://msftdevicespartners.visualstudio.com is not authorized to access the specified resource.  Please edit the PAT to make sure the 'Packaging' Read scope is selected.")
-                        # os.rmdir(lock)
-                        raise Exception("The Personal Access Token being used for https://msftdevicespartners.visualstudio.com is not authorized to access the specified resource.  Please edit the PAT to make sure the 'Packaging' Read scope is selected.")
-                    elif "Cannot find the package" in result:
-                        logging.error("The specified package cannot be found.")
-                        # os.rmdir(lock)
-                        raise Exception("The specified package cannot be found.")
-                    elif "system cannot find the path" in result:
-                        logging.error("Azure CLI is not installed.  Please run host_setup to install it.")
-                        # os.rmdir(lock)
-                        raise Exception("The specified package cannot be found.")
-                    elif "ERROR" in result:
-                        # os.rmdir(lock)
-                        raise Exception("Error downloading artifact.")
-             
-                else:
+                if target_is_dir:
+                    os.makedirs(target, exist_ok=True)
+                if url.endswith(".zip"):
+                    # get last part of the URL as the filename
+                    name = url.split('/')[-1]
+                    with requests.get(url, stream=True) as r:
+                        with open(name, 'wb') as f:
+                            shutil.copyfileobj(r.raw, f)
+                    # check status code of the request
+                    if r.status_code != 200:
+                        logging.error(f"Failed to download {url}, status code: {r.status_code}")
+                        raise Exception(f"Failed to download {url}, status code: {r.status_code}")
+                    with zipfile.ZipFile(name, 'r') as zip_ref:
+                        if target_is_dir:
+                            zip_ref.extractall(target)
+                        else:
+                            zip_ref.extractall(os.path.dirname(target))
+                    os.remove(name)
+                else: # basic download
                     with requests.get(url, stream=True) as r:
                         with open(target, 'wb') as f:
                             shutil.copyfileobj(r.raw, f)
@@ -4023,6 +4021,7 @@ class Scenario(unittest.TestCase):
             web_replay_cmd_args += f" --https_port={self.web_replay_https_port}"
         elif self.platform.lower() == "macos" or self.platform.lower() == "linux":
             web_replay_cmd_args += f" --http_proxy_port={self.web_replay_https_port}"
+            web_replay_cmd_args += f" --enable_real_proxy"
 
         if self.web_replay_ip == self.host_ip:
             web_replay_cmd_args += f" --out_dir={os.path.join(self.result_dir, 'web_replay')}"
@@ -4184,7 +4183,7 @@ class Scenario(unittest.TestCase):
             for service in services:
                 if "*" in service:
                     continue
-                self._call(["networksetup", f'-setwebproxy "{service}" {self.web_replay_ip} {self.web_replay_http_port}'])
+                self._call(["networksetup", f'-setwebproxy "{service}" {self.web_replay_ip} {self.web_replay_https_port}'])
                 self._call(["networksetup", f'-setsecurewebproxy "{service}" {self.web_replay_ip} {self.web_replay_https_port}'])
         else:
             self._call([
@@ -4258,7 +4257,7 @@ class Scenario(unittest.TestCase):
             logging.debug(f"Checking YouTube playback log entry '{title}'. Comparing expected duration {youtube_duration}s with actual duration {dur:.2f}s")
 
             if not youtube_duration - 15 <= dur <= youtube_duration + 15:
-                err_str = f"Unexpected YouTube {title} playback duration {dur}"
+                err_str = f"Unexpected YouTube {title} playback duration {dur:.0f}"
                 logging.error(err_str)
                 self.fail(err_str)
 
