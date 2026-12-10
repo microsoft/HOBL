@@ -35,6 +35,28 @@ because it would also enable `Aspire.EndToEnd.Tests`, which did not install brow
 The first build also downloads Chromium, so compare later loops. The default `0` leaves the build
 command unchanged (no install). No re-prep is needed.
 
+## Select protobuf/gRPC codegen tools (Windows)
+
+Set `net_aspire:protobuf_tools_cpu` to choose the `protoc` and `grpc_csharp_plugin` used by the timed
+build only; clean and restore are unchanged. Aspire at this commit restores Grpc.Tools 2.83.0, which
+bundles only `windows_x86` and `windows_x64` tools.
+
+| Value | Timed build argument | Tools |
+|---|---|---|
+| `default` | none | Grpc.Tools auto-selection: x64 on x64 Windows, x86 (emulated) on Windows ARM64 |
+| `x86` / `x64` | `-p:Protobuf_ToolsCpu=<value>` | Bundled tools from the restored package; both are emulated on Windows ARM64 |
+| `arm64` | `-p:Protobuf_ProtocFullPath=...` and `-p:gRPC_PluginFullPath=...` | Separately staged native Windows ARM64 tools |
+
+For `arm64`, extract the Grpc.Tools 2.86.0 Windows ARM64 codegen bundle so that `protoc.exe` and
+`grpc_csharp_plugin.exe` are directly under `<script drive>\hobl_bin\grpc-tools-arm64\2.86.0` on the DUT,
+even when `workload_drive` is set. The run script rejects missing or non-ARM64 executables before clean
+and restore. The tools are 2.86.0 while the restored package is 2.83.0, so the comparison also changes
+the tool version. The NuGet cache, `global.json` and system environment are not modified.
+
+Before comparing timings, use `binlog=1` to confirm the actual tool paths and that the generated C# files
+are equivalent, then measure both groups with `binlog=0` and otherwise identical options. Standalone runs
+accept `-protobufToolsCpu x86|x64|arm64`. No re-prep is needed.
+
 ## Run it standalone (Windows)
 
 ```powershell

@@ -6,7 +6,9 @@ param(
     [string]$startTime = (Get-Date).ToString("o"),
     [string]$WorkloadDrive = "",
     [switch]$binlog,
-    [switch]$playwrightBrowsers
+    [switch]$playwrightBrowsers,
+    [ValidateSet("default", "x86", "x64", "arm64")]
+    [string]$protobufToolsCpu = "default"
 )
 
 # Require PowerShell > 7
@@ -103,8 +105,52 @@ function check {
     }
 }
 
+function Test-Arm64Executable {
+    param([string]$Path)
+
+    # PE header: "MZ" DOS signature, e_lfanew at 0x3C, then "PE\0\0" and Machine 0xAA64 (ARM64).
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        $reader = [System.IO.BinaryReader]::new($stream)
+        if ($stream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5A4D) {
+            return $false
+        }
+        $stream.Position = 0x3C
+        $peOffset = $reader.ReadUInt32()
+        if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 6)) {
+            return $false
+        }
+        $stream.Position = $peOffset
+        return ($reader.ReadUInt32() -eq 0x00004550 -and $reader.ReadUInt16() -eq 0xAA64)
+    } finally {
+        $stream.Dispose()
+    }
+}
+
 "-- net_aspire run started" | log
 Write-RunPhaseMarker "phase.run_prep.start"
+
+if ($protobufToolsCpu -eq "arm64") {
+    $arm64ToolsDir = "$scriptDrive\hobl_bin\grpc-tools-arm64\2.86.0"
+    $arm64Protoc = Join-Path $arm64ToolsDir "protoc.exe"
+    $arm64GrpcPlugin = Join-Path $arm64ToolsDir "grpc_csharp_plugin.exe"
+    foreach ($toolPath in @($arm64Protoc, $arm64GrpcPlugin)) {
+        if (-not (Test-Path -LiteralPath $toolPath -PathType Leaf)) {
+            " ERROR - Native Grpc.Tools 2.86.0 tool not found: $toolPath. Extract the Windows ARM64 codegen bundle to $arm64ToolsDir." | log
+            Exit 1
+        }
+        try {
+            $isArm64Tool = Test-Arm64Executable $toolPath
+        } catch {
+            " ERROR - Could not read native Grpc.Tools executable: $toolPath. $($_.Exception.Message)" | log
+            Exit 1
+        }
+        if (-not $isArm64Tool) {
+            " ERROR - Expected a native Windows ARM64 executable at $toolPath." | log
+            Exit 1
+        }
+    }
+}
 
 $aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ErrorAction Stop
 
@@ -187,6 +233,12 @@ if ($playwrightBrowsers) {
     }
     $buildArgs += "-p:CustomAfterMicrosoftCommonTargets=$playwrightTargets"
     "-- Playwright browser install enabled for the four Aspire v17.0.0 local Windows projects: $playwrightTargets" | log
+}
+if ($protobufToolsCpu -eq "arm64") {
+    $buildArgs += "-p:Protobuf_ProtocFullPath=$arm64Protoc"
+    $buildArgs += "-p:gRPC_PluginFullPath=$arm64GrpcPlugin"
+} elseif ($protobufToolsCpu -ne "default") {
+    $buildArgs += "-p:Protobuf_ToolsCpu=$protobufToolsCpu"
 }
 if ($binlog) {
     $binlogFile = Join-Path "$scriptDrive\hobl_data" "net_aspire_build_$(Get-Date -Format 'yyyyMMdd_HHmmss_fffffff').binlog"
