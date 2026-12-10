@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Loaded only when net_aspire:playwright_browsers=1 (via -p:CustomAfterMicrosoftCommonTargets).
+    Restores the local Windows default that microsoft/aspire#22815 removed (present in Aspire v17.0.0):
+    the same four test projects with the same condition. Other projects that import Playwright.targets,
+    such as Aspire.EndToEnd.Tests, keep InstallBrowsersForPlaywright unset, as in v17.0.0.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Aspire.Dashboard.Playwright.Tests' or
+                            '$(MSBuildProjectName)' == 'Aspire.Hosting.Testing.Tests' or
+                            '$(MSBuildProjectName)' == 'Aspire.Playground.Tests' or
+                            '$(MSBuildProjectName)' == 'Aspire.Templates.Tests'">
+    <InstallBrowsersForPlaywright Condition="'$(InstallBrowsersForPlaywright)' == '' and '$(OS)' == 'Windows_NT' and '$(ContinuousIntegrationBuild)' != 'true'">true</InstallBrowsersForPlaywright>
+  </PropertyGroup>
+</Project>

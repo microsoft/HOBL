@@ -5,7 +5,8 @@ param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
     [string]$WorkloadDrive = "",
-    [switch]$binlog
+    [switch]$binlog,
+    [switch]$playwrightBrowsers
 )
 
 # Require PowerShell > 7
@@ -175,6 +176,18 @@ check($lastexitcode)
 # Build phase (timed)
 # ============================================================================
 $buildArgs = @("build", "Aspire.slnx", "--no-restore")
+if ($playwrightBrowsers) {
+    # A global -p:InstallBrowsersForPlaywright=true would also reach Aspire.EndToEnd.Tests, so a hook
+    # file sets it only in the four projects that installed browsers locally on Windows in v17.0.0.
+    # CustomBeforeMicrosoftCommonTargets is not usable: the Arcade SDK sets it.
+    $playwrightTargets = Join-Path $PSScriptRoot "net_aspire_playwright_browsers.targets"
+    if (-not (Test-Path $playwrightTargets)) {
+        " ERROR - Playwright browser hook not found: $playwrightTargets" | log
+        Exit 1
+    }
+    $buildArgs += "-p:CustomAfterMicrosoftCommonTargets=$playwrightTargets"
+    "-- Playwright browser install enabled for the four Aspire v17.0.0 local Windows projects: $playwrightTargets" | log
+}
 if ($binlog) {
     $binlogFile = Join-Path "$scriptDrive\hobl_data" "net_aspire_build_$(Get-Date -Format 'yyyyMMdd_HHmmss_fffffff').binlog"
     $buildArgs += "-bl:$binlogFile"

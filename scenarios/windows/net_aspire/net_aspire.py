@@ -24,6 +24,7 @@ class NetAspire(core.app_scenario.Scenario):
     Params.setDefault(module, 'loops', '4')
     Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, NuGet caches and TEMP (e.g. E:). Default: the HOBL script drive.")
     Params.setDefault(module, 'binlog', '0', desc="Collect an MSBuild binary log for each build (adds overhead).", valOptions=['0', '1'])
+    Params.setDefault(module, 'playwright_browsers', '0', desc="Install Playwright browsers during each timed build in the same four test projects as the Aspire v17.0.0 local Windows default (0 = skip, as in microsoft/aspire#22815).", valOptions=['0', '1'])
 
 
     def setUp(self):
@@ -31,6 +32,7 @@ class NetAspire(core.app_scenario.Scenario):
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
         self.binlog = Params.get(self.module, 'binlog') == '1'
+        self.playwright_browsers = Params.get(self.module, 'playwright_browsers') == '1'
         drive = Params.get(self.module, 'workload_drive').strip()
         if drive:
             match = re.fullmatch(r'([A-Za-z]):?\\?', drive)
@@ -68,6 +70,8 @@ class NetAspire(core.app_scenario.Scenario):
     def runTest(self):
         start_time = datetime.now().astimezone().isoformat()
         run_args = self.drive_arg + (" -binlog" if self.binlog else "")
+        if self.playwright_browsers:
+            run_args += " -playwrightBrowsers"
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
             self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}{run_args}"])

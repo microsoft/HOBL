@@ -24,6 +24,17 @@ Prep is tracked per drive (`net_aspire20_E`). An empty value or the HOBL script 
 keeps the default paths, caches and `net_aspire20` prep marker. Drive selection is Windows-only;
 macOS uses `/Users/Shared/hobl_bin/aspire_pr22815` and prep version 19.
 
+## Compare with Playwright browser install (Windows)
+
+Set `net_aspire:playwright_browsers=1` to restore the local Windows default from Aspire v17.0.0, which
+microsoft/aspire#22815 removed: `Aspire.Dashboard.Playwright.Tests`, `Aspire.Hosting.Testing.Tests`,
+`Aspire.Playground.Tests` and `Aspire.Templates.Tests` run the browser installer after build.
+The build loads `net_aspire_resources/net_aspire_playwright_browsers.targets` through
+`-p:CustomAfterMicrosoftCommonTargets`. A global `-p:InstallBrowsersForPlaywright=true` is not used
+because it would also enable `Aspire.EndToEnd.Tests`, which did not install browsers in v17.0.0.
+The first build also downloads Chromium, so compare later loops. The default `0` leaves the build
+command unchanged (no install). No re-prep is needed.
+
 ## Run it standalone (Windows)
 
 ```powershell
