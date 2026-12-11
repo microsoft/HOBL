@@ -90,63 +90,8 @@ else
     cd $BIN_DIR/spring-petclinic
 fi
 
-# Install Brew (or verify it exists at default location)
-log "-- Installing Brew"
-if [ -x /opt/homebrew/bin/brew ]; then
-    log "✓ Brew already installed at /opt/homebrew/bin/brew"
-else
-    export NONINTERACTIVE=1
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    check_status "Brew installation"
-fi
-
-# Verify brew is installed at expected location
-if [ ! -x /opt/homebrew/bin/brew ]; then
-    log " ERROR - Homebrew not found at /opt/homebrew/bin/brew"
-    exit 1
-fi
-log "✓ Homebrew verified at /opt/homebrew/bin/brew"
-eval "$(/opt/homebrew/bin/brew shellenv)"
-
-# Verify brew command is available
-check_command "brew" || exit 1
-
-log "-- Installing Microsoft OpenJDK 25"
-if brew list --cask microsoft-openjdk@25 >/dev/null 2>&1; then
-    log "✓ Microsoft OpenJDK 25 already installed"
-else
-    brew install --cask microsoft-openjdk@25
-    if [ $? -ne 0 ]; then
-        log " ERROR - Failed to install Microsoft OpenJDK 25"
-        log "You may need to manually run this script to enter password for sudo commands"
-        exit 1
-    fi
-    log "✓ Microsoft OpenJDK 25 installed"
-fi
-
-# Verify Java is available
-log "-- Verifying Java installation"
-if [ -x /Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home/bin/java ]; then
-    JAVA_HOME="/Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home"
-    export JAVA_HOME
-    export PATH="$JAVA_HOME/bin:$PATH"
-    log "✓ Java found at $JAVA_HOME"
-else
-    log " ERROR - Java not found at expected location"
-    exit 1
-fi
-
-check_command "java" || exit 1
-
-# Verify Java version
-JAVA_VERSION=$(java -version 2>&1 | head -n 1 | awk -F '"' '{print $2}' | awk -F '.' '{print $1}')
-if [ "$JAVA_VERSION" = "25" ]; then
-    log "✓ Java version confirmed: 25"
-else
-    log " ERROR - Java version is $JAVA_VERSION, expected 25"
-    java -version
-    exit 1
-fi
+. "$BIN_DIR/mac_spring_petclinic_resources/petclinic_jdk.sh" || exit 1
+use_petclinic_jdk install || exit 1
 
 log "-- Create local Maven directory"
 if [ ! -d "$BIN_DIR/m2-spring-petclinic" ]; then
@@ -179,7 +124,6 @@ check_status "Maven clean verify"
 log ""
 log "-- Running final verification checks --"
 check_command "git" || exit 1
-check_command "brew" || exit 1
 check_command "java" || exit 1
 
 # Verify target directory was created

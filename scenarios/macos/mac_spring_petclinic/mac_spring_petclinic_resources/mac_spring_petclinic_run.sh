@@ -99,12 +99,10 @@ else
     exit 1
 fi
 
-# Verify required commands are available
-log "-- Verifying required commands"
-check_command "java" || exit 1
-
-# Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
+. "$BIN_DIR/mac_spring_petclinic_resources/petclinic_jdk.sh" || exit 1
+use_petclinic_jdk || exit 1
+check_command "java" || exit 1
 
 log "-- Changing directory to: $BIN_DIR/spring-petclinic"
 
