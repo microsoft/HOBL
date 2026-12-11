@@ -15,7 +15,6 @@ class WebTabSwitch(core.app_scenario.Scenario):
     -Switch tab every 60 seconds
     -Stay idle between switches
     -Close web browser
-
     """
 
     default_params.run()
