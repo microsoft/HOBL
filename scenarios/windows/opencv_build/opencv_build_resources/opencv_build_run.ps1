@@ -129,6 +129,8 @@ if ($LASTEXITCODE -ne 0 -or $actual -cne $Commit -or
 }
 
 Set-Location -LiteralPath $build
+& (Join-Path $PSScriptRoot 'Get-OpenCvBuildStorage.ps1') -Source "$work\src" -Build $build -WorkspaceVolume $WorkspaceVolume |
+    ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$raw\${prefix}_build_storage.json" -Encoding utf8
 "Building OpenCV $OpenCVVersion at $Commit (loop $Loop)" | log
 # Redirect cmake output to per-phase logs preserved in hobl_data. Without
 # redirection, stdout goes only to the RPC buffer (lost on timeout); inside

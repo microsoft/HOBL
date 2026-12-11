@@ -92,6 +92,15 @@ store. Read `scenario_runtime` from the scenario CSV. For a selected volume,
 check the per-loop `*_workspace.json` (Windows) or `*_workspace.log` and
 `*_volume.plist` (Mac). Report a one-loop job as a single observation.
 
+Each Windows warm-up and measured build also writes `*_build_storage.json`
+before cleaning and outside the timer, including for `workspace_volume=default`.
+It records the requested placement and the volumes containing the actual source,
+build directory, `TEMP` and `TMP` in the environment inherited by CMake. Match
+`paths.*.volume_id` to `volumes` to see the filesystem and Dev Drive query
+result. An unresolved path or an unsuccessful or unrecognized trust query is
+reported with its reason or output. ReFS alone does not establish trust. The
+receipt neither redirects temporary files nor changes trust or Defender settings.
+
 ## Compare the same work
 
 Both platforms use [the same `aligned_workload` recipe](../../common/opencv_resources/recipes.cmake):

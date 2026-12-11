@@ -155,6 +155,27 @@ cmake_language(DEFER CALL record_options)
         with self.assertRaises(ValueError):
             selected_versions('../4.x')
 
+    @unittest.skipUnless(os.name == 'nt' and shutil.which('pwsh'), 'Windows PowerShell DUT required')
+    def test_build_storage_preserves_unavailable_paths(self):
+        helper = (Path(__file__).resolve().parents[2] / 'windows/opencv_build/opencv_build_resources'
+                  / 'Get-OpenCvBuildStorage.ps1')
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, STORAGE_SCRIPT=str(helper), TEST_DIR=tmp)
+            cmd = ("$env:TEMP=$env:TEST_DIR; $env:TMP=Join-Path $env:TEST_DIR 'not created'; "
+                   '& $env:STORAGE_SCRIPT -Source $env:TEST_DIR -Build $env:TEST_DIR '
+                   '-WorkspaceVolume default | ConvertTo-Json -Depth 6')
+            output = subprocess.check_output(['pwsh', '-NoProfile', '-Command', cmd], env=env)
+            storage = json.loads(output)
+            self.assertEqual(storage['requested_workspace'], 'default')
+            paths = storage['paths']
+            self.assertEqual(paths['TEMP']['path'], tmp)
+            self.assertEqual(paths['TMP']['path'], str(Path(tmp) / 'not created'))
+            self.assertIsNone(paths['TMP']['volume_id'])
+            self.assertTrue(paths['TMP']['unavailable_reason'])
+            for key in ('source', 'build', 'TEMP'):
+                self.assertIn(paths[key]['volume_id'], storage['volumes'])
+            self.assertEqual(len(storage['volumes']), 1)
+
     @unittest.skipUnless(os.name == 'nt' or platform.system() == 'Darwin', 'Windows or macOS DUT tools required')
     def test_fetch_configure_and_replay(self):
         # A real local Git remote and tiny CMake build; no installs, GitHub or lab equipment.
@@ -301,6 +322,21 @@ cmake_language(DEFER CALL record_options)
                 self.assertEqual(loop_result(p.stdout)['status'], 'passed')
                 logs = root / 'hobl_data' / 'opencv_raw' / g['group']
                 self.assertTrue((logs / 'measured_1_check.log').is_file())
+                if win:
+                    storage = json.loads((logs / 'measured_1_build_storage.json').read_text(encoding='utf-8-sig'))
+                    explicit = fs in ('NTFS', 'ReFS') and g == placed
+                    self.assertEqual(storage['requested_workspace'], volume if explicit else 'default')
+                    for key in ('source', 'build', 'TEMP', 'TMP'):
+                        path = storage['paths'][key]
+                        self.assertTrue(Path(path['path']).is_dir())
+                        observed = storage['volumes'][path['volume_id']]
+                        self.assertTrue(observed['filesystem'])
+                        trust = observed['dev_drive']
+                        self.assertIn(trust['state'], ('trusted', 'untrusted', 'not_dev_drive', 'unknown'))
+                        if trust['state'] == 'unknown':
+                            self.assertTrue(trust['detail'])
+                    if explicit:
+                        self.assertEqual(storage['volumes'][storage['paths']['build']['volume_id']]['filesystem'], fs)
                 self.assertIn('EXECUTABLE opencv_version', (logs / 'targets.txt').read_text())
                 if g == primary:
                     capture = run(g['cmake_executable'], '-DGROUP=' + g['group'], '-DCOMMIT=' + original,

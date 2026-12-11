@@ -16,7 +16,8 @@ def stage_resources(scenario, windows):
     common = Path(__file__).resolve().parent
     source = common.parents[1] / ('windows' if windows else 'macos') / module / scenario.resources
     files = ([module + '_prep.ps1', module + '_run.ps1', module + '_env.ps1', 'Get-OpenCvWorkspace.ps1',
-              '.vsconfig_arm64', '.vsconfig_x64'] if windows else [module + '_prep.sh', module + '_run.sh'])
+              'Get-OpenCvBuildStorage.ps1', '.vsconfig_arm64', '.vsconfig_x64'] if windows
+             else [module + '_prep.sh', module + '_run.sh'])
     configs = ['prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake',
                'openexr-dependency.cmake']
     if windows:
