@@ -27,7 +27,7 @@ def stage_resources(scenario, windows):
     if scenario.config.get('part_loops'):
         configs.extend(('part_rules.cmake', 'part_build.py'))
         if windows:
-            configs.extend(('PartLogger.cs', 'PartLogger.proj', 'part_files.targets', 'parts-python.cmake'))
+            configs.extend(('PartLogger.cs', 'PartLogger.proj', 'PartCpu.cs', 'part_files.targets', 'parts-python.cmake'))
     for folder, names in ((source, files), (common, configs)):
         for name in names:
             scenario._upload(str(folder / name), target, check_modified=False)

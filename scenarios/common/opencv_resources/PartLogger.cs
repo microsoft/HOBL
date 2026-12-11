@@ -63,6 +63,7 @@ public sealed class PartLogger : ILogger
             pending.Remove(key);
             if (e.Succeeded) writer.WriteLine(json.Serialize(new {
                 role = a.role, target = Path.GetFileNameWithoutExtension(a.project), sources = a.sources,
+                project = a.project, task = e.TaskName,
                 start = a.start, end = Micros(e.Timestamp)
             }));
         };

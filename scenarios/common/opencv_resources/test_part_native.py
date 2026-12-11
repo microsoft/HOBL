@@ -19,6 +19,58 @@ from .results import loop_result
 from .versions import prepared_group
 
 
+class CompilerCpu(unittest.TestCase):
+    def test_isolated_worker_tree_and_exit_status(self):
+        # A CPU-bound grandchild's time belongs to its launcher. Another
+        # simultaneous launch must not charge that work to a sleeping command.
+        with tempfile.TemporaryDirectory(prefix='parts cpu ') as tmp:
+            store = Path(tmp)
+            env = dict(os.environ, HOBL_OPENCV_PART_EVENTS=tmp)
+            if os.name == 'nt':
+                env['HOBL_PART_CPU_EXE'] = str(part_build.windows_cpu_launcher(store))
+            launch = [sys.executable, str(part_build.HERE / 'part_build.py'), 'action', 'compile', 'test']
+            busy = 'import time; start=time.process_time()\nwhile time.process_time()-start<0.45: pass'
+            # Keep source, spaces, quotes, and the child's exit code intact.
+            cmd = 'import sys,subprocess;sys.exit(subprocess.call([sys.executable,"-S","-c",sys.argv[1]]))'
+            with subprocess.Popen([*launch, 'busy.cpp', '--', sys.executable, '-S', '-c', cmd, busy], env=env) as load:
+                subprocess.run([*launch, 'sleep.cpp', '--', sys.executable, '-S', '-c',
+                                'import time,sys; assert sys.argv[1]==\'a "b" c\'; time.sleep(0.65)', 'a "b" c'],
+                               env=env, check=True)
+                self.assertEqual(load.wait(), 0)
+            failed = subprocess.run([*launch, 'error.cpp', '--', sys.executable, '-S', '-c', 'raise SystemExit(13)'], env=env)
+            self.assertEqual(failed.returncode, 13)
+            records = [json.loads(p.read_bytes()) for p in store.glob('*.json')]
+            cpu = {Path(r['sources'][0]).name: sum(r['cpu'].values()) for r in records}
+            self.assertEqual(set(cpu), {'busy.cpp', 'sleep.cpp'})
+            self.assertGreaterEqual(cpu['busy.cpp'], 430000)
+            self.assertLess(cpu['sleep.cpp'], cpu['busy.cpp'] / 2)
+
+    def test_ambiguous_msbuild_events_are_never_apportioned(self):
+        task = dict(task='CL', project='project', role='compile', sources=['x.cpp'], start=0, end=50)
+        events = [task.copy(), dict(task, sources=['x.cpp', 'other.cpp']), dict(task, project='unrelated', sources=['z.cpp']),
+                  dict(task, task='MASM', sources=['assembler.s'])]
+        record = dict(project='project', start=5, end=35, cpu_status='measured', cpu=dict(user_us=100, kernel_us=3))
+        part_build.merge_msbuild_cpu(events, [record])
+        self.assertTrue(all(e['cpu'] is None for e in events))
+        only = task.copy()
+        part_build.merge_msbuild_cpu([only], [record, record.copy()])
+        self.assertIsNone(only['cpu'])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows job process accounting')
+    def test_live_descendant_is_not_a_completed_tree(self):
+        with tempfile.TemporaryDirectory(prefix='parts cpu ') as tmp:
+            store = Path(tmp)
+            env = dict(os.environ, HOBL_OPENCV_PART_EVENTS=tmp,
+                       HOBL_PART_CPU_EXE=str(part_build.windows_cpu_launcher(store)))
+            spawn = ('import subprocess,sys; from subprocess import DEVNULL; '
+                     'subprocess.Popen([sys.executable,"-S","-c","import time; time.sleep(2)"], '
+                     'stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)')
+            subprocess.run([sys.executable, str(part_build.HERE / 'part_build.py'), 'action', 'compile',
+                            'test', 'x.cpp', '--', sys.executable, '-S', '-c', spawn], env=env, check=True)
+            record, = (json.loads(p.read_bytes()) for p in store.glob('*.json'))
+            self.assertEqual((record['cpu_status'], record['cpu']), ('live descendants', None))
+
+
 @unittest.skipUnless(os.name == 'nt' and (os.environ.get('HOBL_TEST_CMAKE') or shutil.which('cmake')),
                      'Windows DUT CMake required')
 class WindowsPartsPython(unittest.TestCase):
@@ -100,9 +152,18 @@ target_link_libraries(app PRIVATE example)
             program = build / ('Release/app.exe' if tool == 'msbuild' else ('app.exe' if os.name == 'nt' else 'app'))
             subprocess.run([str(program)], check=True)
             data = json.loads(out.read_bytes())
-            compiled = [e['sources'] for e in data.get('file_pass', data)['events'] if e['role'] == 'compile']
+            trace = data.get('file_pass', data)
+            measured = [e for e in trace['events'] if e['role'] == 'compile']
+            compiled = [e['sources'] for e in measured]
             self.assertCountEqual(compiled, [[str(path)] for path in
                 (src / 'first file.cpp', src / 'second.cpp', build / 'generated.cpp', src / 'main.cpp')])
+            self.assertEqual(trace['cpu_method'], 'windows-job' if os.name == 'nt' else 'posix-waited-children')
+            for e in measured:
+                self.assertEqual(e['cpu_status'], 'measured', e)
+                self.assertTrue(all(type(e['cpu'][k]) is int and e['cpu'][k] >= 0 for k in ('user_us','kernel_us')), e)
+            self.assertGreater(sum(sum(e['cpu'].values()) for e in measured), 0)
+            if tool == 'msbuild':
+                self.assertNotIn('cpu_method', data)  # native batching/servers are not per-file CPU
             self.assertEqual({'archive', 'link', 'custom'} - {e['role'] for e in data['events']}, set())
             self.assertTrue(all(0 <= e['start'] <= e['end'] <= data['wall'] for e in data['events']))
             self.assertFalse(any(arg.lower().startswith('/p:multiproc') for arg in data['command']))
@@ -151,6 +212,24 @@ add_executable(opencv_version main.c)
 target_link_libraries(opencv_version PRIVATE opencv_world)
 install(TARGETS opencv_version DESTINATION bin)
 ''')
+            tuned = windows and tool == 'msbuild' and compiler == 'msvc'
+            if tuned:
+                with (origin / 'CMakeLists.txt').open('a') as fixture:
+                    fixture.write('''
+set_property(TARGET opencv_version PROPERTY VS_PROJECT_IMPORT "${CMAKE_SOURCE_DIR}/tuning.targets")
+''')
+                (origin / 'tuning.targets').write_text('''<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="CheckTuning" BeforeTargets="ClCompile">
+    <Error Condition="'$(ForceImportBeforeCppTargets)' == '' And '$(MultiProcCL)' != 'true' Or
+                      '$(ForceImportBeforeCppTargets)' != '' And '$(MultiProcCL)' != 'false' Or
+                      '$(MultiProcMaxCount)' != '$(ExpectedJobs)' Or '$(EnforceProcessCountAcrossBuilds)' != 'true' Or
+                      '$(ForceImportBeforeCppTargets)' == '' And '$(EnableClServerMode)' != 'true' Or
+                      '$(ForceImportBeforeCppTargets)' != '' And '$(EnableClServerMode)' != 'false'"
+           Text="Missing expected CI scheduling properties." />
+  </Target>
+</Project>
+''')
+                env['ExpectedJobs'] = run(['pwsh', '-NoProfile', '-Command', '[Environment]::ProcessorCount']).strip()
             for name, body in [('a.cpp', 'int a() {return 1;}'), ('b.cpp', 'int b() {return 2;}'),
                                ('main.c', 'int main(void) {return 0;}')]:
                 (origin / name).write_text(body)
@@ -203,6 +282,8 @@ install(TARGETS opencv_version DESTINATION bin)
                 if windows:
                     args = ['pwsh', '-NoProfile', '-File', files / (module + '_run.ps1'), '-OpenCVVersion', pin,
                             '-Commit', pin, '-Group', group['group'], '-Phase', phase, '-Loop', '1']
+                    if tuned:
+                        args.append('-TunedMSBuild')
                 else:
                     args = ['zsh', files / (module + '_run.sh'), pin, pin, group['group'], phase, '1']
                 receipt = loop_result(run(args))
@@ -210,8 +291,21 @@ install(TARGETS opencv_version DESTINATION bin)
                 self.assertEqual(receipt['status'], 'passed')
                 self.assertTrue((raw / f'{phase}_1_check.log').exists())
                 if phase == 'parts':
-                    self.assertEqual(hashlib.sha256((raw / 'parts_1_actions.json').read_bytes()).hexdigest(),
-                                     receipt['parts_sha256'])
+                    archive = (raw / 'parts_1_actions.json').read_bytes()
+                    self.assertEqual(hashlib.sha256(archive).hexdigest(), receipt['parts_sha256'])
+                    data = json.loads(archive)
+                    trace = data.get('file_pass', data)
+                    events = [e for e in trace['events'] if e['role'] == 'compile']
+                    self.assertCountEqual([tuple(Path(s).name for s in e['sources']) for e in events],
+                                          [('a.cpp',), ('b.cpp',), ('main.c',)])
+                    self.assertTrue(all(e['cpu_status'] == 'measured' and
+                                        all(type(e['cpu'][k]) is int and e['cpu'][k] >= 0
+                                            for k in ('user_us', 'kernel_us')) for e in events))
+                    self.assertEqual(trace['cpu_method'], 'windows-job' if windows else 'posix-waited-children')
+                    if tuned:
+                        self.assertIn(['a.cpp', 'b.cpp'],
+                                      [sorted(Path(s).name for s in e['sources']) for e in data['events']
+                                       if e['role'] == 'compile'])
                     if windows:
                         cfg = dict(s.split('=', 1) for s in (raw / 'configuration.txt').read_text().splitlines())
                         self.assertEqual(Path(cfg['parts_python']), expected_python)

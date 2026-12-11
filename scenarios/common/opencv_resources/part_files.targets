@@ -1,8 +1,20 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(HoblCpuTools)' != ''">
+    <CLToolPath>$(HoblCpuTools)\$(ProjectGuid)</CLToolPath>
+    <CLToolExe>PartCpu.exe</CLToolExe>
+  </PropertyGroup>
   <!-- Give CL the same object name explicitly: the normal directory form permits
        MSBuild to batch several sources into one task with no per-file duration. -->
   <Target Name="HoblDiagnosticObjectNames" BeforeTargets="ClCompile">
+    <Copy Condition="'$(HoblCpuTools)' != ''" SourceFiles="$(HoblCpuTools)\PartCpu.exe"
+          DestinationFiles="$(CLToolPath)\PartCpu.exe" SkipUnchangedFiles="true" />
+    <WriteLinesToFile Condition="'$(HoblCpuTools)' != ''" File="$(CLToolPath)\project.txt"
+                      Lines="$(MSBuildProjectFullPath)" Overwrite="true" Encoding="UTF-8" />
     <ItemGroup>
+      <ClCompile Condition="'$(HoblCpuTools)' != ''">
+        <MultiProcessorCompilation>false</MultiProcessorCompilation>
+        <EnableClServerMode>false</EnableClServerMode>
+      </ClCompile>
       <ClCompile Condition="'%(ClCompile.ObjectFileName)' == ''">
         <ObjectFileName>$(IntDir)%(ClCompile.Filename).obj</ObjectFileName>
       </ClCompile>

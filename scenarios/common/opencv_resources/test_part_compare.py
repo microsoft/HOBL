@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from .part_compare import report, summarize
+from .part_compare import compare_cpu, file_cpu, load, report, summarize
 from .parts_study import PIN, STACKS, collect_parts
 from .results import measure
 from .test_results import configuration
@@ -22,7 +22,7 @@ def save(path, data):
     return hashlib.sha256(payload).hexdigest()
 
 
-def fixture(root, stack):
+def fixture(root, stack, with_cpu=False, omit=None):
     tool, compiler = stack
     win = compiler != 'apple-clang'
     run = root / ('run-' + tool + '-' + compiler)
@@ -71,12 +71,20 @@ def fixture(root, stack):
             actions.append(dict(start=0, end=500, role='compile', target='opencv_world', sources=[src+'/'+paths[-1]]))
         actions += [dict(start=0, end=100, role='compile', target='opencv_world', sources=[generated]),
                     dict(start=10, end=15000001, role='link', target='opencv_world', sources=[])]
+        if with_cpu:
+            for event in actions:
+                if event['role'] == 'compile' and not (omit and event['sources'][0].endswith(omit) and loop == 2):
+                    user = event['end'] // 2
+                    event.update(cpu=dict(user_us=user, kernel_us=user // 2), cpu_status='measured')
         data = dict(schema=1, group=group['group'], opencv_commit=PIN, loop=loop, build_tool=tool, unit='us',
                     wall=16000000, events=actions)
         if tool == 'msbuild':
             data['file_pass'] = dict(unit='us', wall=16000000, events=actions)
-            data['events'] = [dict(actions[0], end=8000000, sources=actions[0]['sources'] + actions[1]['sources']),
-                              *actions[2:]]
+            native = [{k: v for k, v in e.items() if k not in ('cpu', 'cpu_status')} for e in actions]
+            data['events'] = [dict(native[0], end=8000000, sources=native[0]['sources'] + native[1]['sources']),
+                              *native[2:]]
+        if with_cpu:
+            data.get('file_pass', data)['cpu_method'] = 'windows-job' if win else 'posix-waited-children'
         digest = save(raw / f'parts_{loop}_actions.json', data)
         return 'HOBL_OPENCV_LOOP=' + json.dumps(dict(status='passed', seconds=19, parts_sha256=digest))
     scenario = SimpleNamespace(config=cfg, groups={PIN: base}, testname=run.name, result_dir=run,
@@ -89,6 +97,41 @@ def fixture(root, stack):
 
 
 class CompareParts(unittest.TestCase):
+    def test_cpu_pair_keeps_wall_cpu_and_missing_coverage_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            win = fixture(root, ('msbuild','msvc'), with_cpu=True)
+            mac = fixture(root, ('ninja','apple-clang'), with_cpu=True)
+            out = root/'report'
+            report([win, mac], out)
+            with (out/'cpu-parts.csv').open(encoding='utf-8', newline='') as stream:
+                rows = list(csv.DictReader(stream))
+            large = next(r for r in rows if r['part'].endswith('/large.cpp [CXX]'))
+            self.assertEqual((float(large['windows_user_s']), float(large['windows_kernel_s']),
+                              float(large['mac_cpu_s']), float(large['delta_cpu_s'])), (7.5, 3.75, 7.5, 3.75))
+            self.assertIn('file replay: windows-job', large['windows_clock'])
+            mod = next(r for r in rows if r['level'] == 'module')
+            self.assertEqual(float(mod['delta_cpu_s']), 5.25)
+            zero = next(r for r in rows if r['part'].endswith('/zero.cpp [CXX]'))
+            self.assertEqual((float(zero['mac_cpu_s']), zero['delta_cpu_pct']), (0, ''))
+            self.assertEqual(zero['status'], 'zero Mac CPU denominator')
+            generated = next(r for r in rows if 'dispatch.cpp' in r['part'])
+            self.assertEqual(generated['delta_cpu_s'], '')
+            # A missing occurrence in just one diagnostic loop invalidates the
+            # whole paired module, not other files. Old wall-only archives stay readable.
+            partial = load(fixture(root, ('ninja','msvc'), with_cpu=True, omit='/small.cpp'))
+            complete = load(mac)
+            rows = list(compare_cpu(partial, complete))
+            small = next(r for r in rows if r['part'].endswith('/small.cpp [CXX]'))
+            self.assertEqual((small['windows_measured'], small['windows_cpu_s'], small['delta_cpu_s']), ('1;0', None, None))
+            self.assertIsNone(next(r for r in rows if r['level'] == 'module')['delta_cpu_s'])
+            legacy = load(fixture(root, ('make','apple-clang')))
+            self.assertTrue(all(r['delta_cpu_s'] is None for r in compare_cpu(partial, legacy)))
+            invalid = dict(role='compile', sources=['x'], target='t', cpu_status='measured',
+                           cpu=dict(user_us=-1, kernel_us=0))
+            with self.assertRaisesRegex(ValueError, 'Invalid compiler CPU'):
+                file_cpu(dict(events=[invalid],cpu_method='windows-job'), str, {})
+
     def test_six_pairs_rank_different_absolute_and_relative_gaps_and_keep_exclusions(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

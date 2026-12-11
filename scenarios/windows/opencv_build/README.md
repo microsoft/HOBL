@@ -54,10 +54,11 @@ checks and diagnostic passes are not part of the scored Release build time.
 Do not use the duration or energy of the entire diagnostic job as a build score.
 
 The native diagnostic uses the same scheduling selection as the scored build.
-If MSBuild batches multiple files, a second diagnostic pass requests individual
-CL tasks (turning off `MultiProcCL` for this replay only). Its timings are labeled
-separately and are never added to the native wall clock. A batch duration is
-not divided by its source count.
+MSBuild uses a second diagnostic pass for per-file CPU: it disables batching
+and compiler-server reuse for that pass and invokes the prepared compiler once
+per file. The native diagnostic retains its normal batching and scheduling.
+Replay timings are labeled separately and are never added to the native wall
+clock. No batch duration is divided by its source count.
 
 Run the following on an analysis machine with Python 3.9+ using complete,
 extracted passing run folders and a new output directory. Either supply one
@@ -77,6 +78,17 @@ the configurations; `timeline.csv` separates native and file-replay clocks.
 files)` sums matched file durations; `module active (matched files)` counts
 overlapping intervals only once within that module and pass. Neither is the
 whole-build time one would save by removing a module.
+
+`cpu-parts.csv` reports user, kernel and total CPU seconds, and the number of
+observed and expected compiler invocations per loop. Windows uses a private
+Job Object for each compiler invocation and its descendants. macOS records
+waited-child CPU in each single-use compile launcher. In the MSBuild replay
+only a unique single-source CL task can be charged; ambiguous matches and
+unfinished process trees remain missing. Native Ninja/Make measurements are
+identified separately from the MSBuild replay. The module rows sum only the
+matched sources in each loop. Incomplete CPU coverage or old elapsed-only
+archives leave CPU fields blank, not zero. CPU seconds across parallel tasks
+can exceed the time a user waited for the build.
 
 ## Run from a lab plan
 

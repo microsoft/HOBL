@@ -154,6 +154,13 @@ if ($parallel -match '^[1-9][0-9]*$') { $releaseArgs += @('--parallel', $paralle
 elseif ($parallel -ne 'default') { throw " ERROR - Invalid prepared parallelism: $parallel" }
 $alignedMSVC = $config.recipe -eq 'aligned_workload' -and $config.build_tool -eq 'msbuild' -and $config.compiler -eq 'msvc'
 $msbuildArgs = @()
+if ($Phase -eq 'parts' -and $config.build_tool -eq 'msbuild') {
+    $drivers = @($compilers | Select-Object -Unique)
+    if ($drivers.Count -ne 1 -or [IO.Path]::GetFileName($drivers[0]) -ine 'cl.exe') {
+        throw 'Expected one prepared MSVC C/C++ driver for the diagnostic CPU replay.'
+    }
+    $env:HOBL_PART_MSVC_COMPILER = $drivers[0]
+}
 if ($TunedMSBuild) {
     if (-not $alignedMSVC -or $parallel -eq 'default') {
         throw 'Tuned MSBuild requires aligned_workload, MSBuild, MSVC and a prepared processor count.'
