@@ -13,12 +13,19 @@ param(
 $workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
 if ($OpenCVVersion) {
     $ErrorActionPreference = 'Stop'
-    $workspace = & $workspaceScript -WorkspaceVolume $WorkspaceVolume -OpenCVVersion $OpenCVVersion
     . (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $BuildTool -Compiler $Compiler
+    $workspace = & $workspaceScript -WorkspaceVolume $WorkspaceVolume -OpenCVVersion $OpenCVVersion -BuildConfig $BuildConfig -ApplyProcessStorage
+    $storageArgs = @()
+    if ($WorkspaceVolume -ne 'default') {
+        $storage = & (Join-Path $PSScriptRoot 'Get-OpenCvBuildStorage.ps1') -Workspace $workspace
+        $storageArgs = @("-DSTORAGE_POLICY=$($workspace.storage_policy)", "-DWORKSPACE_VOLUME_ID=$($workspace.volume_id)",
+            "-DPREP_OS_TEMP=$($storage.paths.os_temp.path)", "-DPREP_TEMP_VOLUME_ID=$($storage.paths.os_temp.volume_id)")
+    }
     $jobs = if ($BuildConfig -eq 'legacy') { 'default' } else { [Environment]::ProcessorCount }
     $workRoot = $workspace.root.Replace('\', '/')
     cmake "-DVERSION_LABEL=$OpenCVVersion" "-DBUILD_CONFIG=$BuildConfig" "-DBUILD_TOOL=$BuildTool" `
         "-DWORK_ROOT=$workRoot" "-DWORKSPACE_VOLUME=$WorkspaceVolume" `
+        @storageArgs `
         "-DCOMPILER=$Compiler" "-DARCH=$nativeArch" "-DJOBS=$jobs" -P (Join-Path $PSScriptRoot 'prepare.cmake')
     if ($LASTEXITCODE -ne 0) { throw " ERROR - OpenCV setup failed: $OpenCVVersion/$BuildConfig/$BuildTool/$Compiler/$nativeArch" }
     exit 0

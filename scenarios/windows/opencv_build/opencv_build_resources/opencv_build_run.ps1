@@ -113,8 +113,14 @@ if ($config.build_tool -eq 'msbuild') {
 }
 . (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $config.build_tool -Compiler $config.compiler -PreparedInstance $config.vs_instance
 $workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
-$placement = @{ WorkspaceVolume=$WorkspaceVolume; OpenCVVersion=$OpenCVVersion; Group=$Group; CheckCache=$true }
-$workspace = & $workspaceScript @placement
+$placement = @{ WorkspaceVolume=$WorkspaceVolume; OpenCVVersion=$OpenCVVersion; Group=$Group; CheckCache=$true; BuildConfig=$config.recipe }
+if ($WorkspaceVolume -ne 'default') {
+    if ($config.storage_policy -ne 'selected-volume-v1' -or -not $config.workspace_volume_id) {
+        throw 'Missing selected-volume storage policy or volume ID. Repeat prep.'
+    }
+    $placement.PreparedVolumeId = $config.workspace_volume_id
+}
+$workspace = & $workspaceScript @placement -ApplyProcessStorage
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Clean build files" | log
@@ -129,8 +135,8 @@ if ($LASTEXITCODE -ne 0 -or $actual -cne $Commit -or
 }
 
 Set-Location -LiteralPath $build
-& (Join-Path $PSScriptRoot 'Get-OpenCvBuildStorage.ps1') -Source "$work\src" -Build $build -WorkspaceVolume $WorkspaceVolume |
-    ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$raw\${prefix}_build_storage.json" -Encoding utf8
+$null = & (Join-Path $PSScriptRoot 'Get-OpenCvBuildStorage.ps1') -Source "$work\src" -Build $build -Workspace $workspace `
+    -Receipt "$raw\${prefix}_build_storage.json"
 "Building OpenCV $OpenCVVersion at $Commit (loop $Loop)" | log
 # Redirect cmake output to per-phase logs preserved in hobl_data. Without
 # redirection, stdout goes only to the RPC buffer (lost on timeout); inside

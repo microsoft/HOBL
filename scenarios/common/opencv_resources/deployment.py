@@ -19,7 +19,7 @@ def stage_resources(scenario, windows):
               'Get-OpenCvBuildStorage.ps1', '.vsconfig_arm64', '.vsconfig_x64'] if windows
              else [module + '_prep.sh', module + '_run.sh'])
     configs = ['prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake',
-               'openexr-dependency.cmake']
+               'openexr-dependency.cmake', 'openexr-vcpkg-revision.txt']
     if windows:
         configs.extend(('webp-clang-cl.cmake', 'arm64-clang-cl.cmake', 'aligned-arm64-world.cmake'))
     for folder, names in ((source, files), (common, configs)):

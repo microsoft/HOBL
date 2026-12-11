@@ -52,7 +52,9 @@ def settings(get, windows):
         volume = letter.upper() + '-' + ('NTFS' if filesystem.upper() == 'NTFS' else 'ReFS')
     elif not windows and volume not in ('default', 'APFS'):
         raise ValueError(f'workspace_volume={volume!r}: expected default or APFS.')
-    return dict(versions=selected_versions(get('opencv_version')), workspace_volume=volume,
+    # Keep default Windows and Mac report series compatible with existing runs.
+    policy = {'storage_policy': 'selected-volume-v1'} if windows and volume != 'default' else {}
+    return dict(versions=selected_versions(get('opencv_version')), workspace_volume=volume, **policy,
                 build_config=choice('build_config', ('aligned_workload', 'legacy')),
                 build_tool=choice('build_tool', ('ninja', 'msbuild') if windows else ('ninja', 'make')),
                 compiler=choice('compiler', ('clang-cl', 'msvc') if windows else ('apple-clang',)),

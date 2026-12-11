@@ -3,7 +3,7 @@
 
 # Keep package builds outside the measured OpenCV tree, including its clean target.
 function(hobl_prepare_openexr output)
-    set(revision 9eec002df1cd109f8f104cd966a763daf9751489)
+    file(STRINGS "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/openexr-vcpkg-revision.txt" revision)
     set(root "${WORK_ROOT}/deps/vcpkg-${revision}")
     if(CMAKE_HOST_WIN32 AND ARCH MATCHES "^(arm64|x64)$")
         set(triplet "${ARCH}-windows-static-md")
@@ -27,6 +27,11 @@ function(hobl_prepare_openexr output)
         OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
     if(NOT head STREQUAL revision)
         message(FATAL_ERROR "Expected vcpkg ${revision} at ${root}, found ${head}")
+    endif()
+    if(CMAKE_HOST_WIN32 AND WORKSPACE_VOLUME AND NOT WORKSPACE_VOLUME STREQUAL "default")
+        # Classic install uses these subdirectories of --vcpkg-root. They can
+        # be empty on a cache hit; never create them before cloning the root.
+        file(MAKE_DIRECTORY "${root}/buildtrees" "${root}/packages")
     endif()
     if(NOT EXISTS "${tool}")
         execute_process(COMMAND "${bootstrap}" -disableMetrics WORKING_DIRECTORY "${root}" COMMAND_ERROR_IS_FATAL ANY)

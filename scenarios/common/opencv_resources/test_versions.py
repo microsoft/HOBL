@@ -162,19 +162,26 @@ cmake_language(DEFER CALL record_options)
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, STORAGE_SCRIPT=str(helper), TEST_DIR=tmp)
             cmd = ("$env:TEMP=$env:TEST_DIR; $env:TMP=Join-Path $env:TEST_DIR 'not created'; "
+                   "$env:TMPDIR=$env:TEST_DIR; $env:VCPKG_DOWNLOADS='inherited'; "
+                   "$ws = & (Join-Path (Split-Path $env:STORAGE_SCRIPT) 'Get-OpenCvWorkspace.ps1') "
+                   "-OpenCVVersion 4.x -BuildConfig aligned_workload -ApplyProcessStorage; "
+                   "if ($env:VCPKG_DOWNLOADS -ne 'inherited') { throw 'Changed default cache' }; "
                    '& $env:STORAGE_SCRIPT -Source $env:TEST_DIR -Build $env:TEST_DIR '
-                   '-WorkspaceVolume default | ConvertTo-Json -Depth 6')
+                   '-Workspace $ws | ConvertTo-Json -Depth 6')
             output = subprocess.check_output(['pwsh', '-NoProfile', '-Command', cmd], env=env)
             storage = json.loads(output)
             self.assertEqual(storage['requested_workspace'], 'default')
+            self.assertEqual(storage['storage_policy'], 'inherited')
+            self.assertIsNone(storage['requested_volume_id'])
             paths = storage['paths']
             self.assertEqual(paths['TEMP']['path'], tmp)
+            self.assertEqual(paths['TMPDIR']['path'], tmp)
             self.assertEqual(paths['TMP']['path'], str(Path(tmp) / 'not created'))
             self.assertIsNone(paths['TMP']['volume_id'])
             self.assertTrue(paths['TMP']['unavailable_reason'])
             for key in ('source', 'build', 'TEMP'):
                 self.assertIn(paths[key]['volume_id'], storage['volumes'])
-            self.assertEqual(len(storage['volumes']), 1)
+            self.assertEqual(len({paths[key]['volume_id'] for key in ('source', 'build', 'TEMP', 'TMPDIR')}), 1)
 
     @unittest.skipUnless(os.name == 'nt' or platform.system() == 'Darwin', 'Windows or macOS DUT tools required')
     def test_fetch_configure_and_replay(self):
@@ -189,9 +196,16 @@ cmake_language(DEFER CALL record_options)
             resources.mkdir(parents=True)
             for f in Path(__file__).parent.glob('*.cmake'):
                 shutil.copyfile(f, resources / f.name)
+            pin = Path(__file__).with_name('openexr-vcpkg-revision.txt')
+            shutil.copyfile(pin, resources / pin.name)
             # The replay fixture stays offline and exercises the controller, not dependency installation.
             (resources / 'openexr-dependency.cmake').write_text(
-                'function(hobl_prepare_openexr output)\n  set(${output} "${WORK_ROOT}/fixture-prefix" PARENT_SCOPE)\nendfunction()\n')
+                'function(hobl_prepare_openexr output)\n'
+                '  file(STRINGS "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/openexr-vcpkg-revision.txt" pin)\n'
+                '  set(root "${WORK_ROOT}/deps/vcpkg-${pin}")\n'
+                '  set(prefix "${root}/installed/${ARCH}-windows-static-md")\n'
+                '  file(MAKE_DIRECTORY "${prefix}/share/openexr" "${root}/packages" "${root}/buildtrees")\n'
+                '  set(${output} "${prefix}" PARENT_SCOPE)\nendfunction()\n')
             scenario = Path(__file__).resolve().parents[2] / ('windows' if win else 'macos') / module
             shutil.copytree(scenario / resources.name, resources, dirs_exist_ok=True)
             url = 'https://github.com/opencv/opencv.git'

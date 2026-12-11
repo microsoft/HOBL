@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import mock_open, patch
 
 from .compare import compare
-from .results import defaults, hobl_version, loop_result, measure, settings
+from .results import defaults, hobl_version, loop_result, measure, report_series, settings
 
 
 class Parameters(dict):
@@ -103,6 +103,14 @@ class ResultsTests(unittest.TestCase):
         for incomplete in ('NTFS', 'ReFS', 'R', 'R:', '-ReFS'):
             with self.subTest(value=incomplete), self.assertRaisesRegex(ValueError, 'DUT drive letter and filesystem'):
                 configuration(True, workspace_volume=incomplete)
+
+    def test_selected_storage_separates_series_even_with_identical_products(self):
+        current = configuration(True, workspace_volume='R-ReFS')
+        previous = current.copy()
+        self.assertEqual(previous.pop('storage_policy'), 'selected-volume-v1')
+        self.assertNotEqual(report_series('device', previous, {}), report_series('device', current, {}))
+        for unchanged in (configuration(True), configuration(False), configuration(False, workspace_volume='APFS')):
+            self.assertNotIn('storage_policy', unchanged)
 
     def test_compare_archived_groups_checks_protocol_and_lists_actual_differences(self):
         with tempfile.TemporaryDirectory() as tmp:

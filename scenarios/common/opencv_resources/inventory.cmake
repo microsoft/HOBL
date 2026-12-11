@@ -132,4 +132,8 @@ if(CMAKE_HOST_WIN32)
         "vs_instance=${vs_instance}\nbuild_tool=${BUILD_TOOL}\nworkspace_volume=${WORKSPACE_VOLUME}\n"
         "cmake_executable=${CMAKE_COMMAND}\ngit_executable=${GIT_EXECUTABLE}\n"
         "llvm_install_dir=$ENV{LLVMInstallDir}\nllvm_tools_version=$ENV{LLVMToolsVersion}\nvc_targets_path=$ENV{VCTargetsPath}\n")
+    if(storage_identity)
+        file(APPEND "${raw}/configuration.txt" "storage_policy=${STORAGE_POLICY}\nworkspace_volume_id=${WORKSPACE_VOLUME_ID}\n"
+            "prep_os_temp=${PREP_OS_TEMP}\nprep_temp_volume_id=${PREP_TEMP_VOLUME_ID}\n")
+    endif()
 endif()

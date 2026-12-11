@@ -67,9 +67,10 @@ Select the four Windows rows in the intended order on the same device; submit
 the Mac row separately. **The scenario parameter selects the volume, not the
 report name.** With the usual DUT execution directory, the Windows work root
 is `<drive-letter>:\hobl_bin\opencv_build_work`.
-Source, dependency cache, build and installation move together; the toolchain,
-TEMP and result collection stay in place. No manual junction or drive switch
-is needed. A missing, redirected or incorrectly formatted workspace fails.
+An explicit Windows selection places the source, build, install and
+scenario-controlled scratch on that volume. It does not move the toolchain,
+provisioning or result collection. No manual junction or drive switch is
+needed. A missing, redirected or incorrectly formatted workspace fails.
 The Mac row verifies the existing mount; it does not move or format storage.
 
 If a row fails, open the individual run archive and read the first DUT error
@@ -92,14 +93,45 @@ store. Read `scenario_runtime` from the scenario CSV. For a selected volume,
 check the per-loop `*_workspace.json` (Windows) or `*_workspace.log` and
 `*_volume.plist` (Mac). Report a one-loop job as a single observation.
 
-Each Windows warm-up and measured build also writes `*_build_storage.json`
-before cleaning and outside the timer, including for `workspace_volume=default`.
-It records the requested placement and the volumes containing the actual source,
-build directory, `TEMP` and `TMP` in the environment inherited by CMake. Match
-`paths.*.volume_id` to `volumes` to see the filesystem and Dev Drive query
-result. An unresolved path or an unsuccessful or unrecognized trust query is
-reported with its reason or output. ReFS alone does not establish trust. The
-receipt neither redirects temporary files nor changes trust or Defender settings.
+### Windows scratch placement and acceptance
+
+`workspace_volume=default` inherits the process environment as before. An
+explicit drive selection uses `storage_policy=selected-volume-v1`: after
+loading the VS environment, version prep and **each separate loop process**
+set `TEMP`, `TMP` and `TMPDIR` to `scratch\tmp` under the validated workspace.
+This covers fetch, dependency setup and configure, then clean, build, install
+and version verification. Windows' own temp lookup must resolve to that
+writable directory. For example, if `GetTempPath2W` selects `SystemTemp` for
+the SYSTEM account instead, the run stops. No global setting is rewritten.
+
+OpenCV's `OPENCV_DOWNLOAD_PATH` is the checkout's `.cache`. CMake generates
+projects and intermediates in the selected build tree (`-B`); no compiler or
+MSBuild tuning is needed. The aligned recipe's pinned classic vcpkg install uses
+`deps\vcpkg-<revision>` for its buildtrees, packages and installed triplet.
+Its downloads and default binary cache use `deps\downloads` and `deps\archives`;
+inherited binary sources are replaced with that one read/write cache, and
+custom vcpkg asset mirrors are cleared for this process. The
+legacy recipe does not prepare this package. This is placement of **controlled
+directories**, not a trace or guarantee of all OS, service or third-party I/O.
+
+For acceptance, check `opencv_raw/<group>/configuration.txt` for `storage_policy`,
+`workspace_volume`, `workspace_volume_id`, `prep_os_temp` and `prep_temp_volume_id`.
+In **every** `warmup_*_build_storage.json` and `measured_*_build_storage.json`,
+match `requested_volume_id` to the prep ID and to `paths.*.volume_id`. Inspect
+`source`, `build`, `TEMP`, `TMP`, `TMPDIR`, `os_temp`, `cmake_files`, `download_cache`
+and, for aligned builds, `vcpkg_*` and `openexr_dir`. `volumes[id]` gives the
+filesystem and Dev Drive query evidence; ReFS alone does not establish trust.
+Explicit placement fails before timing on an unresolved or mismatched destination.
+Default receipts remain observational: unresolved paths have `unavailable_reason`.
+
+For an **old ReFS vs new ReFS** control, keep the same device, selected volume,
+full source SHA, recipe, product inventory, generator/compiler versions and flags,
+job count, power state, cache conditions, warm-ups, measured loops and statistic. Use separate report
+names. Older explicit-volume runs have no `storage_policy` and inherited temp;
+check their actual `TEMP`/`TMP` IDs rather than assuming they were on the OS disk.
+The new policy changes the group and `opencv_report_series`, not the timer: only
+the Release build is timed. Prep, storage checks, clean, install and verify are
+excluded. Compare the workload evidence below before interpreting a timing difference.
 
 ## Compare the same work
 
