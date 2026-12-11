@@ -104,6 +104,20 @@ class ResultsTests(unittest.TestCase):
             with self.subTest(value=incomplete), self.assertRaisesRegex(ValueError, 'DUT drive letter and filesystem'):
                 configuration(True, workspace_volume=incomplete)
 
+    def test_tuned_msbuild_only_changes_the_opt_in_series(self):
+        baseline = dict(build_tool='msbuild', compiler='msvc')
+        off = configuration(True, **baseline)
+        self.assertNotIn('tuned_msbuild', off)
+        self.assertEqual(off, configuration(True, **baseline, tuned_msbuild='false'))
+        on = configuration(True, **baseline, tuned_msbuild='true')
+        self.assertEqual(on, {**off, 'tuned_msbuild': True})
+        self.assertNotEqual(report_series('dut', off, {}), report_series('dut', on, {}))
+        for overrides in ({'build_config': 'legacy'}, {'build_tool': 'ninja'}, {'compiler': 'clang-cl'},
+                          {'tuned_msbuild': 'maybe'}):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, 'tuned_msbuild'):
+                configuration(True, **{**baseline, 'tuned_msbuild': 'true', **overrides})
+        self.assertNotIn('tuned_msbuild', configuration(False))
+
     def test_selected_storage_separates_series_even_with_identical_products(self):
         current = configuration(True, workspace_volume='R-ReFS')
         previous = current.copy()

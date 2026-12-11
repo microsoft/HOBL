@@ -9,7 +9,8 @@ param(
     [Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Loop,
     [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default',
     [string]$logFile = "",
-    [string]$startTime = (Get-Date).ToString("o")
+    [string]$startTime = (Get-Date).ToString("o"),
+    [switch]$TunedMSBuild
 )
 
 $binDir = Split-Path $PSScriptRoot -Parent
@@ -147,7 +148,17 @@ $buildLog = "$logDir\${prefix}_build.log"
 $installLog = "$logDir\${prefix}_install.log"
 "Clean output: $cleanLog" | log
 $parallel = $config.parallel_jobs
-$buildArgs = if ($parallel -eq 'default') { @() } elseif ($parallel -match '^[1-9][0-9]*$') { @('--parallel', $parallel) } else { throw " ERROR - Invalid prepared parallelism: $parallel" }
+$releaseArgs = @('--build', '.', '--config', 'Release')
+if ($parallel -match '^[1-9][0-9]*$') { $releaseArgs += @('--parallel', $parallel) }
+elseif ($parallel -ne 'default') { throw " ERROR - Invalid prepared parallelism: $parallel" }
+$alignedMSVC = $config.recipe -eq 'aligned_workload' -and $config.build_tool -eq 'msbuild' -and $config.compiler -eq 'msvc'
+if ($TunedMSBuild) {
+    if (-not $alignedMSVC -or $parallel -eq 'default') {
+        throw 'Tuned MSBuild requires aligned_workload, MSBuild, MSVC and a prepared processor count.'
+    }
+    $releaseArgs += @('--', '/p:MultiProcCL=true', "/p:MultiProcMaxCount=$parallel",
+                      '/p:EnforceProcessCountAcrossBuilds=true', '/p:EnableClServerMode=true')
+}
 function Write-FailedLoop([string]$stage) {
     "HOBL_OPENCV_LOOP=" + (@{status='failed'; reason="$stage failed; see ${prefix}_$stage.log"; seconds=$buildTime} | ConvertTo-Json -Compress)
     exit 1
@@ -158,11 +169,16 @@ if ($LASTEXITCODE -ne 0) { Write-FailedLoop 'clean' }
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Build OpenCV Project" | log
 "Build output: $buildLog" | log
+if ($alignedMSVC) {
+    $command = [ordered]@{tuned_msbuild=$TunedMSBuild.IsPresent; parallel_jobs=$parallel;
+                          executable=$config.cmake_executable; arguments=$releaseArgs}
+    "HOBL_OPENCV_BUILD_COMMAND=$($command | ConvertTo-Json -Compress)" | log
+}
 Write-RunPhaseMarker "phase.run_prep.end"
 Write-RunPhaseMarker "phase.run_build.start"
 
 $buildDuration = Measure-Command {
-    & $config.cmake_executable --build . --config Release @buildArgs *> $buildLog
+    & $config.cmake_executable @releaseArgs *> $buildLog
 }
 if ($lastexitcode -ne 0) {
     " ERROR - cmake build failed. See $buildLog for details." | log

@@ -59,6 +59,8 @@ class OpencvBuild(core.app_scenario.Scenario):
             args = (f"-OpenCVVersion {ref} -Commit {group['opencv_commit']} -Group {group['group']} "
                     f"-Phase {phase} -Loop {loop} -StartTime {start_time} "
                     f"-WorkspaceVolume {self.config['workspace_volume']}")
+            if self.config.get('tuned_msbuild'):
+                args += " -TunedMSBuild"
             return self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_run.ps1" {args}'],
                               timeout=3600, expected_exit_code="")
 
@@ -77,4 +79,3 @@ class OpencvBuild(core.app_scenario.Scenario):
             self._kill("pwsh.exe")
         except:
             pass
-

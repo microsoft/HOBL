@@ -27,6 +27,8 @@ def defaults(params, module, windows):
     params.setDefault(module, 'workspace_volume', 'default', desc=(
         'default, or <DUT drive letter>-<filesystem>, e.g. D-NTFS or R-ReFS (local fixed drives only)' if windows else
         'default, or APFS to require and record one local APFS source/build volume'))
+    if windows:
+        params.setDefault(module, 'tuned_msbuild', 'false', desc='Use shared scheduling for aligned MSBuild + MSVC Release builds')
 
 
 def settings(get, windows):
@@ -54,12 +56,18 @@ def settings(get, windows):
         raise ValueError(f'workspace_volume={volume!r}: expected default or APFS.')
     # Keep default Windows and Mac report series compatible with existing runs.
     policy = {'storage_policy': 'selected-volume-v1'} if windows and volume != 'default' else {}
-    return dict(versions=selected_versions(get('opencv_version')), workspace_volume=volume, **policy,
-                build_config=choice('build_config', ('aligned_workload', 'legacy')),
-                build_tool=choice('build_tool', ('ninja', 'msbuild') if windows else ('ninja', 'make')),
-                compiler=choice('compiler', ('clang-cl', 'msvc') if windows else ('apple-clang',)),
-                warmup_loops=count('warmup_loops', 0), loops=count('loops', 1),
-                summary_stat=choice('summary_stat', ('median', 'mean')))
+    config = dict(versions=selected_versions(get('opencv_version')), workspace_volume=volume, **policy,
+                  build_config=choice('build_config', ('aligned_workload', 'legacy')),
+                  build_tool=choice('build_tool', ('ninja', 'msbuild') if windows else ('ninja', 'make')),
+                  compiler=choice('compiler', ('clang-cl', 'msvc') if windows else ('apple-clang',)),
+                  warmup_loops=count('warmup_loops', 0), loops=count('loops', 1),
+                  summary_stat=choice('summary_stat', ('median', 'mean')))
+    if windows and choice('tuned_msbuild', ('false', 'true')) == 'true':
+        if (config['build_config'], config['build_tool'], config['compiler']) != ('aligned_workload', 'msbuild', 'msvc'):
+            raise ValueError('tuned_msbuild=true requires aligned_workload, msbuild and msvc.')
+        # An omitted or false switch keeps the existing report series.
+        config['tuned_msbuild'] = True
+    return config
 
 
 def hobl_version():
