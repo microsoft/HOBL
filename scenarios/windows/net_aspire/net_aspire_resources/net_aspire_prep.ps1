@@ -2,7 +2,8 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -180,13 +181,14 @@ check($lastexitcode)
 # -------------------------------------------------------------------
 # Clone and checkout Aspire repo
 # -------------------------------------------------------------------
+$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive
 "-- Cloning dotnet/aspire repository" | log
-Set-Location $scriptDrive\
+Set-Location (Split-Path -Parent $aspireDir)
 git clone https://github.com/dotnet/aspire.git
-checkGitClone $lastexitcode "$scriptDrive\aspire"
+checkGitClone $lastexitcode $aspireDir
 
 "-- Checking out tag v9.4.2" | log
-checkSetLocation "$scriptDrive\aspire"
+checkSetLocation $aspireDir
 git checkout v9.4.2
 check($lastexitcode)
 
@@ -216,7 +218,18 @@ if ($isARM64) {
 # native binaries on ARM64 hosts, causing hostpolicy.dll load failures (0x800700C1).
 # Setting DOTNET_INSTALL_DIR to the system SDK tells the Arcade bootstrap to skip
 # installing its own SDK, and using 'dotnet' directly bypasses build.cmd entirely.
-$env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
+if ($WorkloadDrive) {
+    # Mirror the system .NET install so the SDK, runtimes and packs are also read from the selected drive.
+    "-- Copying C:\Program Files\dotnet to $env:DOTNET_ROOT" | log
+    robocopy "C:\Program Files\dotnet" $env:DOTNET_ROOT /MIR /MT:16 /R:2 /W:5 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($lastexitcode -ge 8) {
+        " ERROR - Copying the .NET install failed (robocopy exit code $lastexitcode)" | log
+        Exit 1
+    }
+    $env:DOTNET_INSTALL_DIR = $env:DOTNET_ROOT
+} else {
+    $env:DOTNET_INSTALL_DIR = "C:\Program Files\dotnet"
+}
 "-- Set DOTNET_INSTALL_DIR=$($env:DOTNET_INSTALL_DIR) to use system SDK" | log
 
 # -------------------------------------------------------------------
