@@ -7,6 +7,17 @@ import core.app_scenario
 from . import default_params
 
 class WebTabSwitch(core.app_scenario.Scenario):
+    """
+    Runs browser tab switch test to measure switch power consumption.
+
+    Tab switch steps:
+    -Open web browser tabs
+    -Switch tab every 60 seconds
+    -Stay idle between switches
+    -Close web browser
+
+    """
+
     default_params.run()
 
     actions = None
@@ -39,6 +50,7 @@ class WebTabSwitch(core.app_scenario.Scenario):
     def kill(self):
         try:
             self._kill("msedge.exe")
-        finally:
-            time.sleep(3)
-            self._web_replay_kill()
+        except:
+            pass
+        time.sleep(3)
+        self._web_replay_kill()
