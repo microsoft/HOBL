@@ -6,6 +6,11 @@ LOG_DIR="/Users/Shared/hobl_data"
 METRICS_FILE="$LOG_DIR/mac_net_aspire_results.csv"
 LOG_FILE="$LOG_DIR/mac_net_aspire_run.log"
 
+BINLOG_ENABLED=0
+if [ "$1" = "--binlog" ]; then
+    BINLOG_ENABLED=1
+fi
+
 # Create log directory if it doesn't exist
 if [ ! -d "$LOG_DIR" ]; then
     mkdir -p "$LOG_DIR"
@@ -100,7 +105,7 @@ else
 fi
 
 # Set BIN_DIR to aspire repo
-BIN_DIR="/Users/Shared/hobl_bin/aspire"
+BIN_DIR="/Users/Shared/hobl_bin/aspire_v17"
 
 log "-- Changing directory to: $BIN_DIR"
 
@@ -118,12 +123,13 @@ cd $BIN_DIR || {
 }
 log "✓ Current directory: $(pwd)"
 
-# Verify build script exists
-if [ ! -f "build.sh" ]; then
-    log " ERROR - build.sh not found in $BIN_DIR"
+# Verify the repo's dotnet wrapper exists. It runs the repo-local SDK pinned by
+# global.json, so clean/restore/build match the Windows `dotnet ... Aspire.slnx` steps.
+if [ ! -f "dotnet.sh" ]; then
+    log " ERROR - dotnet.sh not found in $BIN_DIR"
     exit 1
 fi
-log "✓ build.sh found"
+log "✓ dotnet.sh found"
 
 # Increase Playwright browser download timeout (default is too short for slow CDN)
 export PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000
@@ -133,7 +139,7 @@ log "-- Set PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000 (5 minutes)"
 # Clean phase (not timed)
 # ============================================================================
 log "-- net_aspire clean started"
-./build.sh --clean
+./dotnet.sh clean Aspire.slnx
 check_status "Cleaning .NET Aspire"
 log "-- net_aspire clean ended"
 
@@ -141,20 +147,28 @@ log "-- net_aspire clean ended"
 # Restore phase (not timed)
 # ============================================================================
 log "-- net_aspire restore started"
-./build.sh --restore
+./dotnet.sh restore Aspire.slnx
 check_status "Restoring .NET Aspire"
 log "-- net_aspire restore ended"
 
 # ============================================================================
 # Build phase (timed)
 # ============================================================================
+set -- build Aspire.slnx --no-restore
+if [ "$BINLOG_ENABLED" -eq 1 ]; then
+    BINLOG_FILE="$LOG_DIR/mac_net_aspire_build_$(date +%Y%m%d_%H%M%S)_$$.binlog"
+    set -- "$@" "/bl:$BINLOG_FILE"
+    log "-- Binary logging enabled (adds build overhead): $BINLOG_FILE"
+fi
+
+log "-- Build command: ./dotnet.sh $*"
 log "-- net_aspire build started"
 
 # Redirect output to a per-phase log so it is preserved in the results share.
 # Without redirection, stdout goes only to the RPC buffer and is lost on timeout.
 BUILD_LOG="$LOG_DIR/mac_net_aspire_build.log"
 log "-- Build output: $BUILD_LOG"
-/usr/bin/time -p -o "$LOG_DIR/mac_net_aspire_build_time.log" ./build.sh --build > "$BUILD_LOG" 2>&1
+/usr/bin/time -p -o "$LOG_DIR/mac_net_aspire_build_time.log" ./dotnet.sh "$@" > "$BUILD_LOG" 2>&1
 check_status "Building .NET Aspire"
 
 # Parse build phase timing
