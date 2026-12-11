@@ -51,6 +51,23 @@ function log {
 
 Set-Content -Path $logFile -encoding utf8 "-- net_aspire teardown started ($logSuffix version)"
 
+# Safety net: remove Defender exclusions left by an interrupted net_aspire_run.ps1 -defenderExclusion run.
+$defenderExclusionStateFile = "$scriptDrive\hobl_bin\net_aspire_defender_exclusions.txt"
+if (Test-Path $defenderExclusionStateFile) {
+    # One entry per line: a path exclusion, or "process<TAB><image path>" for a process exclusion.
+    $entries = @(Get-Content $defenderExclusionStateFile | Where-Object { $_ })
+    $paths = @($entries | Where-Object { $_ -notmatch "^process`t" })
+    $processes = @($entries | Where-Object { $_ -match "^process`t" } | ForEach-Object { ($_ -split "`t", 2)[1] })
+    "-- Removing leftover Defender exclusions: $(($paths + $processes) -join '; ')" | log
+    try {
+        if ($paths.Count -gt 0) { Remove-MpPreference -ExclusionPath $paths -ErrorAction Stop }
+        if ($processes.Count -gt 0) { Remove-MpPreference -ExclusionProcess $processes -ErrorAction Stop }
+        Remove-Item $defenderExclusionStateFile -Force
+    } catch {
+        " ERROR - Failed to remove Defender exclusions: $($_.Exception.Message)" | log
+    }
+}
+
 $aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ErrorAction Stop
 if (Test-Path $aspireDir) {
     "-- Cleaning Aspire build artifacts" | log

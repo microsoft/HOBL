@@ -24,6 +24,7 @@ class NetAspire(core.app_scenario.Scenario):
     Params.setDefault(module, 'loops', '4')
     Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive for the Aspire checkout, NuGet caches and TEMP (e.g. E:). Default: the HOBL script drive.")
     Params.setDefault(module, 'binlog', '0', desc="Collect an MSBuild binary log for each build (adds overhead).", valOptions=['0', '1'])
+    Params.setDefault(module, 'defender_exclusion', '0', desc="Experiment: temporarily exclude the Aspire checkout, NuGet cache and dotnet install from Microsoft Defender during each run (requires admin; removed afterwards). 2 = also exclude the build processes (dotnet, MSBuild, VBCSCompiler, csc).", valOptions=['0', '1', '2'])
     Params.setDefault(module, 'playwright_browsers', '0', desc="Install Playwright browsers during each timed build in the same four test projects as the Aspire v17.0.0 local Windows default (0 = skip, as in microsoft/aspire#22815).", valOptions=['0', '1'])
     Params.setDefault(module, 'protobuf_tools_cpu', 'default', desc="Select protoc and gRPC plugin tools: default uses Grpc.Tools auto-selection, x86/x64 use bundled tools, and arm64 uses separately staged native tools.", valOptions=['default', 'x86', 'x64', 'arm64'])
 
@@ -33,6 +34,9 @@ class NetAspire(core.app_scenario.Scenario):
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
         self.binlog = Params.get(self.module, 'binlog') == '1'
+        self.defender_exclusion = Params.get(self.module, 'defender_exclusion').strip()
+        if self.defender_exclusion not in ('0', '1', '2'):
+            raise ValueError(f"{self.module}:defender_exclusion must be 0, 1 or 2, got {self.defender_exclusion!r}.")
         self.playwright_browsers = Params.get(self.module, 'playwright_browsers') == '1'
         self.protobuf_tools_cpu = Params.get(self.module, 'protobuf_tools_cpu')
         if self.protobuf_tools_cpu not in ('default', 'x86', 'x64', 'arm64'):
@@ -74,6 +78,10 @@ class NetAspire(core.app_scenario.Scenario):
     def runTest(self):
         start_time = datetime.now().astimezone().isoformat()
         run_args = self.drive_arg + (" -binlog" if self.binlog else "")
+        if self.defender_exclusion != '0':
+            run_args += " -defenderExclusion"
+        if self.defender_exclusion == '2':
+            run_args += " -defenderProcessExclusion"
         if self.playwright_browsers:
             run_args += " -playwrightBrowsers"
         if self.protobuf_tools_cpu != 'default':

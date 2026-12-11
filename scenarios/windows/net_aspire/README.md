@@ -80,3 +80,10 @@ dotnet build Aspire.slnx --no-restore
   x64-only legacy runtime. If `dotnet restore` complains about an old runtime, set
   `$env:DOTNET_INSTALL_DIR="C:\Program Files\dotnet"`.
 - Aspire restores only from Microsoft/dnceng NuGet feeds. Default: 4 loops.
+- Experiment: `net_aspire:defender_exclusion=1` temporarily excludes the Aspire checkout,
+  the NuGet global-packages folder (on the workload drive when `workload_drive` is set) and the
+  dotnet install from Microsoft Defender in each run, and removes them right after the timed build
+  (the next run or teardown removes any left by an interrupted run). Requires an elevated session;
+  exclusions that already exist are left unchanged. `defender_exclusion=2` also adds process
+  exclusions for the active SDK's build processes (`dotnet.exe`, `MSBuild.exe`,
+  `Roslyn\bincore\VBCSCompiler.exe` and `csc.exe`). The default `0` changes nothing. No re-prep is needed.

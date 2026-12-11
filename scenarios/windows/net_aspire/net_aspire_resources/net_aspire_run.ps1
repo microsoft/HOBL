@@ -6,6 +6,8 @@ param(
     [string]$startTime = (Get-Date).ToString("o"),
     [string]$WorkloadDrive = "",
     [switch]$binlog,
+    [switch]$defenderExclusion,
+    [switch]$defenderProcessExclusion,
     [switch]$playwrightBrowsers,
     [ValidateSet("default", "x86", "x64", "arm64")]
     [string]$protobufToolsCpu = "default"
@@ -101,8 +103,81 @@ function check {
     param($code)
     if ($code -ne 0) {
         " ERROR - Last command failed." | log
+        removeDefenderExclusions
         Exit 1
     }
+}
+
+# Defender exclusions added by -defenderExclusion are recorded here so they can still be
+# removed if a run is interrupted (the next run and the teardown script also check it).
+# One entry per line: a path exclusion, or "process<TAB><image path>" for a process exclusion.
+$defenderExclusionStateFile = "$scriptDrive\hobl_bin\net_aspire_defender_exclusions.txt"
+
+function removeDefenderExclusions {
+    if (-not (Test-Path $defenderExclusionStateFile)) { return }
+    $entries = @(Get-Content $defenderExclusionStateFile | Where-Object { $_ })
+    $paths = @($entries | Where-Object { $_ -notmatch "^process`t" })
+    $processes = @($entries | Where-Object { $_ -match "^process`t" } | ForEach-Object { ($_ -split "`t", 2)[1] })
+    if ($entries.Count -gt 0) {
+        "-- Removing Defender exclusions added by net_aspire: $(($paths + $processes) -join '; ')" | log
+        try {
+            if ($paths.Count -gt 0) { Remove-MpPreference -ExclusionPath $paths -ErrorAction Stop }
+            if ($processes.Count -gt 0) { Remove-MpPreference -ExclusionProcess $processes -ErrorAction Stop }
+        } catch {
+            " ERROR - Failed to remove Defender exclusions: $($_.Exception.Message)" | log
+            return
+        }
+    }
+    Remove-Item $defenderExclusionStateFile -Force
+}
+
+function addDefenderExclusions {
+    param([string[]]$paths, [string[]]$processes = @())
+    $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        " ERROR - -defenderExclusion requires an elevated (administrator) session." | log
+        Exit 1
+    }
+    try {
+        $status = Get-MpComputerStatus -ErrorAction Stop
+        $preference = Get-MpPreference -ErrorAction Stop
+        $existing = @($preference.ExclusionPath | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') })
+        $existingProcesses = @($preference.ExclusionProcess | Where-Object { $_ })
+    } catch {
+        " ERROR - Microsoft Defender is not available: $($_.Exception.Message)" | log
+        Exit 1
+    }
+    "-- Defender: AMRunningMode=$($status.AMRunningMode), RealTimeProtectionEnabled=$($status.RealTimeProtectionEnabled), IsTamperProtected=$($status.IsTamperProtected)" | log
+
+    # Only add (and later remove) exclusions that do not exist yet, so existing lab exclusions are preserved.
+    $paths | Where-Object { $existing -contains $_ } | ForEach-Object { "   Already excluded, left unchanged: $_" | log }
+    $processes | Where-Object { $existingProcesses -contains $_ } | ForEach-Object { "   Process already excluded, left unchanged: $_" | log }
+    $toAdd = @($paths | Where-Object { $existing -notcontains $_ })
+    $processesToAdd = @($processes | Where-Object { $existingProcesses -notcontains $_ })
+    if ($toAdd.Count + $processesToAdd.Count -gt 0) {
+        # Record before adding so an interrupted run can still be cleaned up.
+        Set-Content -Path $defenderExclusionStateFile -Value (@($toAdd) + @($processesToAdd | ForEach-Object { "process`t$_" })) -Encoding utf8
+        try {
+            if ($toAdd.Count -gt 0) { Add-MpPreference -ExclusionPath $toAdd -ErrorAction Stop }
+            if ($processesToAdd.Count -gt 0) { Add-MpPreference -ExclusionProcess $processesToAdd -ErrorAction Stop }
+        } catch {
+            " ERROR - Failed to add Defender exclusions: $($_.Exception.Message)" | log
+            removeDefenderExclusions
+            Exit 1
+        }
+    }
+
+    $preference = Get-MpPreference
+    $effective = @($preference.ExclusionPath | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') })
+    $effectiveProcesses = @($preference.ExclusionProcess | Where-Object { $_ })
+    $missing = @($paths | Where-Object { $effective -notcontains $_ }) + @($processes | Where-Object { $effectiveProcesses -notcontains $_ })
+    if ($missing.Count -gt 0) {
+        " ERROR - Defender exclusions not in effect (blocked by policy?): $($missing -join '; ')" | log
+        removeDefenderExclusions
+        Exit 1
+    }
+    "-- Defender exclusions in effect: $($paths -join '; ')" | log
+    if ($processes.Count -gt 0) { "-- Defender process exclusions in effect: $($processes -join '; ')" | log }
 }
 
 function Test-Arm64Executable {
@@ -129,6 +204,9 @@ function Test-Arm64Executable {
 
 "-- net_aspire run started" | log
 Write-RunPhaseMarker "phase.run_prep.start"
+
+# Remove exclusions left by an interrupted earlier run (no-op when none were recorded).
+removeDefenderExclusions
 
 if ($protobufToolsCpu -eq "arm64") {
     $arm64ToolsDir = "$scriptDrive\hobl_bin\grpc-tools-arm64\2.86.0"
@@ -203,6 +281,41 @@ $env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT = "300000"
 "-- Set PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=300000 (5 minutes)" | log
 
 # ============================================================================
+# Optional: Microsoft Defender exclusions (experiment; removed after the build)
+# ============================================================================
+if ($defenderExclusion) {
+    # Run from the repo so a NuGet.config globalPackagesFolder override (or the workload drive's
+    # NUGET_PACKAGES) is honored.
+    $nugetLocals = (dotnet nuget locals global-packages --list 2>&1) -join "`n"
+    if ($nugetLocals -match '(?m)global-packages:\s*(.+?)\s*$') {
+        $nugetPackagesDir = $Matches[1]
+    } else {
+        " ERROR - Could not determine the NuGet global-packages folder: $nugetLocals" | log
+        Exit 1
+    }
+    $exclusionPaths = @($aspireDir, $nugetPackagesDir, (Split-Path $dotnetCmd.Source -Parent)) | ForEach-Object { $_.TrimEnd('\') }
+    foreach ($p in $exclusionPaths) {
+        if (-not (Test-Path $p)) {
+            " ERROR - Defender exclusion path not found: $p" | log
+            Exit 1
+        }
+    }
+    $exclusionProcesses = @()
+    if ($defenderProcessExclusion) {
+        # Build processes of the active SDK: dotnet host, MSBuild nodes, the compiler server and its csc fallback.
+        $sdkDir = Join-Path (Split-Path $dotnetCmd.Source -Parent) "sdk\$((dotnet --version 2>&1 | Out-String).Trim())"
+        $exclusionProcesses = @($dotnetCmd.Source, "$sdkDir\MSBuild.exe", "$sdkDir\Roslyn\bincore\VBCSCompiler.exe", "$sdkDir\Roslyn\bincore\csc.exe")
+        foreach ($p in $exclusionProcesses) {
+            if (-not (Test-Path $p)) {
+                " ERROR - Defender process exclusion image not found: $p" | log
+                Exit 1
+            }
+        }
+    }
+    addDefenderExclusions -paths $exclusionPaths -processes $exclusionProcesses
+}
+
+# ============================================================================
 # Clean phase (not timed)
 # ============================================================================
 "-- net_aspire clean started" | log
@@ -229,6 +342,7 @@ if ($playwrightBrowsers) {
     $playwrightTargets = Join-Path $PSScriptRoot "net_aspire_playwright_browsers.targets"
     if (-not (Test-Path $playwrightTargets)) {
         " ERROR - Playwright browser hook not found: $playwrightTargets" | log
+        removeDefenderExclusions
         Exit 1
     }
     $buildArgs += "-p:CustomAfterMicrosoftCommonTargets=$playwrightTargets"
@@ -255,6 +369,7 @@ $buildDuration = Measure-Command {
     dotnet @buildArgs > "$logDir\net_aspire_build.log" 2>&1
 }
 check($lastexitcode)
+removeDefenderExclusions
 
 $buildTime = [math]::Round($buildDuration.TotalSeconds, 2)
 "-- net_aspire build completed in ${buildTime}s" | log
