@@ -2,7 +2,13 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$WorkloadDrive = "",
+    [string]$ExpectedVolumeId = "",
+    [switch]$RequireDevDrive,
+    # The host names the receipt; only accept a safe Windows basename here.
+    [ValidatePattern('\A(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\.)[a-zA-Z0-9_-]{1,249}\.ready\z')]
+    [string]$PrepReceipt
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -119,8 +125,8 @@ function checkGitClone {
 
 function checkSetLocation {
     param($path)
-    if (Test-Path $path) {
-        Set-Location $path
+    if (Test-Path -LiteralPath $path -PathType Container) {
+        Set-Location -LiteralPath $path -ErrorAction Stop
         "Changed directory to: $path" | log
     } else {
         " ERROR - Directory does not exist: $path" | log
@@ -436,6 +442,10 @@ set
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix version)"
+$layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
+$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId; PythonVersion = $pythonVersion; RequireDevDrive = $RequireDevDrive }
+if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
+checkSetLocation $PSScriptRoot
 
 "Detected architecture: $arch (Processor: $processorArch)" | log
 "Using Visual Studio $vsProduct for $logSuffix" | log
@@ -457,33 +467,6 @@ try {
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-
-"-- Cloning git repo" | log
-checkSetLocation "$scriptDrive\"
-git clone https://github.com/fastapi/fastapi.git
-checkGitClone $lastexitcode "$scriptDrive\fastapi"
-
-"-- Checkout" | log
-checkSetLocation "$scriptDrive\fastapi"
-$targetVersion = "0.162.5"
-
-# Ensure tags are available for checkout when repo already exists
-git fetch --tags --force 2>$null | Out-Null
-
-if (-not (Test-Path ".git")) {
-    " ERROR - $scriptDrive\fastapi is not a git repository" | log
-    Exit 1
-}
-
-if ((git rev-parse -q --verify "refs/tags/$targetVersion" 2>$null) -and $LASTEXITCODE -eq 0) {
-    git checkout "tags/$targetVersion"
-    check($lastexitcode)
-} else {
-    " ERROR - FastAPI tag not found: $targetVersion" | log
-    "Available matching tags:" | log
-    git tag -l "*$targetVersion*" | Select-Object -Last 20 | ForEach-Object { "  $_" | log }
-    Exit 1
-}
 
 # Check Visual Studio version before installation
 "Checking Visual Studio version before installation..." | log
@@ -570,17 +553,17 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 
 "-- Installing python environment" | log
 "Installing pyenv-win for Python version management..." | log
+$pyenvInstaller = Join-Path $env:TEMP ("hobl-pyenv-{0}.ps1" -f [guid]::NewGuid())
 try {
-    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pyenv-win/pyenv-win/master/pyenv-win/install-pyenv-win.ps1" -OutFile "./install-pyenv-win.ps1"
-    & "./install-pyenv-win.ps1"
+    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pyenv-win/pyenv-win/master/pyenv-win/install-pyenv-win.ps1" -OutFile $pyenvInstaller -ErrorAction Stop
+    & $pyenvInstaller
     "pyenv-win installation completed" | log
 } catch {
     " ERROR - Failed to install pyenv-win: $($_.Exception.Message)" | log
     Exit 1
+} finally {
+    if (Test-Path -LiteralPath $pyenvInstaller) { Remove-Item -LiteralPath $pyenvInstaller -ErrorAction Stop }
 }
-
-# Fix Windows Store Python PATH issue by prioritizing pyenv paths permanently
-"Optimizing Python PATH priority permanently..." | log
 
 $pyenvPaths = @(
     "$env:USERPROFILE\.pyenv\pyenv-win\shims",
@@ -768,8 +751,13 @@ function Set-OptimizedPathOrder {
     }
 }
 
-# Optimize PATH permanently
-Set-OptimizedPathOrder
+if ($WorkloadDrive) {
+    # pyenv only supplies the seed interpreter for this prep.
+    $env:PATH = ($pyenvPaths + $env:PATH) -join ';'
+} else {
+    "Optimizing Python PATH priority permanently..." | log
+    Set-OptimizedPathOrder
+}
 
 # Additional PATH verification for troubleshooting
 "=== POST-OPTIMIZATION PATH VERIFICATION ===" | log
@@ -791,9 +779,11 @@ if ($installedVersions -notcontains $pythonVersion) {
     "Python $pythonVersion already installed via pyenv — preserving existing install" | log
 }
 
-"Setting Python $pythonVersion as global version..." | log
-pyenv global $pythonVersion
-check($lastexitcode)
+if (-not $WorkloadDrive) {
+    "Setting Python $pythonVersion as global version..." | log
+    pyenv global $pythonVersion
+    check($lastexitcode)
+}
 # Override the release's .python-version (3.11) for this process.
 $env:PYENV_VERSION = $pythonVersion
 
@@ -847,28 +837,42 @@ if ($whichPython) {
 "Verifying Python installation..." | log
 pyenv versions | log
 
-"-- Installing dependencies" | log
-checkSetLocation "$scriptDrive\FastAPI"
+# Machine-level installation is complete. Only FastAPI operations use the workload temp/cache.
+$workload = & $layoutScript @layoutArgs
+if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
+"-- Cloning git repo" | log
+git clone https://github.com/fastapi/fastapi.git $workload.Checkout
+checkGitClone $lastexitcode $workload.Checkout
 
-# Final verification that correct Python version is active
-"Final Python version verification before installing dependencies..." | log
-$currentPythonVersion = & python --version 2>&1
-"Current Python version: $currentPythonVersion" | log
+"-- Checkout" | log
+checkSetLocation $workload.Checkout
+$targetVersion = "0.162.5"
 
-$expectedVersionPattern = $pythonVersion -replace "-arm", ""
-if ($currentPythonVersion -like "*$expectedVersionPattern*") {
-    "Correct Python version ($pythonVersion) is active" | log
-} else {
-    " ERROR - Wrong Python version active. Expected: $pythonVersion, Got: $currentPythonVersion" | log
-    "Please check pyenv configuration" | log
+# Ensure tags are available for checkout when repo already exists
+git fetch --tags --force 2>$null | Out-Null
+
+if (-not (Test-Path ".git")) {
+    " ERROR - $($workload.Checkout) is not a git repository" | log
     Exit 1
 }
+
+if ((git rev-parse -q --verify "refs/tags/$targetVersion" 2>$null) -and $LASTEXITCODE -eq 0) {
+    git checkout "tags/$targetVersion"
+    check($lastexitcode)
+} else {
+    " ERROR - FastAPI tag not found: $targetVersion" | log
+    "Available matching tags:" | log
+    git tag -l "*$targetVersion*" | Select-Object -Last 20 | ForEach-Object { "  $_" | log }
+    Exit 1
+}
+
+"-- Installing dependencies" | log
 
 # --- Create per-scenario venv ---
 # Packages live in this scenario's private venv directory, NOT in the shared pyenv
 # site-packages. This isolates fast_api's packages from any future `pyenv install`
 # (force or otherwise) from other scenarios, and from `pyenv global` switches.
-$venvDir = "$scriptDrive\hobl_bin\fast_api_resources\.venv"
+$venvDir = $workload.Venv
 $pyenvPythonRaw = (pyenv which python 2>$null)
 if (-not $pyenvPythonRaw) {
     " ERROR - pyenv which python returned no path; pyenv install may have failed" | log
@@ -880,13 +884,26 @@ if (-not (Test-Path $pyenvPython)) {
     Exit 1
 }
 "Base pyenv python: $pyenvPython" | log
+$basePython = $pyenvPython
+if ($WorkloadDrive) {
+    $runtimeTool = Join-Path $PSScriptRoot 'fast_api_runtime.py'
+    & $pyenvPython -I -S -B $runtimeTool stage $workload.Runtime $pythonVersion 2>&1 | log
+    check($LASTEXITCODE)
+    $basePython = Join-Path $workload.Runtime 'python.exe'
+} else {
+    $currentPythonVersion = & $basePython --version
+    if ($currentPythonVersion -ne "Python $($pythonVersion -replace '-arm$', '')") {
+        " ERROR - Wrong pyenv Python version: $currentPythonVersion (expected $pythonVersion)." | log
+        Exit 1
+    }
+}
 
-if (Test-Path $venvDir) {
+if (Test-Path -LiteralPath $venvDir) {
     "Removing existing venv to ensure clean rebuild: $venvDir" | log
-    Remove-Item -Recurse -Force $venvDir
+    Remove-Item -LiteralPath $venvDir -Recurse -Force -ErrorAction Stop
 }
 "Creating venv at: $venvDir" | log
-& $pyenvPython -m venv $venvDir
+& $basePython -m venv $venvDir
 check($lastexitcode)
 
 $venvPython = Join-Path $venvDir "Scripts\python.exe"
@@ -896,6 +913,12 @@ if (-not (Test-Path $venvPython)) {
     Exit 1
 }
 "Venv python: $venvPython" | log
+if ($WorkloadDrive) {
+    $env:VIRTUAL_ENV = $venvDir
+    $env:PATH = "$venvDir\Scripts;$($workload.Runtime);$env:PATH"
+    & $venvPython -I -B $runtimeTool verify $workload.Runtime $pythonVersion --venv $venvDir 2>&1 | log
+    check($LASTEXITCODE)
+}
 
 # Microsoft-managed devices block direct access to public PyPI (CISO Central Feed
 # Services policy). Install through the approved Microsoft package feed proxy instead.
@@ -921,6 +944,9 @@ check($lastexitcode)
 & $venvPip install --index-url $pypiIndexUrl --no-deps --editable .
 check($lastexitcode)
 
+if ($PrepReceipt) {
+    New-Item -ItemType File -Path (Join-Path $venvDir $PrepReceipt) -ErrorAction Stop | Out-Null
+}
 "-- FastAPI prep completed ($logSuffix version)" | log
 "Python version: $pythonVersion installed successfully" | log
 Exit 0

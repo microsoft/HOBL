@@ -10,7 +10,7 @@ their sum as the scenario runtime — a proxy for Python package build + test pe
 - Python 3.12.10 via pyenv (isolated venv)
 - Visual Studio 2022 C++ build tools (for native extension builds)
 - Git (winget)
-- Clones `https://github.com/fastapi/fastapi.git` to `<drive>\fastapi`
+- Clones `https://github.com/fastapi/fastapi.git` to `<drive>\fastapi` by default
 
 ## Run it standalone (Windows)
 
@@ -37,10 +37,11 @@ python -m pytest -n auto --dist loadgroup --cov --cov-context=test tests scripts
 
 ## Notes
 
+- For HOBL on Windows, set `workload_drive = devdrive` in `[fast_api]` to require one existing fixed Dev Drive with a drive letter, use a letter such as `E:` for a specific workload volume, or omit it to keep the default paths.
 - The PEP 517 build spins up its own isolated environment. On a proxied corporate network,
   set `$env:UV_DEFAULT_INDEX` (uv) and `$env:PIP_INDEX_URL` (pip) to your approved PyPI mirror.
 - HOBL default: 5 loops (each loop = build + test). Works on x64 and ARM64.
-- Set `fast_api:workers=auto` or a non-negative integer to select pytest workers;
-  the default `0` keeps tests serial. On macOS, use `mac_fast_api:workers`.
-  Example: `hobl.cmd -s fast_api fast_api:loops=1 fast_api:workers=auto`.
+- On both Windows and macOS, `workers` defaults to `auto`: pytest-xdist chooses the worker count.
+  To override it, set `fast_api:workers` (Windows) or `mac_fast_api:workers` (macOS)
+  to a positive integer for a fixed count or `0` to run serially.
 - For serial runs, use `pytest -n 0 --dist no` with the same coverage options and test paths.
