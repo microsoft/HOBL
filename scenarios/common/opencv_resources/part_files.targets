@@ -1,0 +1,14 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Give CL the same object name explicitly: the normal directory form permits
+       MSBuild to batch several sources into one task with no per-file duration. -->
+  <Target Name="HoblDiagnosticObjectNames" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile Condition="'%(ClCompile.ObjectFileName)' == ''">
+        <ObjectFileName>$(IntDir)%(ClCompile.Filename).obj</ObjectFileName>
+      </ClCompile>
+      <ClCompile Condition="HasTrailingSlash('%(ClCompile.ObjectFileName)')">
+        <ObjectFileName>%(ClCompile.ObjectFileName)%(ClCompile.Filename).obj</ObjectFileName>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+</Project>

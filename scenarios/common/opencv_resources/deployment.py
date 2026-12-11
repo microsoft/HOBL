@@ -10,6 +10,8 @@ from .versions import prepared_group
 def stage_resources(scenario, windows):
     # A prep marker caches installed tools, not scripts. Leave the stock recipe's
     # resource directory intact when the host switches back to another checkout.
+    if scenario.config.get('part_loops') and scenario.host_version == 'Unknown':
+        raise ValueError('Part comparison needs an identifiable HOBL host stamp; check hobl_version.txt before running')
     module = scenario.module
     target = scenario.dut_exec_path + ('\\' if windows else '/') + module + '_compare_resources'
     scenario._remote_make_dir(target)
@@ -22,6 +24,10 @@ def stage_resources(scenario, windows):
                'openexr-dependency.cmake', 'openexr-vcpkg-revision.txt']
     if windows:
         configs.extend(('webp-clang-cl.cmake', 'arm64-clang-cl.cmake', 'aligned-arm64-world.cmake'))
+    if scenario.config.get('part_loops'):
+        configs.extend(('part_rules.cmake', 'part_build.py'))
+        if windows:
+            configs.extend(('PartLogger.cs', 'PartLogger.proj', 'part_files.targets', 'parts-python.cmake'))
     for folder, names in ((source, files), (common, configs)):
         for name in names:
             scenario._upload(str(folder / name), target, check_modified=False)

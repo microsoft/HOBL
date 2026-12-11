@@ -1,0 +1,20 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- The native host and its managed logger contract need not be installed side by side. -->
+  <UsingTask TaskName="GetPartLoggerFramework" TaskFactory="CodeTaskFactory" AssemblyName="Microsoft.Build.Tasks.Core">
+    <ParameterGroup>
+      <Location ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs">Location = typeof(Microsoft.Build.Framework.ILogger).Assembly.Location;</Code>
+    </Task>
+  </UsingTask>
+  <Target Name="ResolveLoggerFramework">
+    <GetPartLoggerFramework>
+      <Output TaskParameter="Location" PropertyName="LoggerFramework" />
+    </GetPartLoggerFramework>
+    <WriteLinesToFile File="$(ReferenceFile)" Lines="$(LoggerFramework)" Encoding="UTF-8" Overwrite="true" />
+  </Target>
+  <Target Name="CheckLogger">
+    <Exec Command="echo OpenCV logger check" />
+  </Target>
+</Project>

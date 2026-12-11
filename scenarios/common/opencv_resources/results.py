@@ -21,6 +21,7 @@ def defaults(params, module, windows):
         ('compiler', 'clang-cl' if windows else 'apple-clang', 'Native compiler, independent of generator'),
         ('warmup_loops', '0', 'Warm-up builds: saved individually, excluded from the summary'),
         ('loops', '1', 'Number of measured Release builds per group'),
+        ('part_loops', '0', 'Additional clean diagnostic builds after scoring (pinned five-stack study only)'),
         ('summary_stat', 'median', 'Primary statistic over valid measured builds: median or mean'),
     ):
         params.setDefault(module, key, value, desc=desc)
@@ -67,6 +68,15 @@ def settings(get, windows):
             raise ValueError('tuned_msbuild=true requires aligned_workload, msbuild and msvc.')
         # An omitted or false switch keeps the existing report series.
         config['tuned_msbuild'] = True
+    parts = count('part_loops', 0)
+    if parts:
+        from .parts_study import PIN, STACKS
+        if (config['versions'] != (PIN,) or config['build_config'] != 'aligned_workload'
+                or (config['build_tool'], config['compiler']) not in STACKS):
+            raise ValueError(f'part_loops requires aligned_workload, OpenCV {PIN} and a five-stack study row')
+        if volume == 'default':
+            raise ValueError('part_loops requires an explicit workspace_volume for the matrix')
+        config['part_loops'] = parts
     return config
 
 

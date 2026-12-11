@@ -10,6 +10,7 @@ import core.app_scenario
 from core.parameters import Params
 from scenarios.common.opencv_resources.deployment import capture_generated, prepare_groups, stage_resources
 from scenarios.common.opencv_resources.results import defaults, hobl_version, measure, settings
+from scenarios.common.opencv_resources.parts_study import collect_parts
 
 class MacOpencvBuild(core.app_scenario.Scenario):
 
@@ -47,11 +48,14 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             self.createPrepStatusControlFile(self.prep_version)
 
         c = self.config
-        def configure(version):
+        def configure(version, parts=False):
             args = f"{version} {c['build_config']} {c['build_tool']} {c['compiler']}"
+            if parts:
+                args += " parts"
             return self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}'])
 
         self.groups = prepare_groups(self, configure)
+        self.configure_version = configure
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment
         core.app_scenario.Scenario.setUp(self)
@@ -65,6 +69,7 @@ class MacOpencvBuild(core.app_scenario.Scenario):
 
         measure(self.result_dir, self.module, self.testname, self.dut_ip, self.host_version,
                 self.config, self.groups, invoke, lambda group: capture_generated(self, group))
+        collect_parts(self, invoke)
 
 
     def tearDown(self):

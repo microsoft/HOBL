@@ -16,6 +16,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
 | `tuned_msbuild` (Windows) | `false`: keep the existing Release command | `true` for `aligned_workload` with `build_tool=msbuild` and `compiler=msvc`. Other combinations reject `true` before prep. |
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
+| `part_loops` | `0`: no instrumentation or extra builds | [Compare build parts offline](#compare-build-parts-offline): collect separate diagnostic builds **after** ordinary scoring. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
 | `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: `<drive-letter>-NTFS` or `<drive-letter>-ReFS` (case-insensitive, no colon). Mac: `APFS` requires the source and build on the same local APFS volume. |
 
@@ -39,6 +40,43 @@ Both settings keep `--parallel N`. Only `true` adds `/p:MultiProcCL=true`,
 `/p:MultiProcMaxCount=N`, `/p:EnforceProcessCountAcrossBuilds=true` and
 `/p:EnableClServerMode=true` after CMake's `--`. These are scheduling limits,
 not observed worker counts. Clean, install and the build timer are unchanged.
+
+## Compare build parts offline
+
+For OpenCV `8b5e51541d6ae89aa8a122558d86cec67301eeca`, use `aligned_workload`,
+an explicit workspace volume and `part_loops=1` on both platforms. Leave
+`part_loops` at `0` for an ordinary build. Windows checks for a runnable DUT
+Python 3.8+ and, for MSBuild, compiles and exercises a logger against the
+selected MSBuild host **before warmup**. macOS uses the default Apple Clang.
+The ordinary build scores are written first. A separate tree then records
+diagnostic compile, archive, link and custom actions; setup, install, product
+checks and diagnostic passes are not part of the scored Release build time.
+Do not use the duration or energy of the entire diagnostic job as a build score.
+
+The native diagnostic uses the same scheduling selection as the scored build.
+If MSBuild batches multiple files, a second diagnostic pass requests individual
+CL tasks (turning off `MultiProcCL` for this replay only). Its timings are labeled
+separately and are never added to the native wall clock. A batch duration is
+not divided by its source count.
+
+Run the following on an analysis machine with Python 3.9+ using complete,
+extracted passing run folders and a new output directory. Either supply one
+Windows and one Mac archive, in either order, or the full five-stack matrix
+(Windows MSBuild/MSVC, Ninja/MSVC and Ninja/clang-cl; Mac Make and Ninja).
+
+```powershell
+python -m scenarios.common.opencv_resources.part_compare --output C:\study\comparison C:\study\windows-run C:\study\mac-run
+```
+
+`by-seconds.csv` and `by-percent.csv` rank the positive Windows gaps by level;
+`all-parts.csv` retains both signs. The delta is Windows minus Mac and the
+percentage uses Mac as the denominator. `exclusions.csv` names unmatched or
+incomplete inputs, missing timings and zero denominators. `stacks.csv` records
+the configurations; `timeline.csv` separates native and file-replay clocks.
+`scored wall` is the actual uninstrumented build wait. `module work (matched
+files)` sums matched file durations; `module active (matched files)` counts
+overlapping intervals only once within that module and pass. Neither is the
+whole-build time one would save by removing a module.
 
 ## Run from a lab plan
 

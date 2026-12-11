@@ -22,15 +22,12 @@ def verified_json(file, digest):
     return json.loads(data)
 
 
-def configured_inputs(model, hashes, products, file):
-    if model['stage'] != 'configure':
-        raise ValueError(f'{file}: unexpected snapshot stage')
-    roots = model['paths']
+def source_location(roots):
     windows = bool(PureWindowsPath(roots['source']).drive)
     path_type, normalize = (PureWindowsPath, ntpath.normpath) if windows else (PurePosixPath, posixpath.normpath)
     build, source = (path_type(roots[k]) for k in ('build', 'source'))
     if not build.is_absolute() or not source.is_absolute():
-        raise ValueError(f'{file}: expected absolute DUT roots')
+        raise ValueError('Expected absolute DUT source and build roots')
 
     def location(raw):
         absolute = path_type(normalize(source / raw))
@@ -40,6 +37,13 @@ def configured_inputs(model, hashes, products, file):
             return 'source/' + absolute.relative_to(source).as_posix()
         return 'external/' + absolute.as_posix()
 
+    return location
+
+
+def configured_inputs(model, hashes, products, file):
+    if model['stage'] != 'configure':
+        raise ValueError(f'{file}: unexpected snapshot stage')
+    location = source_location(model['paths'])
     if not isinstance(hashes, dict) or not isinstance(model['generated'], dict) or hashes.keys() != model['generated'].keys():
         raise ValueError(f'{file}: generated-input list does not match the configured model')
     snapped = {location(k): v for k, v in hashes.items()}

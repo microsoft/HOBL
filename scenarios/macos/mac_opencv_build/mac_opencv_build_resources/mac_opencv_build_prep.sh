@@ -8,7 +8,7 @@ export SUDO_ASKPASS=$BIN_DIR/get_password.sh
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_opencv_build_prep.log"
 if [ "$#" -gt 0 ]; then
-    if [ "$#" -ne 4 ]; then echo "Expected version, recipe, build tool and compiler" >&2; exit 1; fi
+    if ! [[ "$#" == 4 || ( "$#" == 5 && "$5" == parts ) ]]; then echo "Expected version, recipe, build tool, compiler and optional parts" >&2; exit 1; fi
     source ~/.zprofile || exit 1
     export PYENV_VERSION=3.12.10
     if [ "$2" = legacy ]; then
@@ -19,7 +19,7 @@ if [ "$#" -gt 0 ]; then
     fi
     mkdir -p "$LOG_DIR" || exit 1
     jobs=$(sysctl -n hw.ncpu) || exit 1
-    exec cmake "-DVERSION_LABEL=$1" "-DBUILD_CONFIG=$2" "-DBUILD_TOOL=$3" "-DCOMPILER=$4" \
+    exec cmake "-DPARTS=${5:-OFF}" "-DVERSION_LABEL=$1" "-DBUILD_CONFIG=$2" "-DBUILD_TOOL=$3" "-DCOMPILER=$4" \
         "-DARCH=$(uname -m)" "-DJOBS=$jobs" -P "$(dirname "$0")/prepare.cmake"
 fi
 

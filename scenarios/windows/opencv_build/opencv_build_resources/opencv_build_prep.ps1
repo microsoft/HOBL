@@ -4,6 +4,9 @@
 param(
     [string]$logFile = "",
     [string]$OpenCVVersion,
+    [switch]$Parts,
+    [switch]$CheckPartsPython,
+    [string]$PartsPython,
     [ValidateSet('aligned_workload', 'legacy')][string]$BuildConfig = 'aligned_workload',
     [ValidateSet('ninja', 'msbuild')][string]$BuildTool = 'ninja',
     [ValidateSet('clang-cl', 'msvc')][string]$Compiler = 'clang-cl',
@@ -21,9 +24,21 @@ if ($OpenCVVersion) {
         $storageArgs = @("-DSTORAGE_POLICY=$($workspace.storage_policy)", "-DWORKSPACE_VOLUME_ID=$($workspace.volume_id)",
             "-DPREP_OS_TEMP=$($storage.paths.os_temp.path)", "-DPREP_TEMP_VOLUME_ID=$($storage.paths.os_temp.volume_id)")
     }
+    if ($CheckPartsPython) {
+        cmake "-DBUILD_TOOL=$BuildTool" -P (Join-Path $PSScriptRoot 'parts-python.cmake')
+        if ($LASTEXITCODE -ne 0) { throw 'OpenCV attribution tool preflight failed on the Windows DUT. See the preceding diagnostic.' }
+    }
     $jobs = if ($BuildConfig -eq 'legacy') { 'default' } else { [Environment]::ProcessorCount }
     $workRoot = $workspace.root.Replace('\', '/')
-    cmake "-DVERSION_LABEL=$OpenCVVersion" "-DBUILD_CONFIG=$BuildConfig" "-DBUILD_TOOL=$BuildTool" `
+    $pythonArgs = @()
+    if ($PSBoundParameters.ContainsKey('PartsPython')) {
+        if (-not $Parts -or -not [IO.Path]::IsPathFullyQualified($PartsPython) -or
+            [IO.Path]::GetExtension($PartsPython) -ne '.exe' -or -not (Test-Path -LiteralPath $PartsPython -PathType Leaf)) {
+            throw "Preflighted OpenCV attribution Python is not available for diagnostic prep: '$PartsPython'. Repeat prep."
+        }
+        $pythonArgs = @("-DPython3_EXECUTABLE:FILEPATH=$PartsPython")
+    }
+    cmake @pythonArgs "-DPARTS=$($Parts.IsPresent)" "-DVERSION_LABEL=$OpenCVVersion" "-DBUILD_CONFIG=$BuildConfig" "-DBUILD_TOOL=$BuildTool" `
         "-DWORK_ROOT=$workRoot" "-DWORKSPACE_VOLUME=$WorkspaceVolume" `
         @storageArgs `
         "-DCOMPILER=$Compiler" "-DARCH=$nativeArch" "-DJOBS=$jobs" -P (Join-Path $PSScriptRoot 'prepare.cmake')
