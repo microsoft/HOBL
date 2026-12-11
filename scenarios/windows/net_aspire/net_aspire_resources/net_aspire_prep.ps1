@@ -16,7 +16,10 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 }
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_prep.log" }
 
-# Merge commit of microsoft/aspire#22815 on main (Aspire 17.1 dev); no release tag contains it yet.
+# Pin Aspire to the merge commit of microsoft/aspire#22815 on main. That PR stops local Windows
+# builds from installing Playwright browsers after compiling the test projects, which adds build
+# time and a network download to every timed build; macOS and Linux already skip this step.
+# No release tag contains it yet. Switch to a release tag once one includes this change.
 $aspireCommit = "23127cfd3d0233fb92c258e9cbbb441d6fa00364"
 $dotnetSdkVersion = "11.0.100"
 
