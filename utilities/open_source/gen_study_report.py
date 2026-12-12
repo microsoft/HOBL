@@ -27,6 +27,7 @@ import csv
 import pandas as pd
 import numpy as np
 import utilities.open_source.gen_hobl_trend as gen_hobl_trend
+from utilities.open_source.report_series import mixed_opencv_series
 import time
 import subprocess
 
@@ -229,6 +230,11 @@ def main():
         sheet = wb[test_name]
         runtype, shortname = test_name.split('.', 1)
         summary_table[test_name] = collections.OrderedDict()
+        runs = len(metrics[test_name]['Metric'])
+        series_ids = metrics[test_name].get('opencv_report_series', [])
+        mixed = runs > 1 and mixed_opencv_series(series_ids + [None] * (runs - len(series_ids)))
+        if mixed:
+            print(f"WARNING: {test_name} has different or unidentified OpenCV configurations; keeping run values without an aggregate.")
         row = 1
         end_col_num = 0
         for key in metrics[test_name]:
@@ -250,6 +256,9 @@ def main():
             if row == 1:
                 data_row += ['Average', 'Std Dev']
                 summary_formula = test_name.split('.', 1)[-1]
+            elif mixed:
+                data_row += ['Mixed configurations', None]
+                summary_formula = 'Mixed configurations'
             else:
                 rng = start + ':' + end
                 data_row += ['=IFERROR(AVERAGE(' + rng + '),IF(COUNTIF(' + rng + ',' + start + ')=COUNTA(' + rng + '),' + start + ',"Various"))']
