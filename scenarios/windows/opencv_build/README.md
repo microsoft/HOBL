@@ -14,7 +14,8 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `build_config` | `aligned_workload` on both platforms: build `opencv_world` and examples | `legacy`: the platform-specific historical build options |
 | `build_tool` | `ninja` | Windows: `msbuild` (VS 2022 generator); macOS: `make` |
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
-| `tuned_msbuild` (Windows) | `false`: keep the existing Release command | `true` for `aligned_workload` with `build_tool=msbuild`, for either supported compiler. Other combinations reject `true` before prep. |
+| `llvm_root` (Windows) | `default`: keep normal tool discovery | With `compiler=clang-cl`, select an existing local LLVM directory on the DUT. Works with Ninja and MSBuild. |
+| `tuned_msbuild` (Windows) | `false`: add no scheduling properties | `true` for `aligned_workload` with `build_tool=msbuild`, for either supported compiler. Other combinations reject `true` before prep. |
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
 | `part_loops` | `0`: no instrumentation or extra builds | [Compare build parts offline](#compare-build-parts-offline): collect separate diagnostic builds **after** ordinary scoring. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
@@ -30,6 +31,9 @@ minimum CPU requirements. On Windows ARM64, `clang-cl` uses standard template
 parsing for `softfloat.cpp`. With Clang 23.1.6, affected protobuf and DNN
 sources use full-width jump tables to avoid out-of-range byte offsets; their
 Release optimization level and exception handling stay unchanged.
+When explicitly selecting an ARM64 LLVM 24.0.0 package, both package variants
+use the same source-scoped protobuf/DNN jump-table settings and the same
+bundled HarfBuzz warning policy; the default tool-discovery recipe is unchanged.
 macOS uses Xcode command line tools, Homebrew and CMake; the legacy
 recipe also uses `ffmpeg@6`. Provisioning uses the existing scenario prep step.
 
@@ -41,6 +45,29 @@ Both settings keep `--parallel N`. Only `true` adds `/p:MultiProcCL=true`,
 after CMake's `--`. MSVC also receives `/p:EnableClServerMode=true`; ClangCL
 does not. These are scheduling limits,
 not observed worker counts. Clean, install and the build timer are unchanged.
+
+## Select a Windows LLVM distribution
+
+Set `opencv_build:llvm_root="D:\Toolchains\LLVM build"` (example path) to use
+that installation's `bin\clang-cl.exe` for C and C++. Prep checks the configured
+drivers against the requested path and the version reported by the executable.
+Each loop rechecks its SHA-256 before building. For MSBuild the package must
+also supply `bin\lld-link.exe`, `bin\llvm-lib.exe` and its builtin resource
+headers. Both Visual Studio configuration and Release builds use the selected
+tool paths. Selecting a package neither enables nor disables MSBuild tuning.
+With tuning off, the Release command still pins the package tools; with tuning
+on, it adds the same scheduling properties as for an unpinned ClangCL build.
+macOS continues to use its default Apple Clang.
+
+The scored group and any diagnostic group each archive `llvm-package.json`.
+It identifies the driver and, for MSBuild, the linker, librarian and builtin
+header location (with a fingerprint of `stddef.h`). An optional provisioner
+receipt, `.hobl-llvm-package.json` in the LLVM root, binds `packageSha256` and
+the LLVM source `revision` to `clangClSha256`; `buildConfig` and `trainingId`
+can identify the publisher's build recipe. The scenario rejects inconsistent
+receipts or tools changed since prep. It never infers PGO or LTO from the
+directory name, a version number or a performance result. For a PGO/LTO
+comparison, verify the package digest and training recipe from the provider.
 
 ## Compare build parts offline
 

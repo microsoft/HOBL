@@ -97,6 +97,23 @@ def fixture(root, stack, with_cpu=False, omit=None):
 
 
 class CompareParts(unittest.TestCase):
+    def test_selected_package_must_match_both_trees(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = fixture(Path(tmp), ('ninja', 'clang-cl'))
+            with (run / 'opencv_build_results.csv').open('a', encoding='utf-8', newline='') as stream:
+                csv.writer(stream).writerows([('llvm_root', 'D:/fixture'), ('clang_cl_sha256', '1' * 64)])
+            index = run / 'opencv_raw' / ('a' * 16) / 'parts-index.json'
+            probe = json.loads(index.read_bytes())
+            for value in (None, '2' * 64):
+                if value:
+                    probe['diagnostic']['clang_cl_sha256'] = value
+                index.write_text(json.dumps(probe))
+                with self.assertRaisesRegex(ValueError, 'LLVM driver differs'):
+                    load(run)
+            probe['diagnostic']['clang_cl_sha256'] = '1' * 64
+            index.write_text(json.dumps(probe))
+            self.assertEqual(load(run)['meta']['clang_cl_sha256'], '1' * 64)
+
     def test_cpu_pair_keeps_wall_cpu_and_missing_coverage_separate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

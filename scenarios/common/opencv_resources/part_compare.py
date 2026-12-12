@@ -115,6 +115,9 @@ def load(path):
             or not re.fullmatch('[a-f0-9]{16}', diag['group']) or diag['group'] == group.name
             or any(str(diag[k]) != meta[k] for k in identities) or len(index['loops']) != int(meta['part_loops'])):
         raise ValueError(f'{path}: mismatched diagnostic run, group, workload or loop count')
+    if 'llvm_root' in meta and (not re.fullmatch('[0-9a-f]{64}', meta.get('clang_cl_sha256', ''))
+                               or diag.get('clang_cl_sha256') != meta['clang_cl_sha256']):
+        raise ValueError(f'{path}: selected LLVM driver differs between scored and diagnostic trees')
     raw = group.parent / diag['group']
     model = verified_json(raw / 'compile-inputs.json', diag['compile_inputs_id'])
     snapshots = verified_json(raw / 'generated-inputs.json', index['generated_inputs_id'])

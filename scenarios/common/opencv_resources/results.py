@@ -30,6 +30,7 @@ def defaults(params, module, windows):
         'default, or APFS to require and record one local APFS source/build volume'))
     if windows:
         params.setDefault(module, 'tuned_msbuild', 'false', desc='Use shared scheduling for aligned MSBuild Release builds')
+        params.setDefault(module, 'llvm_root', 'default', desc='Windows clang-cl installation directory on the DUT (Ninja or MSBuild)')
 
 
 def settings(get, windows):
@@ -68,6 +69,14 @@ def settings(get, windows):
             raise ValueError('tuned_msbuild=true requires aligned_workload and msbuild.')
         # An omitted or false switch keeps the existing report series.
         config['tuned_msbuild'] = True
+    if windows and get('llvm_root') != 'default':
+        root = get('llvm_root').replace('\\', '/').rstrip('/')
+        if config['compiler'] != 'clang-cl':
+            raise ValueError('llvm_root requires the Windows clang-cl compiler.')
+        if (not re.fullmatch(r'[A-Za-z]:/(?:[A-Za-z0-9 _().-]+/)*[A-Za-z0-9 _().-]+', root) or
+                any(part.endswith(('.', ' ')) for part in root[3:].split('/'))):
+            raise ValueError('llvm_root must be an absolute DUT drive path to an LLVM installation directory.')
+        config['llvm_root'] = root
     parts = count('part_loops', 0)
     if parts:
         from .parts_study import PIN, STACKS

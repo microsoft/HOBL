@@ -45,6 +45,8 @@ class OpencvBuild(core.app_scenario.Scenario):
         c = self.config
         def configure(version, parts=False):
             args = f"-OpenCVVersion {version} -BuildConfig {c['build_config']} -BuildTool {c['build_tool']} -Compiler {c['compiler']}"
+            if 'llvm_root' in c:
+                args += f' -LlvmRoot "{c["llvm_root"]}"'
             if parts:
                 args += f' -Parts -PartsPython "{self.parts_python}"'
             elif c.get('part_loops'):
@@ -70,6 +72,8 @@ class OpencvBuild(core.app_scenario.Scenario):
                     f"-WorkspaceVolume {self.config['workspace_volume']}")
             if self.config.get('tuned_msbuild'):
                 args += " -TunedMSBuild"
+            if 'llvm_root' in self.config:
+                args += f" -ExpectedClangHash {group['clang_cl_sha256']}"
             return self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_run.ps1" {args}'],
                               timeout=7200 if phase == 'parts' and self.config['build_tool'] == 'msbuild' else 3600,
                               expected_exit_code="")

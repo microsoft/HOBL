@@ -10,7 +10,8 @@ param(
     [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default',
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [switch]$TunedMSBuild
+    [switch]$TunedMSBuild,
+    [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedClangHash
 )
 
 $binDir = Split-Path $PSScriptRoot -Parent
@@ -86,6 +87,24 @@ if ([IO.Path]::GetFileName($config.cmake_executable) -ne 'cmake.exe' -or
 $compilers = @((Get-Content -LiteralPath "$raw\toolchains.json" -Raw | ConvertFrom-Json).toolchains |
     Where-Object { $_.language -in 'C','CXX' } | ForEach-Object { $_.compiler.path })
 if ($compilers.Count -ne 2) { throw "Missing prepared C/C++ toolchains for $Group. Repeat prep." }
+$llvmEnv = @{}
+if ($ExpectedClangHash -or $config.pinned_clang_cl) {
+    if (-not $config.pinned_clang_cl -or $config.pinned_clang_sha256 -ne $ExpectedClangHash) {
+        throw 'Missing or inconsistent pinned compiler receipt. Repeat prep.'
+    }
+    $driver = [IO.Path]::GetFullPath($config.pinned_clang_cl)
+    foreach ($tool in $compilers) {
+        if ([IO.Path]::GetFullPath($tool) -ne $driver) { throw "Prepared compiler is not the pinned clang-cl: $tool" }
+    }
+    & (Join-Path $PSScriptRoot 'Get-OpenCvLlvmIdentity.ps1') -Driver $driver -BuildTool $config.build_tool `
+        -ExpectedHash $ExpectedClangHash -Receipt "$raw\llvm-package.json"
+    $llvmBin = Split-Path $driver -Parent
+    $llvmEnv.LlvmRoot = Split-Path $llvmBin -Parent
+    if ($config.build_tool -eq 'msbuild' -and (-not $config.llvm_install_dir -or
+        [IO.Path]::GetFullPath($config.llvm_install_dir).TrimEnd('\') -ne $llvmEnv.LlvmRoot)) {
+        throw 'MSBuild LLVM root does not match the prepared driver. Repeat prep.'
+    }
+}
 $preparedDirs = foreach ($tool in (@($config.cmake_executable, $config.git_executable, $config.builder) + $compilers)) {
     if (-not $tool -or -not [IO.Path]::IsPathFullyQualified($tool) -or -not (Test-Path -LiteralPath $tool -PathType Leaf)) {
         throw "Prepared OpenCV tool '$tool' is unavailable for $Group. Repeat prep."
@@ -113,7 +132,7 @@ if ($config.build_tool -eq 'msbuild') {
         $env:LLVMToolsVersion = $config.llvm_tools_version
     }
 }
-. (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $config.build_tool -Compiler $config.compiler -PreparedInstance $config.vs_instance
+. (Join-Path $PSScriptRoot 'opencv_build_env.ps1') -BuildTool $config.build_tool -Compiler $config.compiler -PreparedInstance $config.vs_instance @llvmEnv
 $workspaceScript = Join-Path $PSScriptRoot 'Get-OpenCvWorkspace.ps1'
 $placement = @{ WorkspaceVolume=$WorkspaceVolume; OpenCVVersion=$OpenCVVersion; Group=$Group; CheckCache=$true; BuildConfig=$config.recipe }
 if ($WorkspaceVolume -ne 'default') {
@@ -168,8 +187,15 @@ if ($TunedMSBuild) {
     $msbuildArgs = @('/p:MultiProcCL=true', "/p:MultiProcMaxCount=$parallel",
                      '/p:EnforceProcessCountAcrossBuilds=true')
     if ($config.compiler -eq 'msvc') { $msbuildArgs += '/p:EnableClServerMode=true' }
-    $releaseArgs += @('--') + $msbuildArgs
 }
+$nativeArgs = $msbuildArgs
+if ($ExpectedClangHash -and $config.build_tool -eq 'msbuild') {
+    $nativeArgs += @("/p:LLVMInstallDir=$($llvmEnv.LlvmRoot)", "/p:LLVMToolsVersion=$env:LLVMToolsVersion",
+                     "/p:CLToolPath=$llvmBin", '/p:CLToolExe=clang-cl.exe',
+                     "/p:LinkToolPath=$llvmBin", '/p:LinkToolExe=lld-link.exe',
+                     "/p:LibToolPath=$llvmBin", '/p:LibToolExe=llvm-lib.exe')
+}
+if ($nativeArgs.Count) { $releaseArgs += @('--') + $nativeArgs }
 function Write-FailedLoop([string]$stage) {
     "HOBL_OPENCV_LOOP=" + (@{status='failed'; reason="$stage failed; see ${prefix}_$stage.log"; seconds=$buildTime} | ConvertTo-Json -Compress)
     exit 1
@@ -180,7 +206,7 @@ if ($LASTEXITCODE -ne 0) { Write-FailedLoop 'clean' }
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Build OpenCV Project" | log
 "Build output: $buildLog" | log
-if ($alignedMSBuild -and $Phase -ne 'parts') {
+if (($alignedMSBuild -or $ExpectedClangHash) -and $Phase -ne 'parts') {
     $command = [ordered]@{tuned_msbuild=$TunedMSBuild.IsPresent; parallel_jobs=$parallel;
                           executable=$config.cmake_executable; arguments=$releaseArgs}
     "HOBL_OPENCV_BUILD_COMMAND=$($command | ConvertTo-Json -Compress)" | log

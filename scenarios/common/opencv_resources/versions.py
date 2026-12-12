@@ -24,7 +24,7 @@ def prepared_commit(output):
     return commits[0]
 
 
-def prepared_group(output):
+def prepared_group(output, *, pinned_llvm=False):
     def field(name, pattern):
         values = re.findall(rf'^HOBL_OPENCV_{name}=({pattern})\r?$', output, re.MULTILINE)
         if len(values) != 1:
@@ -36,8 +36,9 @@ def prepared_group(output):
     if not any(p.is_absolute() and p.name.lower() == name for p, name in
                ((PureWindowsPath(cmake), 'cmake.exe'), (PurePosixPath(cmake), 'cmake'))):
         raise ValueError(f'Expected an absolute DUT CMake executable: {cmake}')
+    fingerprint = {'clang_cl_sha256': field('CLANG_SHA256', '[0-9a-f]{64}')} if pinned_llvm else {}
     return dict(opencv_commit=commit, group=field('GROUP', '[0-9a-f]{16}'), cmake_executable=cmake,
                 workload_id=field('WORKLOAD', '[0-9a-f]{64}'), compile_inputs_id=field('INPUTS', '[0-9a-f]{64}'),
                 architecture=field('ARCH', 'x64|arm64|x86_64'),
                 device_hostname=field('HOST', r'[^\r\n]+'), parallel_jobs=field('JOBS', 'default|[1-9][0-9]*'),
-                c_compiler=field('CC', r'[^\r\n]+'), cxx_compiler=field('CXX', r'[^\r\n]+'))
+                c_compiler=field('CC', r'[^\r\n]+'), cxx_compiler=field('CXX', r'[^\r\n]+'), **fingerprint)

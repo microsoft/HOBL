@@ -24,6 +24,8 @@ def stage_resources(scenario, windows):
                'openexr-dependency.cmake', 'openexr-vcpkg-revision.txt']
     if windows:
         configs.extend(('webp-clang-cl.cmake', 'arm64-clang-cl.cmake', 'aligned-arm64-world.cmake'))
+        if 'llvm_root' in scenario.config:
+            files.append('Get-OpenCvLlvmIdentity.ps1')
     if scenario.config.get('part_loops'):
         configs.extend(('part_rules.cmake', 'part_build.py'))
         if windows:
@@ -47,7 +49,7 @@ def prepare_groups(scenario, invoke):
     versions = scenario.config['versions']
     try:
         for ref in versions:
-            groups[ref] = prepared_group(invoke(ref))
+            groups[ref] = prepared_group(invoke(ref), pinned_llvm='llvm_root' in scenario.config)
     finally:
         if len(groups) != len(versions):
             scenario._copy_data_from_remote(scenario.result_dir)

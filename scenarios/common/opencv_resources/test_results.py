@@ -70,6 +70,21 @@ def collect(directory, win, cfg, inputs, inventory=None, model=None, hashes=None
 
 
 class ResultsTests(unittest.TestCase):
+    def test_explicit_llvm_root(self):
+        self.assertNotIn('llvm_root', configuration(True))
+        self.assertNotIn('llvm_root', configuration(False))
+        self.assertEqual(configuration(True, llvm_root='C:\\Program Files\\LLVM\\')['llvm_root'],
+                         'C:/Program Files/LLVM')
+        for root in ('relative', 'C:tools', 'C:/llvm/../other', 'C:/a";echo', 'C:/a%PATH%',
+                     'C:/a;b', '//server/share/tool', 'C:/'):
+            with self.subTest(root=root), self.assertRaisesRegex(ValueError, 'llvm_root'):
+                configuration(True, llvm_root=root)
+        for tool in ('ninja', 'msbuild'):
+            self.assertEqual(configuration(True, build_tool=tool, compiler='clang-cl',
+                                           llvm_root='D:/LLVM builds/custom')['llvm_root'], 'D:/LLVM builds/custom')
+            with self.assertRaisesRegex(ValueError, 'clang-cl'):
+                configuration(True, build_tool=tool, compiler='msvc', llvm_root='D:/LLVM builds/custom')
+
     def test_records_host_version_stamp_or_unknown(self):
         with patch('builtins.open', mock_open(read_data='build-7-g1234567\n')) as stamp:
             self.assertEqual(hobl_version(), 'build-7-g1234567')
@@ -78,6 +93,17 @@ class ResultsTests(unittest.TestCase):
             self.assertEqual(hobl_version(), 'Unknown')
         with patch('builtins.open', side_effect=PermissionError('unreadable stamp')), self.assertLogs(level='WARNING'):
             self.assertEqual(hobl_version(), 'Unknown')
+
+    def test_selecting_a_package_changes_only_the_root_for_each_scheduler_setting(self):
+        root = 'D:/LLVM builds/custom'
+        for tool, switch in (('ninja', 'false'), ('msbuild', 'false'), ('msbuild', 'true')):
+            with self.subTest(tool=tool, tuning=switch):
+                settings = dict(compiler='clang-cl', build_tool=tool, tuned_msbuild=switch)
+                inherited = configuration(True, **settings)
+                self.assertEqual(configuration(True, **settings, llvm_root='default'), inherited)
+                self.assertEqual(configuration(True, **settings, llvm_root=root), {**inherited, 'llvm_root': root})
+        with self.assertRaisesRegex(ValueError, 'tuned_msbuild'):
+            configuration(True, compiler='clang-cl', build_tool='ninja', llvm_root=root, tuned_msbuild='true')
 
     def test_select_independently_and_reject_bad_inputs_before_measurement(self):
         self.assertEqual(configuration(True, compiler='msvc')['build_tool'], 'ninja')

@@ -29,8 +29,10 @@ def collect_parts(scenario, invoke):
     if not count:
         return
     base = scenario.groups[PIN]
-    diag = prepared_group(scenario.configure_version(PIN, parts=True))
+    pinned = 'llvm_root' in scenario.config
+    diag = prepared_group(scenario.configure_version(PIN, parts=True), pinned_llvm=pinned)
     if (diag['group'] == base['group'] or diag['opencv_commit'] != PIN or
+            (pinned and diag['clang_cl_sha256'] != base['clang_cl_sha256']) or
             any(base[k] != diag[k] for k in ('workload_id', 'architecture', 'parallel_jobs', 'c_compiler',
                                              'cxx_compiler', 'device_hostname', 'cmake_executable'))):
         raise ValueError('Diagnostic tree must be separate and match the scored workload and tools')

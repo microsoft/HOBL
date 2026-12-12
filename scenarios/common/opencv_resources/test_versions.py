@@ -126,6 +126,8 @@ project(OpenCV NONE)
 add_subdirectory(core)
 add_subdirectory(proto)
 add_subdirectory(dnn)
+add_library(libharfbuzz OBJECT EXCLUDE_FROM_ALL dummy.cpp)
+set_target_properties(libharfbuzz PROPERTIES LINKER_LANGUAGE CXX)
 function(record_options)
   foreach(entry IN ITEMS "core;modules/core/src/softfloat.cpp" "proto;3rdparty/protobuf/src/google/protobuf/wire_format.cc"
                          "dnn;modules/dnn/misc/onnx/opencv-onnx.pb.cc" "core;modules/core/src/plain.cpp")
@@ -134,26 +136,94 @@ function(record_options)
     get_property(opts SOURCE "${CMAKE_SOURCE_DIR}/${unit}" DIRECTORY "${dir}" PROPERTY COMPILE_OPTIONS)
     file(APPEND "${CMAKE_BINARY_DIR}/options.txt" "${opts}\\n")
   endforeach()
+  get_property(hb TARGET libharfbuzz PROPERTY COMPILE_DEFINITIONS)
+  file(APPEND "${CMAKE_BINARY_DIR}/options.txt" "${hb}\\n")
 endfunction()
 cmake_language(DEFER CALL record_options)
 ''')
             for directory, target in [('core', 'opencv_core'), ('proto', 'libprotobuf'), ('dnn', 'opencv_dnn')]:
                 (src / directory).mkdir()
                 (src / directory / 'CMakeLists.txt').write_text(f'add_custom_target({target})\n')
-            for version in ('23.1.6', '19.1.5'):
-                build = src / version
+            (src / 'dummy.cpp').touch()
+            for version, selected in (('23.1.6', False), ('24.0.0', True), ('24.0.0', False), ('19.1.5', False)):
+                build = src / f'{version}-{selected}'
                 subprocess.run(['cmake', '-S', str(src), '-B', str(build),
-                                f'-DCMAKE_CXX_COMPILER_VERSION={version}', f'-DCMAKE_PROJECT_OpenCV_INCLUDE={hook}'],
+                               f'-DHOBL_SELECTED_LLVM={int(selected)}',
+                               f'-DCMAKE_CXX_COMPILER_VERSION={version}', f'-DCMAKE_PROJECT_OpenCV_INCLUDE={hook}'],
                                check=True, stdout=subprocess.PIPE)
-                wide = '/clang:-mllvm;/clang:-aarch64-enable-compress-jump-tables=false' if version == '23.1.6' else ''
+                jump_options = {'23.1.6': '/clang:-mllvm;/clang:-aarch64-enable-compress-jump-tables=false',
+                               '24.0.0': '/clang:-fno-jump-tables' if selected else ''}.get(version, '')
+                hb = 'HB_NO_PRAGMA_GCC_DIAGNOSTIC_ERROR' if selected and version == '24.0.0' else ''
                 self.assertEqual((build / 'options.txt').read_text().splitlines(),
-                                 ['/clang:-fno-delayed-template-parsing', wide, wide, ''])
+                                 ['/clang:-fno-delayed-template-parsing', jump_options, jump_options, '', hb])
 
     def test_selection(self):
         self.assertEqual(selected_versions('both'), ('4.x', '5.x'))
         self.assertEqual(selected_versions('4.10'), ('4.10.0',))
         with self.assertRaises(ValueError):
             selected_versions('../4.x')
+
+    @unittest.skipUnless(os.name == 'nt' and shutil.which('pwsh'), 'Windows DUT required')
+    def test_selected_package_receipt_detects_changes_before_build(self):
+        helper = (Path(__file__).resolve().parents[2] /
+                  'windows/opencv_build/opencv_build_resources/Get-OpenCvLlvmIdentity.ps1')
+        # A two-query fixture driver, not a compiler or a timing test.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'fixture package'
+            bin_dir = root / 'bin'
+            driver = bin_dir / 'clang-cl.exe'
+            bin_dir.mkdir(parents=True)
+            resource = root / 'lib/clang/24/include'
+            resource.mkdir(parents=True)
+            header = resource / 'stddef.h'
+            header.write_text('fixture')
+            for name in ('lld-link.exe', 'llvm-lib.exe'):
+                (bin_dir / name).write_bytes(name.encode())
+            source = root / 'probe.cs'
+            source.write_text('''using System;
+using System.IO;
+class Probe {
+    static int Main(string[] args) {
+        if (args.Length != 1) return 1;
+        if (args[0] == "--version") Console.WriteLine("clang version 24.0.0git (" + new string('a', 40) + ")");
+        else if (args[0] == "/clang:-print-resource-dir") Console.WriteLine(Path.GetFullPath(
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "lib", "clang", "24")));
+        else return 1;
+        return 0;
+    }
+}
+''')
+            csc = Path(os.environ['SystemRoot']) / 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
+            subprocess.run([str(csc), '/nologo', '/target:exe', '/out:' + str(driver), str(source)], check=True)
+            receipt = root / 'observed.json'
+            sha = hashlib.sha256(driver.read_bytes()).hexdigest()
+            cmd = ['pwsh', '-NoProfile', '-File', str(helper), '-Driver', str(driver), '-ExpectedHash', sha,
+                   '-BuildTool', 'msbuild', '-Receipt', str(receipt)]
+            create = ['-WriteReceipt', '-CVersion', '24.0.0', '-CxxVersion', '24.0.0']
+            def invoke(extra=(), error=None):
+                p = subprocess.run(cmd + list(extra), text=True, errors='replace', capture_output=True)
+                self.assertEqual(p.returncode == 0, error is None, p.stdout + p.stderr)
+                if error:
+                    self.assertIn(error, p.stderr)
+            invoke(create)
+            self.assertIsNone(json.loads(receipt.read_text(encoding='utf-8-sig'))['provenance'])
+            manifest = dict(revision='a'*40, packageSha256='b'*64, clangClSha256=sha, buildConfig='PGO-only')
+            meta = root / '.hobl-llvm-package.json'
+            meta.write_text(json.dumps(manifest))
+            invoke(create)
+            verified = json.loads(receipt.read_text(encoding='utf-8-sig'))
+            self.assertEqual(verified['provenance']['buildConfig'], 'PGO-only')
+            self.assertEqual(verified['driver']['sha256'], sha)
+            self.assertEqual(Path(verified['builtin_header']['path']), header)
+            invoke()
+            invoke([*create[:-1], '23.1.6'], 'CMake configured')
+            meta.write_text(json.dumps({**manifest, 'revision': 'c'*40}))
+            invoke(error='provenance does not match')
+            meta.write_text(json.dumps(manifest))
+            (bin_dir / 'lld-link.exe').write_bytes(b'different linker')
+            invoke(error='changed since prep')
+            driver.write_bytes(b'changed; never execute this file')
+            invoke(error='Pinned clang-cl changed since prep')
 
     @unittest.skipUnless(os.name == 'nt' and shutil.which('pwsh'), 'Windows PowerShell DUT required')
     def test_build_storage_preserves_unavailable_paths(self):
@@ -196,7 +266,13 @@ cmake_language(DEFER CALL record_options)
     def test_tuned_clangcl_release(self):
         self._fetch_configure_and_replay(scheduling='clang-cl')
 
-    def _fetch_configure_and_replay(self, scheduling=None):
+    @unittest.skipUnless(os.name == 'nt' and all(shutil.which(t) for t in ('pwsh', 'cmake', 'clang-cl')),
+                         'Windows LLVM and VS ClangCL tools required')
+    def test_tuned_selected_clangcl_release(self):
+        llvm = Path(shutil.which('clang-cl')).resolve().parent.parent
+        self._fetch_configure_and_replay(scheduling='clang-cl', selected_root=llvm)
+
+    def _fetch_configure_and_replay(self, scheduling=None, selected_root=None):
         # A real local Git remote and tiny CMake build; no installs, GitHub or lab equipment.
         with tempfile.TemporaryDirectory(prefix='hobl opencv ') as tmp:
             root = Path(tmp)
@@ -228,12 +304,13 @@ cmake_language(DEFER CALL record_options)
                 return subprocess.run(cmd, cwd=origin, env={**env, **extra_env}, capture_output=True,
                                       text=True, errors='replace', check=check)
 
-            def prep(version, tool=None, compiler=None, recipe=None, success=True, volume=None, extra_env=None):
+            def prep(version, tool=None, compiler=None, recipe=None, success=True, volume=None, extra_env=None,
+                     llvm_root=None):
                 if win:
                     cmd = [shutil.which('pwsh'), '-NoProfile', '-File', resources / (module + '_prep.ps1'),
                            '-OpenCVVersion', version]
                     for flag, value in (('-BuildTool', tool), ('-Compiler', compiler), ('-BuildConfig', recipe),
-                                        ('-WorkspaceVolume', volume)):
+                                        ('-WorkspaceVolume', volume), ('-LlvmRoot', llvm_root)):
                         if value is not None:
                             cmd.extend((flag, value))
                 else:
@@ -242,7 +319,7 @@ cmake_language(DEFER CALL record_options)
                 p = run(*cmd, check=False, **(extra_env or {}))
                 self.assertEqual(p.returncode == 0, success, p.stdout + p.stderr)
                 if success:
-                    return prepared_group(p.stdout)
+                    return prepared_group(p.stdout, pinned_llvm=llvm_root is not None)
                 self.assertNotIn('HOBL_OPENCV_COMMIT=', p.stdout)
                 return p.stdout + p.stderr
 
@@ -288,7 +365,7 @@ cmake_language(DEFER CALL record_options)
             run('git', 'branch', '5.x')
 
             if scheduling:
-                group = prep(original, 'msbuild', scheduling, 'aligned_workload')
+                group = prep(original, 'msbuild', scheduling, 'aligned_workload', llvm_root=selected_root)
                 n = str(group['parallel_jobs'])
                 build = resources.parent / 'opencv_build_work' / ('b-' + group['group'])
                 witness = build / 'scheduling.txt'
@@ -299,22 +376,32 @@ cmake_language(DEFER CALL record_options)
   </Target>
 </Project>''')
                 base_args = ['--build', '.', '--config', 'Release', '--parallel', n]
-                props = ['--', '/p:MultiProcCL=true', f'/p:MultiProcMaxCount={n}',
+                props = ['/p:MultiProcCL=true', f'/p:MultiProcMaxCount={n}',
                          '/p:EnforceProcessCountAcrossBuilds=true']
                 if scheduling == 'msvc':
                     props.append('/p:EnableClServerMode=true')
+                package_args = []
+                if selected_root is not None:
+                    bin_dir = selected_root / 'bin'
+                    version = '.'.join(group['cxx_compiler'].split()[1].split('.')[:3])
+                    package_args = [f'/p:LLVMInstallDir={selected_root}', f'/p:LLVMToolsVersion={version}',
+                                    f'/p:CLToolPath={bin_dir}', '/p:CLToolExe=clang-cl.exe',
+                                    f'/p:LinkToolPath={bin_dir}', '/p:LinkToolExe=lld-link.exe',
+                                    f'/p:LibToolPath={bin_dir}', '/p:LibToolExe=llvm-lib.exe']
                 for phase, on in (('warmup', False), ('warmup', True), ('measured', True), ('measured', False)):
                     witness.unlink(missing_ok=True)
                     result = run('pwsh', '-NoProfile', '-File', resources / (module + '_run.ps1'),
                                  '-OpenCVVersion', original, '-Commit', original, '-Group', group['group'],
-                                 '-Phase', phase, '-Loop', '1', *(['-TunedMSBuild'] if on else []))
+                                 '-Phase', phase, '-Loop', '1', *(['-TunedMSBuild'] if on else []),
+                                 *(['-ExpectedClangHash', group['clang_cl_sha256']] if selected_root else []))
                     self.assertEqual(loop_result(result.stdout)['status'], 'passed')
                     raw = root / 'hobl_data' / 'opencv_raw' / group['group']
                     lines = (raw / f'{phase}_1_run.log').read_text(encoding='utf-8-sig').splitlines()
                     command, = [json.loads(line.split('=', 1)[1]) for line in lines if line.startswith('HOBL_OPENCV_BUILD_COMMAND=')]
                     self.assertEqual(Path(command.pop('executable')), Path(group['cmake_executable']))
+                    native = (props if on else []) + package_args
                     self.assertEqual(command, dict(tuned_msbuild=on, parallel_jobs=n,
-                                                   arguments=base_args + (props if on else [])))
+                                                   arguments=base_args + (['--'] + native if native else [])))
                     values = witness.read_text(encoding='utf-8-sig').strip()
                     if on:
                         server = 'true' if scheduling == 'msvc' else defaults.rsplit('|', 1)[-1]
@@ -355,9 +442,18 @@ cmake_language(DEFER CALL record_options)
                 chains = root / 'hobl_data' / 'opencv_raw' / primary['group'] / 'toolchains.json'
                 clang = next(Path(t['compiler']['path']) for t in json.loads(chains.read_bytes())['toolchains'] if t['language'] == 'CXX')
                 minimal_path = str(Path(os.environ['SystemRoot']) / 'System32')
+                prep_path = minimal_path + os.pathsep + str(Path(primary['cmake_executable']).parent)
                 builds += [prep(original, compiler='msvc'),
-                           prep(original, tool='msbuild', extra_env={'PATH': minimal_path, 'LLVMInstallDir': str(clang.parent.parent)})]
+                           prep(original, tool='msbuild', extra_env={'PATH': prep_path, 'LLVMInstallDir': str(clang.parent.parent)})]
                 self.assertEqual(len({g['group'] for g in builds}), 4)
+                self.assertIn('Missing pinned compiler', prep(original, llvm_root=root / 'absent', success=False))
+                pinned_groups = {}
+                for tool in ('ninja', 'msbuild'):
+                    pinned = prep(original, tool=tool, llvm_root=clang.parent.parent)
+                    self.assertNotIn(pinned['group'], {g['group'] for g in builds})
+                    self.assertEqual(pinned['clang_cl_sha256'], hashlib.sha256(clang.read_bytes()).hexdigest())
+                    pinned_groups[pinned['group']] = tool
+                    builds.append(pinned)
                 drive = root.drive[0].upper()
                 fs = run('pwsh', '-NoProfile', '-Command', f'(Get-Volume -DriveLetter {drive}).FileSystem').stdout.strip()
                 if fs in ('NTFS', 'ReFS'):
@@ -374,6 +470,11 @@ cmake_language(DEFER CALL record_options)
                            '-Phase', 'measured', '-Loop', '1']
                     if fs in ('NTFS', 'ReFS') and g == placed:
                         cmd.extend(('-WorkspaceVolume', volume))
+                    if g['group'] in pinned_groups:
+                        cmd.extend(('-ExpectedClangHash', g['clang_cl_sha256']))
+                        wrong = run(*cmd[:-1], '0' * 64, check=False)
+                        self.assertNotEqual(wrong.returncode, 0)
+                        self.assertIn('pinned compiler receipt', wrong.stderr)
                 else:
                     cmd = ['zsh', resources / (module + '_run.sh'), original, original, g['group'], 'measured', '1']
                 if win:
@@ -387,6 +488,18 @@ cmake_language(DEFER CALL record_options)
                 logs = root / 'hobl_data' / 'opencv_raw' / g['group']
                 self.assertTrue((logs / 'measured_1_check.log').is_file())
                 if win:
+                    if g['group'] in pinned_groups:
+                        receipt = json.loads((logs / 'llvm-package.json').read_text(encoding='utf-8-sig'))
+                        self.assertEqual(Path(receipt['driver']['path']), clang)
+                        self.assertEqual(receipt['driver']['sha256'], g['clang_cl_sha256'])
+                        if pinned_groups[g['group']] == 'msbuild':
+                            for name, tool in (('linker', 'lld-link.exe'), ('librarian', 'llvm-lib.exe')):
+                                self.assertEqual(Path(receipt[name]['path']), clang.with_name(tool))
+                            record, = (json.loads(s.split('=', 1)[1]) for s in
+                                       (logs / 'measured_1_run.log').read_text(encoding='utf-8-sig').splitlines()
+                                       if s.startswith('HOBL_OPENCV_BUILD_COMMAND='))
+                            self.assertIn('/p:LinkToolExe=lld-link.exe', record['arguments'])
+                            self.assertFalse(any('MultiProc' in a for a in record['arguments']))
                     storage = json.loads((logs / 'measured_1_build_storage.json').read_text(encoding='utf-8-sig'))
                     explicit = fs in ('NTFS', 'ReFS') and g == placed
                     self.assertEqual(storage['requested_workspace'], volume if explicit else 'default')
