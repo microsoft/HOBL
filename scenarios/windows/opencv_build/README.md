@@ -14,7 +14,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `build_config` | `aligned_workload` on both platforms: build `opencv_world` and examples | `legacy`: the platform-specific historical build options |
 | `build_tool` | `ninja` | Windows: `msbuild` (VS 2022 generator); macOS: `make` |
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
-| `tuned_msbuild` (Windows) | `false`: keep the existing Release command | `true` for `aligned_workload` with `build_tool=msbuild` and `compiler=msvc`. Other combinations reject `true` before prep. |
+| `tuned_msbuild` (Windows) | `false`: keep the existing Release command | `true` for `aligned_workload` with `build_tool=msbuild`, for either supported compiler. Other combinations reject `true` before prep. |
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
 | `part_loops` | `0`: no instrumentation or extra builds | [Compare build parts offline](#compare-build-parts-offline): collect separate diagnostic builds **after** ordinary scoring. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
@@ -33,12 +33,13 @@ Release optimization level and exception handling stay unchanged.
 macOS uses Xcode command line tools, Homebrew and CMake; the legacy
 recipe also uses `ffmpeg@6`. Provisioning uses the existing scenario prep step.
 
-For aligned Windows MSBuild + MSVC builds, each warm-up and measured
+For aligned Windows MSBuild builds, each warm-up and measured
 `*_run.log` contains `HOBL_OPENCV_BUILD_COMMAND` with the switch value, the
 prepared parallel limit `N`, and the CMake executable and argument list used.
 Both settings keep `--parallel N`. Only `true` adds `/p:MultiProcCL=true`,
-`/p:MultiProcMaxCount=N`, `/p:EnforceProcessCountAcrossBuilds=true` and
-`/p:EnableClServerMode=true` after CMake's `--`. These are scheduling limits,
+`/p:MultiProcMaxCount=N` and `/p:EnforceProcessCountAcrossBuilds=true`
+after CMake's `--`. MSVC also receives `/p:EnableClServerMode=true`; ClangCL
+does not. These are scheduling limits,
 not observed worker counts. Clean, install and the build timer are unchanged.
 
 ## Compare build parts offline

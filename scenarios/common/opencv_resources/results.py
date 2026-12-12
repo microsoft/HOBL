@@ -29,7 +29,7 @@ def defaults(params, module, windows):
         'default, or <DUT drive letter>-<filesystem>, e.g. D-NTFS or R-ReFS (local fixed drives only)' if windows else
         'default, or APFS to require and record one local APFS source/build volume'))
     if windows:
-        params.setDefault(module, 'tuned_msbuild', 'false', desc='Use shared scheduling for aligned MSBuild + MSVC Release builds')
+        params.setDefault(module, 'tuned_msbuild', 'false', desc='Use shared scheduling for aligned MSBuild Release builds')
 
 
 def settings(get, windows):
@@ -64,8 +64,8 @@ def settings(get, windows):
                   warmup_loops=count('warmup_loops', 0), loops=count('loops', 1),
                   summary_stat=choice('summary_stat', ('median', 'mean')))
     if windows and choice('tuned_msbuild', ('false', 'true')) == 'true':
-        if (config['build_config'], config['build_tool'], config['compiler']) != ('aligned_workload', 'msbuild', 'msvc'):
-            raise ValueError('tuned_msbuild=true requires aligned_workload, msbuild and msvc.')
+        if (config['build_config'], config['build_tool']) != ('aligned_workload', 'msbuild'):
+            raise ValueError('tuned_msbuild=true requires aligned_workload and msbuild.')
         # An omitted or false switch keeps the existing report series.
         config['tuned_msbuild'] = True
     parts = count('part_loops', 0)

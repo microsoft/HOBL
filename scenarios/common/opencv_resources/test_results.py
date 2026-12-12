@@ -105,15 +105,17 @@ class ResultsTests(unittest.TestCase):
                 configuration(True, workspace_volume=incomplete)
 
     def test_tuned_msbuild_only_changes_the_opt_in_series(self):
-        baseline = dict(build_tool='msbuild', compiler='msvc')
-        off = configuration(True, **baseline)
-        self.assertNotIn('tuned_msbuild', off)
-        self.assertEqual(off, configuration(True, **baseline, tuned_msbuild='false'))
-        on = configuration(True, **baseline, tuned_msbuild='true')
-        self.assertEqual(on, {**off, 'tuned_msbuild': True})
-        self.assertNotEqual(report_series('dut', off, {}), report_series('dut', on, {}))
-        for overrides in ({'build_config': 'legacy'}, {'build_tool': 'ninja'}, {'compiler': 'clang-cl'},
-                          {'tuned_msbuild': 'maybe'}):
+        baseline = dict(build_tool='msbuild')
+        for compiler in ('msvc', 'clang-cl'):
+            with self.subTest(compiler=compiler):
+                settings = {**baseline, 'compiler': compiler}
+                off = configuration(True, **settings)
+                self.assertNotIn('tuned_msbuild', off)
+                self.assertEqual(off, configuration(True, **settings, tuned_msbuild='false'))
+                on = configuration(True, **settings, tuned_msbuild='true')
+                self.assertEqual(on, {**off, 'tuned_msbuild': True})
+                self.assertNotEqual(report_series('dut', off, {}), report_series('dut', on, {}))
+        for overrides in ({'build_config': 'legacy'}, {'build_tool': 'ninja'}, {'tuned_msbuild': 'maybe'}):
             with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, 'tuned_msbuild'):
                 configuration(True, **{**baseline, 'tuned_msbuild': 'true', **overrides})
         self.assertNotIn('tuned_msbuild', configuration(False))

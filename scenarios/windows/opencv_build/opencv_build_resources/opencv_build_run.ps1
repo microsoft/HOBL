@@ -152,7 +152,7 @@ $parallel = $config.parallel_jobs
 $releaseArgs = @('--build', '.', '--config', 'Release')
 if ($parallel -match '^[1-9][0-9]*$') { $releaseArgs += @('--parallel', $parallel) }
 elseif ($parallel -ne 'default') { throw " ERROR - Invalid prepared parallelism: $parallel" }
-$alignedMSVC = $config.recipe -eq 'aligned_workload' -and $config.build_tool -eq 'msbuild' -and $config.compiler -eq 'msvc'
+$alignedMSBuild = $config.recipe -eq 'aligned_workload' -and $config.build_tool -eq 'msbuild'
 $msbuildArgs = @()
 if ($Phase -eq 'parts' -and $config.build_tool -eq 'msbuild') {
     $drivers = @($compilers | Select-Object -Unique)
@@ -162,11 +162,12 @@ if ($Phase -eq 'parts' -and $config.build_tool -eq 'msbuild') {
     $env:HOBL_PART_MSVC_COMPILER = $drivers[0]
 }
 if ($TunedMSBuild) {
-    if (-not $alignedMSVC -or $parallel -eq 'default') {
-        throw 'Tuned MSBuild requires aligned_workload, MSBuild, MSVC and a prepared processor count.'
+    if (-not $alignedMSBuild -or $parallel -eq 'default') {
+        throw 'Tuned MSBuild requires aligned_workload, MSBuild and a prepared processor count.'
     }
     $msbuildArgs = @('/p:MultiProcCL=true', "/p:MultiProcMaxCount=$parallel",
-                     '/p:EnforceProcessCountAcrossBuilds=true', '/p:EnableClServerMode=true')
+                     '/p:EnforceProcessCountAcrossBuilds=true')
+    if ($config.compiler -eq 'msvc') { $msbuildArgs += '/p:EnableClServerMode=true' }
     $releaseArgs += @('--') + $msbuildArgs
 }
 function Write-FailedLoop([string]$stage) {
@@ -179,7 +180,7 @@ if ($LASTEXITCODE -ne 0) { Write-FailedLoop 'clean' }
 $time = Get-Date -Format "HH:mm:ss"
 "$time - Build OpenCV Project" | log
 "Build output: $buildLog" | log
-if ($alignedMSVC -and $Phase -ne 'parts') {
+if ($alignedMSBuild -and $Phase -ne 'parts') {
     $command = [ordered]@{tuned_msbuild=$TunedMSBuild.IsPresent; parallel_jobs=$parallel;
                           executable=$config.cmake_executable; arguments=$releaseArgs}
     "HOBL_OPENCV_BUILD_COMMAND=$($command | ConvertTo-Json -Compress)" | log

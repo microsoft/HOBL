@@ -189,9 +189,14 @@ cmake_language(DEFER CALL record_options)
 
     @unittest.skipUnless(os.name == 'nt' and shutil.which('pwsh') and shutil.which('cmake'), 'Windows DUT tools required')
     def test_tuned_msbuild_release(self):
-        self._fetch_configure_and_replay(scheduling=True)
+        self._fetch_configure_and_replay(scheduling='msvc')
 
-    def _fetch_configure_and_replay(self, scheduling=False):
+    @unittest.skipUnless(os.name == 'nt' and all(shutil.which(t) for t in ('pwsh', 'cmake', 'clang-cl')),
+                         'Windows LLVM and VS ClangCL tools required')
+    def test_tuned_clangcl_release(self):
+        self._fetch_configure_and_replay(scheduling='clang-cl')
+
+    def _fetch_configure_and_replay(self, scheduling=None):
         # A real local Git remote and tiny CMake build; no installs, GitHub or lab equipment.
         with tempfile.TemporaryDirectory(prefix='hobl opencv ') as tmp:
             root = Path(tmp)
@@ -283,7 +288,7 @@ cmake_language(DEFER CALL record_options)
             run('git', 'branch', '5.x')
 
             if scheduling:
-                group = prep(original, 'msbuild', 'msvc', 'aligned_workload')
+                group = prep(original, 'msbuild', scheduling, 'aligned_workload')
                 n = str(group['parallel_jobs'])
                 build = resources.parent / 'opencv_build_work' / ('b-' + group['group'])
                 witness = build / 'scheduling.txt'
@@ -295,7 +300,9 @@ cmake_language(DEFER CALL record_options)
 </Project>''')
                 base_args = ['--build', '.', '--config', 'Release', '--parallel', n]
                 props = ['--', '/p:MultiProcCL=true', f'/p:MultiProcMaxCount={n}',
-                         '/p:EnforceProcessCountAcrossBuilds=true', '/p:EnableClServerMode=true']
+                         '/p:EnforceProcessCountAcrossBuilds=true']
+                if scheduling == 'msvc':
+                    props.append('/p:EnableClServerMode=true')
                 for phase, on in (('warmup', False), ('warmup', True), ('measured', True), ('measured', False)):
                     witness.unlink(missing_ok=True)
                     result = run('pwsh', '-NoProfile', '-File', resources / (module + '_run.ps1'),
@@ -310,7 +317,8 @@ cmake_language(DEFER CALL record_options)
                                                    arguments=base_args + (props if on else [])))
                     values = witness.read_text(encoding='utf-8-sig').strip()
                     if on:
-                        self.assertEqual(values, f'true|{n}|true|true')
+                        server = 'true' if scheduling == 'msvc' else defaults.rsplit('|', 1)[-1]
+                        self.assertEqual(values, f'true|{n}|true|{server}')
                     elif phase == 'warmup':
                         defaults = values
                     else:
