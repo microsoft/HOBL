@@ -2,7 +2,8 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -187,13 +188,14 @@ check($lastexitcode)
 # -------------------------------------------------------------------
 # Clone and checkout Aspire repo
 # -------------------------------------------------------------------
+$aspireDir = & "$PSScriptRoot\net_aspire_workload.ps1" -WorkloadDrive $WorkloadDrive -ErrorAction Stop
 "-- Cloning dotnet/aspire repository" | log
-Set-Location $scriptDrive\
+Set-Location (Split-Path -Parent $aspireDir)
 git clone https://github.com/dotnet/aspire.git
-checkGitClone $lastexitcode "$scriptDrive\aspire"
+checkGitClone $lastexitcode $aspireDir
 
 "-- Checking out commit $aspireCommit (microsoft/aspire#22815)" | log
-checkSetLocation "$scriptDrive\aspire"
+checkSetLocation $aspireDir
 git checkout $aspireCommit
 check($lastexitcode)
 
