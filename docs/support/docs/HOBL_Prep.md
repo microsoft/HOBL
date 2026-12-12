@@ -291,6 +291,13 @@ System_prep is generally run at the beginning of a study (part of hobl and rundo
 ## system_prep
 System_prep is a common prep scenario run by the "prep" scenario and makes changes to facilitate reliable automation.  system_prep makes the following changes to the system:
 
+### Configure the Surface Diagnostic Service
+The `system_prep.surface_diag_service_enable` parameter controls the Surface
+Diagnostic Service (`SurfaceDiagDataV2`) on the DUT. The default, `0`, stops the
+service and disables its startup. Set it to `1` to enable automatic startup and
+start the service. Devices without the service log that it is absent and skip
+this step..
+
 ### Set dark or light theme if specified
 ```
 if theme == "dark":
