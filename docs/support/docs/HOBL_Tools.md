@@ -446,6 +446,25 @@ Switch to specified power mode (best power efficiency, recommended/balanced, bet
 
 `mode` - The power mode to switch to (best power efficiency, recommended/balanced, better, best performance). **Default:** `best power efficiency`  **Options:** `best power efficiency, recommended/balanced, better, best performance`
 
+## ppm_tune
+
+On Windows, add `global:tools=+ppm_tune` to temporarily change the AC processor
+power-management settings for the run. Selecting `power_mode` does not enable
+this tool. To compare PPM on and off, keep the same power mode in both runs.
+
+| Parameter | Default | Range |
+|---|---:|---|
+| `cp_min_cores` (minimum unparked cores, percent) | 100 | 0–100 |
+| `epp` (energy preference) | 0 | 0–100 |
+| `sched_policy` (normal and short thread policy) | 2 | 0–5 |
+
+`ppm_tune/ppm_before.txt` records the original and requested AC values for the
+active scheme and the Best Performance overlay. `ppm_after.txt` and
+`ppm_restored.txt` contain the readbacks after applying and restoring them.
+Inheriting an overlay setting is not the same as an explicit zero. A failed
+restore retains the recovery journal; restore it successfully before another
+tuned run. Do not delete the journal to clear the error.
+
 ## random_fail
 
 Randomly fail a test, for development/debug purposes.
@@ -681,4 +700,3 @@ Record a video of the scenario using a camera attached to the Host USB, or an RT
 `rotation` -  **Default:** `0` 
 
 `show` -  **Default:** `0` 
-
