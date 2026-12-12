@@ -12,14 +12,13 @@ source at commit `23127cfd` (Aspire 17.1 dev), which includes
   existing v9.4.2 checkout there first (on macOS, `/Users/Shared/hobl_bin/aspire`); otherwise prep
   fails at checkout because the old clone does not contain this commit.
 
-## Choose the build drive (e.g. NTFS vs ReFS)
+## Choose the build drive (NTFS vs. ReFS)
 
 Set `net_aspire:workload_drive=E:`.
 The checkout moves to `E:\aspire`; NuGet packages, HTTP cache and TEMP move to `E:\aspire_cache`.
-The .NET SDK stays in its system install location. Each phase logs the filesystem and Dev Drive status.
-HOBL scripts, logs and results stay on the original drive; build timing is unchanged.
-Prep is tracked per drive (`net_aspire10_E`). An empty value keeps the default paths,
-caches and `net_aspire10` prep marker. Drive selection is Windows-only.
+The .NET SDK stays in its system install location.
+HOBL scripts, logs and results stay on the original drive, and the timed build phase is the same.
+Prep runs separately for each drive. An empty value keeps the default paths and caches.
 
 ## Run it standalone (Windows)
 
