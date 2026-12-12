@@ -102,9 +102,14 @@ else
     cd $BIN_DIR/aspire
 fi
 
-log "-- Checkout version 9.4.2"
-git checkout v9.4.2
-check_status "Git checkout v9.4.2"
+# Pin Aspire to the merge commit of microsoft/aspire#22815 on main. That PR stops local Windows
+# builds from installing Playwright browsers after compiling the test projects, which adds build
+# time and a network download to every timed build; macOS and Linux already skip this step.
+# No release tag contains it yet. Switch to a release tag once one includes this change.
+ASPIRE_COMMIT="23127cfd3d0233fb92c258e9cbbb441d6fa00364"
+log "-- Checkout commit $ASPIRE_COMMIT (microsoft/aspire#22815)"
+git checkout $ASPIRE_COMMIT
+check_status "Git checkout $ASPIRE_COMMIT"
 
 # Install Brew (or verify it exists at default location)
 log "-- Installing Brew"
