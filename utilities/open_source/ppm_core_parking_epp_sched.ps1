@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
-$dataDir = Join-Path "$scriptDrive\hobl_data" 'ppm_tune'
+$dataDir = Join-Path "$scriptDrive\hobl_data" 'ppm_core_parking_epp_sched'
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 $stateFile = Join-Path $dataDir 'saved_state.json'
 

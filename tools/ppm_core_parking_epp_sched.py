@@ -1,7 +1,7 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-# Opt-in Windows Processor Power Management (PPM) tuning tool
+# Windows Processor Power Management (PPM): core parking, EPP, and scheduling
 
 from core.parameters import Params
 from core.app_scenario import Scenario
@@ -10,7 +10,7 @@ import logging
 
 class Tool(Scenario):
     '''
-    Opt-in Windows PPM tuning tool (global:tools=+ppm_tune).
+    Opt-in Windows PPM tool (global:tools=+ppm_core_parking_epp_sched).
     Temporarily adjusts AC core parking minimum cores (CPMINCORES/CPMINCORES1),
     energy performance preference (PERFEPP/PERFEPP1), and heterogeneous
     scheduling policy (SCHEDPOLICY/SHORTSCHEDPOLICY), then restores original
@@ -46,22 +46,22 @@ class Tool(Scenario):
         self._applied = False
         self._is_windows = self.platform.lower() == "windows"
         if not self._is_windows:
-            logging.info("ppm_tune: skipping on non-Windows platform (%s)", self.platform)
+            logging.info("%s: skipping on non-Windows platform (%s)", self.module, self.platform)
             return
 
         self._cp_min_cores = self._parse_int_param('cp_min_cores', self.cp_min_cores, 0, 100)
         self._epp = self._parse_int_param('epp', self.epp, 0, 100)
         self._sched_policy = self._parse_int_param('sched_policy', self.sched_policy, 0, 5)
 
-        self._upload("utilities\\open_source\\ppm_tune.ps1", self.dut_exec_path, check_modified=False)
-        self._script_path = f"{self.dut_exec_path}\\ppm_tune.ps1"
+        self._upload(f"utilities\\open_source\\{self.module}.ps1", self.dut_exec_path, check_modified=False)
+        self._script_path = f"{self.dut_exec_path}\\{self.module}.ps1"
 
     def testBeginCallback(self):
         if not self._is_windows:
             return
         logging.info(
-            "ppm_tune: applying AC PPM settings (cp_min_cores=%d, epp=%d, sched_policy=%d)",
-            self._cp_min_cores, self._epp, self._sched_policy,
+            "%s: applying AC PPM settings (cp_min_cores=%d, epp=%d, sched_policy=%d)",
+            self.module, self._cp_min_cores, self._epp, self._sched_policy,
         )
         args = (
             f'-NoProfile -ExecutionPolicy Bypass -File "{self._script_path}" '
@@ -74,7 +74,7 @@ class Tool(Scenario):
     def _restore(self, fail_on_exception=True):
         if not self._is_windows or not self._applied:
             return
-        logging.info("ppm_tune: restoring original AC PPM settings")
+        logging.info("%s: restoring original AC PPM settings", self.module)
         args = f'-NoProfile -ExecutionPolicy Bypass -File "{self._script_path}" -Action Restore'
         self._call(["powershell.exe", args], fail_on_exception=fail_on_exception)
         self._applied = False
@@ -86,7 +86,7 @@ class Tool(Scenario):
         return
 
     def cleanup(self):
-        logging.debug("ppm_tune: cleanup")
+        logging.debug("%s: cleanup", self.module)
         if self._applied:
             self._restore(fail_on_exception=False)
             return
@@ -96,7 +96,7 @@ class Tool(Scenario):
         # persisted saved_state.json left on the DUT (no-op if already restored).
         is_windows = self._is_windows or str(getattr(self, 'platform', '')).lower() == 'windows'
         dut_exec_path = getattr(self, 'dut_exec_path', '')
-        script_path = self._script_path or (f"{dut_exec_path}\\ppm_tune.ps1" if dut_exec_path else '')
+        script_path = self._script_path or (f"{dut_exec_path}\\{self.module}.ps1" if dut_exec_path else '')
         if not is_windows or not script_path:
             return
         cmd = (
