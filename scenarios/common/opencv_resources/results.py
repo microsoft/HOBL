@@ -17,6 +17,7 @@ def defaults(params, module, windows):
     for key, value, desc in (
         ('opencv_version', 'both', 'both (4.x and 5.x), one branch, a release, or a full commit SHA'),
         ('build_config', 'aligned_workload', 'aligned_workload: shared opencv_world and examples; legacy: platform-specific recipe'),
+        ('modules', 'default', 'Aligned module list: dnn,video to include with dependencies, or -dnn,-video to exclude'),
         ('build_tool', 'ninja', 'ninja or ' + ('msbuild' if windows else 'make')),
         ('compiler', 'clang-cl' if windows else 'apple-clang', 'Native compiler, independent of generator'),
         ('warmup_loops', '0', 'Warm-up builds: saved individually, excluded from the summary'),
@@ -65,6 +66,16 @@ def settings(get, windows):
                   compiler=choice('compiler', ('clang-cl', 'msvc') if windows else ('apple-clang',)),
                   warmup_loops=count('warmup_loops', 0), loops=count('loops', 1),
                   summary_stat=choice('summary_stat', ('median', 'mean')))
+    selection = get('modules')
+    if selection != 'default':
+        if config['build_config'] != 'aligned_workload':
+            raise ValueError('modules requires aligned_workload.')
+        items = selection.split(',')
+        if (not all(re.fullmatch(r'-?[a-z][a-z0-9_]*', item) for item in items)
+                or len({item.startswith('-') for item in items}) != 1
+                or len(set(items)) != len(items)):
+            raise ValueError('modules must be distinct comma-separated names, either all included or all prefixed with "-".')
+        config['modules'] = ','.join(sorted(items))
     if choice('keep_build_dirs', ('false', 'true')) == 'true':
         config['keep_build_dirs'] = True
     if windows and choice('tuned_msbuild', ('false', 'true')) == 'true':

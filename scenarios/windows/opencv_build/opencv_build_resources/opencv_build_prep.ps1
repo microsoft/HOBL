@@ -8,6 +8,7 @@ param(
     [switch]$CheckPartsPython,
     [string]$PartsPython,
     [ValidateSet('aligned_workload', 'legacy')][string]$BuildConfig = 'aligned_workload',
+    [string]$Modules,
     [ValidateSet('ninja', 'msbuild')][string]$BuildTool = 'ninja',
     [ValidateSet('clang-cl', 'msvc')][string]$Compiler = 'clang-cl',
     [ValidatePattern('^(default|[A-Z]-(NTFS|ReFS))$')][string]$WorkspaceVolume = 'default',
@@ -40,7 +41,7 @@ if ($OpenCVVersion) {
         $pythonArgs = @("-DPython3_EXECUTABLE:FILEPATH=$PartsPython")
     }
     cmake @pythonArgs "-DPARTS=$($Parts.IsPresent)" "-DVERSION_LABEL=$OpenCVVersion" "-DBUILD_CONFIG=$BuildConfig" "-DBUILD_TOOL=$BuildTool" `
-        "-DHOBL_CLANG_CL:FILEPATH=$pinnedClang" `
+        "-DMODULE_SELECTION:STRING=$Modules" "-DHOBL_CLANG_CL:FILEPATH=$pinnedClang" `
         "-DWORK_ROOT=$workRoot" "-DWORKSPACE_VOLUME=$WorkspaceVolume" `
         @storageArgs `
         "-DCOMPILER=$Compiler" "-DARCH=$nativeArch" "-DJOBS=$jobs" -P (Join-Path $PSScriptRoot 'prepare.cmake')

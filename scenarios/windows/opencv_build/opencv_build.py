@@ -47,6 +47,8 @@ class OpencvBuild(core.app_scenario.Scenario):
         c = self.config
         def configure(version, parts=False):
             args = f"-OpenCVVersion {version} -BuildConfig {c['build_config']} -BuildTool {c['build_tool']} -Compiler {c['compiler']}"
+            if 'modules' in c:
+                args += f' -Modules:"{c["modules"]}"'
             if 'llvm_root' in c:
                 args += f' -LlvmRoot "{c["llvm_root"]}"'
             if parts:

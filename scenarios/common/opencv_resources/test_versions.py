@@ -20,6 +20,46 @@ from .versions import prepared_group, selected_versions
 
 class VersionTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
+    def test_scoped_recipe_and_resolved_inventory(self):
+        recipe = Path(__file__).with_name('recipes.cmake').resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('core', 'dnn', 'video'):
+                mod = root / 'modules' / name
+                mod.mkdir(parents=True)
+                (mod / 'CMakeLists.txt').touch()
+            script = root / 'check.cmake'
+            script.write_text('cmake_minimum_required(VERSION 3.24)\n'
+                              'set(src "${CMAKE_CURRENT_LIST_DIR}")\ninclude("${RECIPE}")\n'
+                              'list(JOIN options "\\n" args)\nmessage("${args}")\n'
+                              'hobl_verify_modules("${RESOLVED}")\n')
+
+            def options(selection, resolved, error=None):
+                p = subprocess.run(['cmake', f'-DRECIPE={recipe}', '-DBUILD_CONFIG=aligned_workload',
+                                    f'-DMODULE_SELECTION={selection}', f'-DRESOLVED={resolved}',
+                                    '-P', str(script)], capture_output=True, text=True)
+                if error:
+                    self.assertNotEqual(p.returncode, 0)
+                    self.assertIn(error, p.stderr)
+                else:
+                    self.assertEqual(p.returncode, 0, p.stderr)
+                return p.stderr.splitlines()
+
+            baseline, = [s for s in options('', '') if s.startswith('-DBUILD_LIST=')]
+            self.assertIn('-DBUILD_LIST=dnn', options('dnn', 'opencv_core;opencv_dnn;opencv_world'))
+            self.assertIn('-DBUILD_opencv_dnn:BOOL=OFF', options('-dnn', 'opencv_core;opencv_world'))
+            self.assertIn('-DBUILD_LIST=dnn,video', options('dnn,video', 'opencv_core;opencv_dnn;opencv_video;opencv_world'))
+            without = options('-dnn,-video', 'opencv_core;opencv_world')
+            self.assertIn(','.join(n for n in baseline.split(',') if n not in ('dnn', 'video')), without)
+            self.assertIn('-DBUILD_opencv_dnn:BOOL=OFF', without)
+            self.assertIn('-DBUILD_opencv_video:BOOL=OFF', without)
+            options('dnn,video', 'opencv_core;opencv_video', 'did not configure requested module')
+            options('-dnn,-video', 'opencv_dnn;opencv_world', 'configured excluded module')
+            options('typo', '', 'Unknown aligned OpenCV module')
+            options('-calib3d', '', 'Unknown aligned OpenCV module')  # absent in this revision
+            options('-core', '', 'Cannot exclude core')
+
+    @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
     def test_aligned_features_require_both_backends_and_one_version_app(self):
         resources = Path(__file__).parent.resolve()
         with tempfile.TemporaryDirectory() as tmp:
@@ -257,6 +297,10 @@ class Probe {
     def test_fetch_configure_and_replay(self):
         self._fetch_configure_and_replay()
 
+    @unittest.skipUnless(os.name == 'nt' or platform.system() == 'Darwin', 'Windows or macOS DUT tools required')
+    def test_scoped_ninja_release(self):
+        self._fetch_configure_and_replay(scoped=True)
+
     @unittest.skipUnless(os.name == 'nt' and shutil.which('pwsh') and shutil.which('cmake'), 'Windows DUT tools required')
     def test_tuned_msbuild_release(self):
         self._fetch_configure_and_replay(scheduling='msvc')
@@ -272,7 +316,7 @@ class Probe {
         llvm = Path(shutil.which('clang-cl')).resolve().parent.parent
         self._fetch_configure_and_replay(scheduling='clang-cl', selected_root=llvm)
 
-    def _fetch_configure_and_replay(self, scheduling=None, selected_root=None):
+    def _fetch_configure_and_replay(self, scheduling=None, selected_root=None, scoped=False):
         # A real local Git remote and tiny CMake build; no installs, GitHub or lab equipment.
         with tempfile.TemporaryDirectory(prefix='hobl opencv ') as tmp:
             root = Path(tmp)
@@ -305,7 +349,7 @@ class Probe {
                                       text=True, errors='replace', check=check)
 
             def prep(version, tool=None, compiler=None, recipe=None, success=True, volume=None, extra_env=None,
-                     llvm_root=None):
+                     llvm_root=None, modules=None):
                 if win:
                     cmd = [shutil.which('pwsh'), '-NoProfile', '-File', resources / (module + '_prep.ps1'),
                            '-OpenCVVersion', version]
@@ -313,9 +357,13 @@ class Probe {
                                         ('-WorkspaceVolume', volume), ('-LlvmRoot', llvm_root)):
                         if value is not None:
                             cmd.extend((flag, value))
+                    if modules:
+                        cmd.append('-Modules:' + modules)
                 else:
                     cmd = ['zsh', resources / (module + '_prep.sh'), version, recipe or 'aligned_workload', tool or 'ninja',
                            compiler or 'apple-clang']
+                    if modules:
+                        cmd.extend(('OFF', modules))
                 p = run(*cmd, check=False, **(extra_env or {}))
                 self.assertEqual(p.returncode == 0, success, p.stdout + p.stderr)
                 if success:
@@ -353,6 +401,19 @@ class Probe {
             (dsp / 'pixels_avx2.c').write_text('#include <immintrin.h>\n__m256i add(__m256i a, __m256i b) { return _mm256_add_epi8(a,b); }\n')
             (dsp / 'plain.c').write_text('int plain(void) { return 1; }\n')
             (origin / 'version.c').write_text('#include <stdlib.h>\nint main(void) { return getenv("HOBL_FIXTURE_BAD_PRODUCT") != NULL; }\n')
+            if scoped:
+                for name in ('dnn', 'video', 'photo'):
+                    sub = origin / 'modules' / name
+                    sub.mkdir(parents=True)
+                    (sub / 'CMakeLists.txt').write_text(f'target_sources(opencv_world PRIVATE {name}.c)\n')
+                    (sub / (name + '.c')).write_text(f'int fixture_{name}(void) {{ return 1; }}\n')
+                with (origin / 'CMakeLists.txt').open('a') as f:
+                    f.write('string(REPLACE "," ";" selected "${BUILD_LIST}")\n'
+                            'set(built opencv_core opencv_world)\nforeach(m IN ITEMS dnn video photo)\n'
+                            '  option(BUILD_opencv_${m} "" ON)\n'
+                            '  if(m IN_LIST selected AND BUILD_opencv_${m})\n'
+                            '    add_subdirectory(modules/${m})\n    list(APPEND built opencv_${m})\n'
+                            '  endif()\nendforeach()\nset(OPENCV_MODULES_BUILD "${built}" CACHE INTERNAL "")\n')
             if win:
                 # Short in the fixture origin, longer than 260 characters in a full-SHA scenario checkout.
                 pin_root = resources.parent / 'opencv_build_work' / ('a' * 40) / 'src'
@@ -363,6 +424,25 @@ class Probe {
             original = run('git', 'rev-parse', 'HEAD').stdout.strip()
             run('git', 'tag', '-a', '4.10.0', '-m', 'annotated')
             run('git', 'branch', '5.x')
+
+            if scoped:
+                ids = set()
+                for selection, expected in ((None, {'dnn', 'video', 'photo'}), ('dnn,video', {'dnn', 'video'}),
+                                            ('-dnn,-video', {'photo'})):
+                    grp = prep(original, 'ninja', 'msvc' if win else 'apple-clang', modules=selection)
+                    ids.add(grp['group'])
+                    raw = root / 'hobl_data' / 'opencv_raw' / grp['group']
+                    self.assertEqual(set((raw / 'modules.txt').read_text().splitlines()),
+                                     {'opencv_' + m for m in expected | {'core', 'world'}})
+                    if win:
+                        cmd = ['pwsh', '-NoProfile', '-File', resources / (module + '_run.ps1'),
+                               '-OpenCVVersion', original, '-Commit', original, '-Group', grp['group'],
+                               '-Phase', 'measured', '-Loop', '1']
+                    else:
+                        cmd = ['zsh', resources / (module + '_run.sh'), original, original, grp['group'], 'measured', '1']
+                    self.assertEqual(loop_result(run(*cmd).stdout)['status'], 'passed')
+                self.assertEqual(len(ids), 3)
+                return
 
             if scheduling:
                 group = prep(original, 'msbuild', scheduling, 'aligned_workload', llvm_root=selected_root)

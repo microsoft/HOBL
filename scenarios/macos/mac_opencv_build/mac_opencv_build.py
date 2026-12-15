@@ -52,8 +52,10 @@ class MacOpencvBuild(core.app_scenario.Scenario):
         c = self.config
         def configure(version, parts=False):
             args = f"{version} {c['build_config']} {c['build_tool']} {c['compiler']}"
-            if parts:
-                args += " parts"
+            if parts or 'modules' in c:
+                args += ' parts' if parts else ' OFF'
+            if 'modules' in c:
+                args += f' "{c["modules"]}"'
             return register_tree(self, self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}']))
 
         self.groups = prepare_groups(self, configure)

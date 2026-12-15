@@ -12,6 +12,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 |---|---|---|
 | `opencv_version` | `both`: resolve `4.x` and `5.x` at setup; build and report them separately | One branch, a release tag, or a full lowercase commit SHA. `4.10` selects `4.10.0`, not the latest patch. |
 | `build_config` | `aligned_workload` on both platforms: build `opencv_world` and examples | `legacy`: the platform-specific historical build options |
+| `modules` | `default`: keep the existing aligned workload | Comma-separated module names to include with their required dependencies, or prefix every name with `-` to exclude it from the baseline. |
 | `build_tool` | `ninja` | Windows: `msbuild` (VS 2022 generator); macOS: `make` |
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
 | `llvm_root` (Windows) | `default`: keep normal tool discovery | With `compiler=clang-cl`, select an existing local LLVM directory on the DUT. Works with Ninja and MSBuild. |
@@ -21,6 +22,16 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `keep_build_dirs` | `false`: remove this attempt's build directories after a successful archive | Set to `true` to keep them for inspection. Failed or interrupted runs are always kept. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
 | `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: `<drive-letter>-NTFS` or `<drive-letter>-ReFS` (case-insensitive, no colon). Mac: `APFS` requires the source and build on the same local APFS volume. |
+
+For example, `opencv_build:modules=dnn,video` builds the selected modules and
+their dependencies; `mac_opencv_build:modules=-dnn,-video` disables both.
+Use the **same selection** on both platforms for a comparison. Use lowercase
+names from the aligned recipe that exist in every selected OpenCV revision.
+Do not mix signs, repeat names, or exclude `core` (required by the version
+app). Exclusions may also disable dependent modules or examples. The summary
+records the requested list and `modules.txt` records the modules actually
+built. An isolated module build includes its dependencies; it is not the time
+that would be saved by removing that module from a parallel build.
 
 Each setup fetches the requested refs on the DUT. Inner loops reuse that
 selection; the next setup may see a newer branch tip. A missing ref, tool or

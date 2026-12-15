@@ -70,6 +70,22 @@ def collect(directory, win, cfg, inputs, inventory=None, model=None, hashes=None
 
 
 class ResultsTests(unittest.TestCase):
+    def test_module_selection(self):
+        for win in (True, False):
+            base = configuration(win)
+            self.assertNotIn('modules', base)
+            self.assertEqual(configuration(win, modules='default'), base)
+            for value, expected in (('video,dnn', 'dnn,video'), ('-video,-dnn', '-dnn,-video')):
+                scoped = configuration(win, modules=value)
+                self.assertEqual(scoped, {**base, 'modules': expected})
+                self.assertNotEqual(report_series('host', base, {}), report_series('host', scoped, {}))
+            for bad in ('', 'dnn,', '-dnn,,', 'dnn,-video', '-dnn,video', 'dnn,dnn',
+                        '-dnn,-dnn', 'dnn;video', 'dnn, video', 'DNN', '--dnn', 'dnn"'):
+                with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'modules'):
+                    configuration(win, modules=bad)
+            with self.assertRaisesRegex(ValueError, 'aligned_workload'):
+                configuration(win, build_config='legacy', modules='core')
+
     def test_explicit_llvm_root(self):
         self.assertNotIn('llvm_root', configuration(True))
         self.assertNotIn('llvm_root', configuration(False))
