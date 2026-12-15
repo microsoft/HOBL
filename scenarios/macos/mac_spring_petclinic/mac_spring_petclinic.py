@@ -10,7 +10,6 @@ import os
 import core.app_scenario
 from core.parameters import Params
 import time
-from utilities.open_source.petclinic import JDK_VERSION, PETCLINIC_COMMIT
 
 class MacSpringPetClinic(core.app_scenario.Scenario):
 
@@ -36,12 +35,12 @@ class MacSpringPetClinic(core.app_scenario.Scenario):
 
             # Copy over resources to DUT
             logging.info(f"Uploading test files to {self.target}")
-            self._upload(f"scenarios\\macos\\{self.module}\\{self.resources}", self.dut_exec_path)
+            self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
 
-            logging.info("Executing prep, this may take 10-15 minutes...")
+            # Excute prep script
+            logging.info("Executing prep, this make take 10-15 minutes...")
             try:
-                prep = f'-f "{self.target}/{self.module}_prep.sh" {PETCLINIC_COMMIT} {JDK_VERSION}'
-                self._call(["zsh", prep], fail_on_exception=False)
+                self._call(["zsh", f"{self.target}/{self.module}_prep.sh"], fail_on_exception=False)
             finally:
                 self._copy_data_from_remote(self.result_dir)
             self.createPrepStatusControlFile(self.prep_version)
@@ -53,7 +52,7 @@ class MacSpringPetClinic(core.app_scenario.Scenario):
     def runTest(self):
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
-            self._call(["zsh", f'-f "{self.target}/{self.module}_run.sh"'], fail_on_exception=False)
+            self._call(["zsh", f"{self.target}/{self.module}_run.sh"], fail_on_exception=False)
 
 
     def tearDown(self):

@@ -5,8 +5,6 @@
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
 RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
-COMMIT=$1
-JDK_VERSION=$2
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_spring_petclinic_prep.log"
 mkdir -p "$LOG_DIR"
@@ -75,32 +73,61 @@ else
     fi
 fi
 
-log "-- Checking out Spring PetClinic $COMMIT"
-repo="$BIN_DIR/spring-petclinic"
-if [ -d "$repo/.git" ]; then
-    git -C "$repo" fetch origin "$COMMIT"
+cd $BIN_DIR || {
+    log " ERROR - Failed to change to $BIN_DIR"
+    exit 1
+}
+
+# Clone repo (or verify it exists)
+COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
+log "-- Cloning repo"
+if [ -d "$BIN_DIR/spring-petclinic/.git" ]; then
+    log "✓ Spring Petclinic repo already exists"
+    git -C "$BIN_DIR/spring-petclinic" fetch origin "$COMMIT"
+    check_status "Git fetch"
 else
-    git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git "$repo"
+    git clone https://github.com/spring-projects/spring-petclinic.git
+    check_status "Git clone"
 fi
-check_status "Fetching Spring PetClinic"
-cd "$repo" || exit 1
+cd "$BIN_DIR/spring-petclinic" || exit 1
 git checkout --detach "$COMMIT"
 check_status "Checking out Spring PetClinic"
 
+log "-- Installing Microsoft OpenJDK 25"
 case "$(uname -m)" in
     arm64) arch=aarch64 ;;
     x86_64) arch=x64 ;;
     *) log " ERROR - Unsupported architecture: $(uname -m)"; exit 1 ;;
 esac
-url="https://aka.ms/download-jdk/microsoft-jdk-$JDK_VERSION-macos-$arch.tar.gz"
-export JAVA_HOME="$RESOURCES/jdk/Contents/Home"
-log "-- Installing $url to $JAVA_HOME"
+url="https://aka.ms/download-jdk/microsoft-jdk-25.0.5.1-1-macos-$arch.tar.gz"
 mkdir -p "$RESOURCES/jdk" || exit 1
 # The macOS archive starts with ./jdk-<version>/Contents/Home.
-set -o pipefail
-curl -fsSL "$url" | tar -xzf - -C "$RESOURCES/jdk" --strip-components 2
+(set -o pipefail; curl -fsSL "$url" | tar -xzf - -C "$RESOURCES/jdk" --strip-components 2)
 check_status "Installing Microsoft OpenJDK"
-export PATH="$JAVA_HOME/bin:$PATH" MAVEN_SKIP_RC=1
+
+# Verify Java is available
+log "-- Verifying Java installation"
+JAVA_HOME="$RESOURCES/jdk/Contents/Home"
+if [ -x "$JAVA_HOME/bin/java" ]; then
+    export JAVA_HOME
+    export PATH="$JAVA_HOME/bin:$PATH"
+    log "✓ Java found at $JAVA_HOME"
+else
+    log " ERROR - Java not found at expected location"
+    exit 1
+fi
+
+check_command "java" || exit 1
+
+# Verify Java version
+JAVA_VERSION=$(java -version 2>&1 | head -n 1 | awk -F '"' '{print $2}' | awk -F '.' '{print $1}')
+if [ "$JAVA_VERSION" = "25" ]; then
+    log "✓ Java version confirmed: 25"
+else
+    log " ERROR - Java version is $JAVA_VERSION, expected 25"
+    java -version
+    exit 1
+fi
 
 log "-- Create local Maven directory"
 if [ ! -d "$BIN_DIR/m2-spring-petclinic" ]; then

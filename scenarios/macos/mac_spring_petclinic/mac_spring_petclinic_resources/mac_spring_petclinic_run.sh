@@ -90,9 +90,15 @@ parse_time_output() {
 echo "-- mac_spring_petclinic_run.sh started $(date)" > "$LOG_FILE"
 log "-- spring_petclinic run started"
 
+# Source profile
+if [ -f ~/.zprofile ]; then
+    source ~/.zprofile
+    check_status "Loading profile"
+fi
+
 RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
 export JAVA_HOME="$RESOURCES/jdk/Contents/Home"
-export PATH="$JAVA_HOME/bin:$PATH" MAVEN_SKIP_RC=1
+export PATH="$JAVA_HOME/bin:$PATH"
 
 # Verify required commands are available
 log "-- Verifying required commands"

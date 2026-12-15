@@ -93,12 +93,20 @@ Write-RunPhaseMarker "phase.run_prep.start"
 
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-$env:JAVA_HOME = Join-Path $PSScriptRoot 'jdk'
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-$env:MAVEN_SKIP_RC = '1'
-"Set JAVA_HOME to: $env:JAVA_HOME" | log
+$jdkVersion = "25.0.5.103"
+$javaHome = Get-ItemPropertyValue -Path "HKLM:\SOFTWARE\Microsoft\JDK\$jdkVersion\hotspot\MSI" -Name Path -ErrorAction SilentlyContinue
 
-Set-Location "$scriptDrive\spring-petclinic" -ErrorAction Stop
+if ($javaHome -and (Test-Path "$javaHome\bin\java.exe")) {
+    $Env:JAVA_HOME = $javaHome
+    # Refresh PATH to include new Java
+    $Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
+    "Set JAVA_HOME to: $javaHome" | log
+} else {
+    " ERROR - Could not find Microsoft OpenJDK $jdkVersion. Re-run prep." | log
+    Exit 1
+}
+
+Set-Location "$scriptDrive\spring-petclinic"
 
 # ============================================================================
 # Clean phase (not timed)

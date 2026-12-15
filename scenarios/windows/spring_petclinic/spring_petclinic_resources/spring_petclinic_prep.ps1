@@ -2,9 +2,7 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = "",
-    [Parameter(Mandatory)][string]$Commit,
-    [Parameter(Mandatory)][string]$JdkVersion
+    [string]$logFile = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -62,29 +60,32 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
+"-- Installing OpenJDK 25" | log
+$jdkVersion = "25.0.5.103"  # WinGet version of Microsoft OpenJDK 25.0.5.1-1
+winget install --id Microsoft.OpenJDK.25 --source winget --version $jdkVersion --accept-source-agreements --accept-package-agreements
+
 "-- Installing git" | log
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-$arch = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
-    'Arm64' { 'aarch64' }
-    'X64'   { 'x64' }
-    default { throw " ERROR - Unsupported architecture: $_" }
+"-- Setting up Java 25 environment" | log
+$javaHome = Get-ItemPropertyValue -Path "HKLM:\SOFTWARE\Microsoft\JDK\$jdkVersion\hotspot\MSI" -Name Path -ErrorAction SilentlyContinue
+
+if ($javaHome -and (Test-Path "$javaHome\bin\java.exe")) {
+    $Env:JAVA_HOME = $javaHome
+    "Set JAVA_HOME to: $javaHome" | log
+} else {
+    " ERROR - Could not find Microsoft OpenJDK $jdkVersion after installation" | log
+    Exit 1
 }
-$env:JAVA_HOME = Join-Path $PSScriptRoot 'jdk'
-$url = "https://aka.ms/download-jdk/microsoft-jdk-$JdkVersion-windows-$arch.zip"
-"-- Installing $url to $env:JAVA_HOME" | log
-New-Item -ItemType Directory -Path $env:JAVA_HOME -Force -ErrorAction Stop | Out-Null
-$zip = New-TemporaryFile -ErrorAction Stop
-try {
-    Invoke-WebRequest -Uri $url -OutFile $zip.FullName -ErrorAction Stop
-    tar.exe -xf $zip.FullName -C $env:JAVA_HOME --strip-components 1
-    check($LASTEXITCODE)
-} finally {
-    Remove-Item -LiteralPath $zip.FullName
-}
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-$env:MAVEN_SKIP_RC = '1'
+
+# Refresh PATH to include new Java
+$Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
+"Updated PATH to prioritize Java 25" | log
+
+# Verify Java version
+"-- Verifying Java version" | log
+java -version 2>&1 | log
 
 "-- Configuring Windows Firewall for Java" | log
 $javaExe = "$Env:JAVA_HOME\bin\java.exe"
@@ -105,15 +106,16 @@ if (Test-Path $javaExe) {
     "Warning: Java executable not found at $javaExe" | log
 }
 
-"-- Checking out Spring PetClinic $Commit" | log
+$commit = "1a87d2987d2cb7bd4247859db286b068cad1c40c"
+"-- Checking out Spring PetClinic $commit" | log
 $repo = "$scriptDrive\spring-petclinic"
 if (Test-Path -LiteralPath "$repo\.git") {
-    git -C $repo fetch origin $Commit
+    git -C $repo fetch origin $commit
 } else {
     git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git $repo
 }
 check($LASTEXITCODE)
-git -C $repo checkout --detach $Commit
+git -C $repo checkout --detach $commit
 check($LASTEXITCODE)
 
 "-- Setting up Maven local repository" | log

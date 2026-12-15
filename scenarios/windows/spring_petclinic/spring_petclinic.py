@@ -10,7 +10,6 @@ import os
 import core.app_scenario
 from core.parameters import Params
 from datetime import datetime
-from utilities.open_source.petclinic import JDK_VERSION, PETCLINIC_COMMIT
 
 class SpringPetClinic(core.app_scenario.Scenario):
 
@@ -38,11 +37,10 @@ class SpringPetClinic(core.app_scenario.Scenario):
             logging.info(f"Uploading test files to {self.target}")
             self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", self.dut_exec_path)
 
-            logging.info("Executing prep, this may take 10-15 minutes...")
+            # Excute prep script
+            logging.info("Executing prep, this make take 10-15 minutes...")
             try:
-                prep = (f'-NoProfile -File "{self.target}\\{self.module}_prep.ps1" '
-                        f'-Commit {PETCLINIC_COMMIT} -JdkVersion {JDK_VERSION}')
-                self._call(["pwsh", prep], fail_on_exception=False, timeout=3600)
+                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1"], fail_on_exception=False, timeout=3600)
             finally:
                 self._copy_data_from_remote(self.result_dir)
             self.createPrepStatusControlFile(self.prep_version)
@@ -55,7 +53,7 @@ class SpringPetClinic(core.app_scenario.Scenario):
         start_time = datetime.now().astimezone().isoformat()
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
-            self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_run.ps1" -startTime {start_time}'], fail_on_exception=False)
+            self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}"], fail_on_exception=False)
 
 
     def tearDown(self):
