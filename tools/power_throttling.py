@@ -87,8 +87,10 @@ class Tool(Scenario):
         )
         args = (
             f'-NoProfile -ExecutionPolicy Bypass -File "{self._script_path}" '
-            f'-Action Apply -AutoDiscover:{("$true" if self._auto_discover else "$false")}'
+            f'-Action Apply'
         )
+        if not self._auto_discover:
+            args += ' -NoAutoDiscover'
         if self._apps:
             args += f' -Apps "{self._apps}"'
         if self._paths:

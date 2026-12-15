@@ -3,7 +3,7 @@
 
 param(
     [Parameter(Mandatory)][ValidateSet('Apply', 'Restore')][string]$Action,
-    [bool]$AutoDiscover = $true,
+    [switch]$NoAutoDiscover,
     [string]$Apps = '',
     [string]$Paths = ''
 )
@@ -219,7 +219,7 @@ if ($Action -eq 'Apply') {
         }
     }
 
-    if ($AutoDiscover) {
+    if (-not $NoAutoDiscover) {
         $appList = Resolve-AppList $Apps
         foreach ($exe in (Discover-Executables $appList)) {
             [void]$targets.Add($exe)

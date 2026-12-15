@@ -42,7 +42,7 @@ class PowerThrottlingToolTests(unittest.TestCase):
         t.testBeginCallback()
         apply_cmd = t._call.call_args[0][0][1]
         self.assertIn('-Action Apply', apply_cmd)
-        self.assertIn('-AutoDiscover:$true', apply_cmd)
+        self.assertNotIn('-NoAutoDiscover', apply_cmd)
         self.assertNotIn('-Apps', apply_cmd)
         self.assertNotIn('-Paths', apply_cmd)
 
@@ -55,7 +55,7 @@ class PowerThrottlingToolTests(unittest.TestCase):
         t.initCallback(Mock())
         t.testBeginCallback()
         apply_cmd = t._call.call_args[0][0][1]
-        self.assertIn('-AutoDiscover:$false', apply_cmd)
+        self.assertIn('-NoAutoDiscover', apply_cmd)
         self.assertIn(r'-Paths "E:\hobl-petclinic-volume\jdk\bin\java.exe"', apply_cmd)
 
     def test_auto_discover_false_without_paths_rejected(self):
