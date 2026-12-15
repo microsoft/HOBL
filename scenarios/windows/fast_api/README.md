@@ -10,7 +10,7 @@ their sum as the scenario runtime — a proxy for Python package build + test pe
 - Python 3.12.10 via pyenv (isolated venv)
 - Visual Studio 2022 C++ build tools (for native extension builds)
 - Git (winget)
-- Clones `https://github.com/fastapi/fastapi.git` to `<drive>\fastapi` by default
+- Clones `https://github.com/fastapi/fastapi.git` to `<drive>\fastapi`
 
 ## Run it standalone (Windows)
 
