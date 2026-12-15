@@ -4,7 +4,7 @@
 
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
-export SUDO_ASKPASS=$BIN_DIR/get_password.sh
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_spring_petclinic_prep.log"
 mkdir -p "$LOG_DIR"
@@ -73,88 +73,12 @@ else
     fi
 fi
 
-cd $BIN_DIR || {
-    log " ERROR - Failed to change to $BIN_DIR"
-    exit 1
-}
-
-# Clone repo (or verify it exists)
-log "-- Cloning repo"
-if [ -d "$BIN_DIR/spring-petclinic" ]; then
-    log "✓ Spring Petclinic repo already exists"
-    cd $BIN_DIR/spring-petclinic
-    git pull origin main 2>/dev/null || true
-else
-    git clone https://github.com/spring-projects/spring-petclinic.git
-    check_status "Git clone"
-    cd $BIN_DIR/spring-petclinic
-fi
-
-# Install Brew (or verify it exists at default location)
-log "-- Installing Brew"
-if [ -x /opt/homebrew/bin/brew ]; then
-    log "✓ Brew already installed at /opt/homebrew/bin/brew"
-else
-    export NONINTERACTIVE=1
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    check_status "Brew installation"
-fi
-
-# Verify brew is installed at expected location
-if [ ! -x /opt/homebrew/bin/brew ]; then
-    log " ERROR - Homebrew not found at /opt/homebrew/bin/brew"
-    exit 1
-fi
-log "✓ Homebrew verified at /opt/homebrew/bin/brew"
-eval "$(/opt/homebrew/bin/brew shellenv)"
-
-# Verify brew command is available
-check_command "brew" || exit 1
-
-log "-- Installing Microsoft OpenJDK 25"
-if brew list --cask microsoft-openjdk@25 >/dev/null 2>&1; then
-    log "✓ Microsoft OpenJDK 25 already installed"
-else
-    brew install --cask microsoft-openjdk@25
-    if [ $? -ne 0 ]; then
-        log " ERROR - Failed to install Microsoft OpenJDK 25"
-        log "You may need to manually run this script to enter password for sudo commands"
-        exit 1
-    fi
-    log "✓ Microsoft OpenJDK 25 installed"
-fi
-
-# Verify Java is available
-log "-- Verifying Java installation"
-if [ -x /Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home/bin/java ]; then
-    JAVA_HOME="/Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home"
-    export JAVA_HOME
-    export PATH="$JAVA_HOME/bin:$PATH"
-    log "✓ Java found at $JAVA_HOME"
-else
-    log " ERROR - Java not found at expected location"
-    exit 1
-fi
-
-check_command "java" || exit 1
-
-# Verify Java version
-JAVA_VERSION=$(java -version 2>&1 | head -n 1 | awk -F '"' '{print $2}' | awk -F '.' '{print $1}')
-if [ "$JAVA_VERSION" = "25" ]; then
-    log "✓ Java version confirmed: 25"
-else
-    log " ERROR - Java version is $JAVA_VERSION, expected 25"
-    java -version
-    exit 1
-fi
+. "$RESOURCES/mac_spring_petclinic_env.sh" || exit 1
+enter_petclinic prep || exit 1
 
 log "-- Create local Maven directory"
-if [ ! -d "$BIN_DIR/m2-spring-petclinic" ]; then
-    mkdir $BIN_DIR/m2-spring-petclinic
-    check_status "Creating Maven directory"
-else
-    log "✓ Maven directory already exists"
-fi
+mkdir -p "$MAVEN_USER_HOME"
+check_status "Creating Maven directory"
 
 # Verify mvnw wrapper exists
 if [ ! -f "./mvnw" ]; then
@@ -168,18 +92,20 @@ chmod +x ./mvnw
 check_status "Making mvnw executable"
 
 log "-- Warm Maven cache online"
-./mvnw -Dmaven.repo.local=$BIN_DIR/m2-spring-petclinic -DskipTests dependency:go-offline
+./mvnw "-Dmaven.repo.local=$MAVEN_USER_HOME" -DskipTests dependency:go-offline
 check_status "Maven dependency go-offline"
 
 log "-- Clean and verify build online"
-./mvnw -Dmaven.repo.local=$BIN_DIR/m2-spring-petclinic clean verify
-check_status "Maven clean verify"
+VERIFY_LOG="$LOG_DIR/mac_spring_petclinic_maven_verify.log"
+./mvnw -V "-Dmaven.repo.local=$MAVEN_USER_HOME" clean verify > "$VERIFY_LOG" 2>&1
+check_status "Maven clean verify (see $VERIFY_LOG)"
+"$JAVA_HOME/bin/java" -cp "$RESOURCES/petclinic" VerifyPetClinic "$VERIFY_LOG" "$LOG_DIR/mac_spring_petclinic_test_cases.tsv"
+check_status "Verifying PetClinic baseline"
 
 # Final verification
 log ""
 log "-- Running final verification checks --"
 check_command "git" || exit 1
-check_command "brew" || exit 1
 check_command "java" || exit 1
 
 # Verify target directory was created

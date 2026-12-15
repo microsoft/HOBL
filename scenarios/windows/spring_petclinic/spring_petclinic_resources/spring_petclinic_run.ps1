@@ -51,19 +51,9 @@ function Write-RunPhaseMarker {
     }
 }
 
-# Determine processor architecture for log file naming
-$osInfo = Get-CimInstance Win32_OperatingSystem
-$arch = $osInfo.OSArchitecture
-$processorArch = $env:PROCESSOR_ARCHITECTURE
-
-if ($arch -eq "64-bit" -and $processorArch -eq "AMD64") {
-    $logSuffix = "x64"
-} elseif ($arch -match "ARM" -or $processorArch -match "ARM") {
-    $logSuffix = "ARM64"
-} else {
-    Write-Host " ERROR - Unsupported architecture: $arch (Processor: $processorArch)" -ForegroundColor Red
-    Exit 1
-}
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\spring_petclinic_env.ps1"
+$logSuffix = Get-PetClinicArchitecture
 
 # Update log file name to include architecture
 $logFile = $logFile -replace "\.log$", "_$($logSuffix.ToLower()).log"
@@ -93,30 +83,7 @@ Write-RunPhaseMarker "phase.run_prep.start"
 
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-# Find the Microsoft JDK 25 installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
-
-if (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
-    }
-}
-
-if ($javaHome -and (Test-Path $javaHome)) {
-    $Env:JAVA_HOME = $javaHome
-    # Refresh PATH to include new Java
-    $Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
-    "Set JAVA_HOME to: $javaHome" | log
-} else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
-    Exit 1
-}
-
-Set-Location "$scriptDrive\spring-petclinic"
+Enter-PetClinic
 
 # ============================================================================
 # Clean phase (not timed)
@@ -129,7 +96,7 @@ Set-Location "$scriptDrive\spring-petclinic"
 "-- spring_petclinic clean started" | log
 $mavenCleanLog = "$scriptDrive\hobl_data\spring_petclinic_maven_clean_$($logSuffix.ToLower()).log"
 "-- Maven clean output: $mavenCleanLog" | log
-.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" clean *> $mavenCleanLog
+.\mvnw.cmd -V -o "-Dmaven.repo.local=$env:MAVEN_USER_HOME" clean *> $mavenCleanLog
 check($lastexitcode)
 "-- spring_petclinic clean completed" | log
 
@@ -144,7 +111,7 @@ $mavenBuildLog = "$scriptDrive\hobl_data\spring_petclinic_maven_build_$($logSuff
 "-- Maven build output: $mavenBuildLog" | log
 
 $buildDuration = Measure-Command {
-    .\mvnw.cmd -o "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" "-DskipTests" package *> $mavenBuildLog
+    .\mvnw.cmd -o "-Dmaven.repo.local=$env:MAVEN_USER_HOME" "-DskipTests" package *> $mavenBuildLog
 }
 if ($LASTEXITCODE -ne 0) {
     " ERROR - Offline build failed. See $mavenBuildLog for Maven output. Ensure prep completed online and populated $scriptDrive\temp\m2-spring-petclinic" | log
@@ -165,7 +132,7 @@ $mavenTestLog = "$scriptDrive\hobl_data\spring_petclinic_maven_test_$($logSuffix
 "-- Maven test output: $mavenTestLog" | log
 
 $testDuration = Measure-Command {
-    .\mvnw.cmd -o "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" test *> $mavenTestLog
+    .\mvnw.cmd -o "-Dmaven.repo.local=$env:MAVEN_USER_HOME" test *> $mavenTestLog
 }
 if ($LASTEXITCODE -ne 0) {
     " ERROR - Offline test failed. See $mavenTestLog for Maven output. Ensure prep completed online and populated $scriptDrive\temp\m2-spring-petclinic" | log
@@ -176,6 +143,8 @@ Write-RunPhaseMarker "phase.run_results.start"
 
 $testTime = [math]::Round($testDuration.TotalSeconds, 2)
 "-- spring_petclinic test completed in ${testTime}s" | log
+& "$env:JAVA_HOME\bin\java.exe" -cp "$PSScriptRoot\petclinic" VerifyPetClinic $mavenCleanLog "$scriptDrive\hobl_data\spring_petclinic_test_cases.tsv"
+check $LASTEXITCODE
 
 # ============================================================================
 # Calculate scenario_runtime and save metrics

@@ -90,36 +90,11 @@ parse_time_output() {
 echo "-- mac_spring_petclinic_run.sh started $(date)" > "$LOG_FILE"
 log "-- spring_petclinic run started"
 
-# Source profile
-if [ -f ~/.zprofile ]; then
-    source ~/.zprofile
-    check_status "Loading profile"
-else
-    echo " ERROR - ~/.zprofile not found"
-    exit 1
-fi
-
-# Verify required commands are available
-log "-- Verifying required commands"
-check_command "java" || exit 1
-
-# Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
-
-log "-- Changing directory to: $BIN_DIR/spring-petclinic"
-
-# Change to spring-petclinic directory
-if [ ! -d "$BIN_DIR/spring-petclinic" ]; then
-    log " ERROR - Spring Pet Clinic directory not found: $BIN_DIR/spring-petclinic"
-    log "Please run mac_spring_petclinic_prep.sh first"
-    exit 1
-fi
-
-cd $BIN_DIR/spring-petclinic || {
-    log " ERROR - Failed to change to $BIN_DIR/spring-petclinic"
-    exit 1
-}
-log "✓ Current directory: $(pwd)"
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
+. "$RESOURCES/mac_spring_petclinic_env.sh" || exit 1
+enter_petclinic || exit 1
+check_command "java" || exit 1
 
 # Verify Maven wrapper exists
 if [ ! -f "./mvnw" ]; then
@@ -134,14 +109,14 @@ log "-- Cleaning previous build"
 # buffer and is lost on RPC timeout.
 MAVEN_CLEAN_LOG="$LOG_DIR/mac_spring_petclinic_maven_clean.log"
 log "-- Maven clean output: $MAVEN_CLEAN_LOG"
-./mvnw -Dmaven.repo.local=$BIN_DIR/m2-spring-petclinic clean > "$MAVEN_CLEAN_LOG" 2>&1
+./mvnw -V -o "-Dmaven.repo.local=$MAVEN_USER_HOME" clean > "$MAVEN_CLEAN_LOG" 2>&1
 check_status "Maven clean"
 
 log "-- spring_petclinic build started"
 
 MAVEN_BUILD_LOG="$LOG_DIR/mac_spring_petclinic_maven_build.log"
 log "-- Maven build output: $MAVEN_BUILD_LOG"
-/usr/bin/time -p -o "$LOG_DIR/mac_spring_petclinic_build_time.log" ./mvnw -o -Dmaven.repo.local=$BIN_DIR/m2-spring-petclinic -DskipTests package > "$MAVEN_BUILD_LOG" 2>&1
+/usr/bin/time -p -o "$LOG_DIR/mac_spring_petclinic_build_time.log" ./mvnw -o "-Dmaven.repo.local=$MAVEN_USER_HOME" -DskipTests package > "$MAVEN_BUILD_LOG" 2>&1
 check_status "Maven package (build)"
 
 # Parse build phase timing
@@ -153,13 +128,16 @@ log "-- spring_petclinic tests started"
 
 MAVEN_TEST_LOG="$LOG_DIR/mac_spring_petclinic_maven_test.log"
 log "-- Maven test output: $MAVEN_TEST_LOG"
-/usr/bin/time -p -o "$LOG_DIR/mac_spring_petclinic_test_time.log" ./mvnw -o -Dmaven.repo.local=$BIN_DIR/m2-spring-petclinic test > "$MAVEN_TEST_LOG" 2>&1
+/usr/bin/time -p -o "$LOG_DIR/mac_spring_petclinic_test_time.log" ./mvnw -o "-Dmaven.repo.local=$MAVEN_USER_HOME" test > "$MAVEN_TEST_LOG" 2>&1
 check_status "Maven test"
 
 # Parse test phase timing
 parse_time_output "$LOG_DIR/mac_spring_petclinic_test_time.log" "test"
 
 log "-- spring_petclinic tests completed"
+
+"$JAVA_HOME/bin/java" -cp "$RESOURCES/petclinic" VerifyPetClinic "$MAVEN_CLEAN_LOG" "$LOG_DIR/mac_spring_petclinic_test_cases.tsv"
+check_status "Verifying PetClinic baseline"
 
 # ============================================================================
 # Calculate scenario_runtime and save metrics
