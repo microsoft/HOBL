@@ -1,0 +1,18 @@
+{
+    "packageId":  "20261214-180143-689395a0",
+    "builtAtUtc":  "2026-12-14T18:02:19.3139238Z",
+    "sourceMainSha256":  "9F76366357CAA9C86FEB0991BC3FF67A2FC169703B0313BC9C536FA2A78032C9",
+    "binarySha256":  "ADAB3230B7E369BDB459D4B619E93BAAB4BD1DAB36D92F411ACBE7BCBB5BFA97",
+    "sdkLibrarySha256":  "E7AE67EDAC3BEDA31ED358039B42F8AD4E019DA75A5335B1F4B77D56B214918F",
+    "lifecycleTestsPassed":  true,
+    "liveMeetingTestPerformed":  false,
+    "packageType":  "release",
+    "jwtTestsPassed":  true,
+    "releaseLauncherTestsPassed":  true,
+    "audioSha256":  "C11A8DE2252964DF96DEB0E9A9C13D3BEF5E137953C17DF2737931FA17E2D12A",
+    "videoSha256":  "6546ECCC059B1D97A9A58F3226739D7F4CED28E5827BCBA579CF254E659313B8",
+    "videoWidth":  854,
+    "videoHeight":  480,
+    "videoFps":  15,
+    "stopGraceSeconds":  30
+}
