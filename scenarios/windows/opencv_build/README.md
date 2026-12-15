@@ -18,6 +18,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `tuned_msbuild` (Windows) | `false`: add no scheduling properties | `true` for `aligned_workload` with `build_tool=msbuild`, for either supported compiler. Other combinations reject `true` before prep. |
 | `warmup_loops`, `loops` | `0` warm-ups, `1` measured build per group | Independently choose nonnegative warm-ups and positive measured rounds. For example, `3` and `2` run **five** builds per group. |
 | `part_loops` | `0`: no instrumentation or extra builds | [Compare build parts offline](#compare-build-parts-offline): collect separate diagnostic builds **after** ordinary scoring. |
+| `keep_build_dirs` | `false`: remove this attempt's build directories after a successful archive | Set to `true` to keep them for inspection. Failed or interrupted runs are always kept. |
 | `summary_stat` | `median` | `mean` for arithmetic mean. Select the same method before comparing jobs. |
 | `workspace_volume` | `default`: use the existing DUT workspace, without a filesystem assertion | Windows: `<drive-letter>-NTFS` or `<drive-letter>-ReFS` (case-insensitive, no colon). Mac: `APFS` requires the source and build on the same local APFS volume. |
 
@@ -354,9 +355,17 @@ mac_opencv_build:opencv_version=4.10.0 mac_opencv_build:build_config=legacy mac_
 ```
 
 The same source also works with `aligned_workload`. Setup isolates build directories
-by source and configuration under `hobl_bin/opencv_build_work`; budget disk
-space for each distinct configuration. A recipe replays workload settings,
+by source and configuration under `hobl_bin/opencv_build_work`. A recipe replays workload settings,
 not the hardware, tool versions or power state of an old measurement.
+
+On Windows and macOS, HOBL removes only this attempt's `b-...` directories
+(including separate diagnostic builds) after the host records `.PASS` and
+collects the results. A failed loop, disabled collection or missing archive
+receipt leaves the trees in place. To keep even a successful build, set
+`opencv_build:keep_build_dirs=true` or `mac_opencv_build:keep_build_dirs=true`.
+Retries use a free directory instead of overwriting a retained one. Source
+checkouts, shared dependencies, logs, archived results and pre-existing
+builds are not cleanup targets. Cleanup is outside the build timer.
 
 ## From each loop to Excel
 

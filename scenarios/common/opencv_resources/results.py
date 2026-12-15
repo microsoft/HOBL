@@ -22,6 +22,7 @@ def defaults(params, module, windows):
         ('warmup_loops', '0', 'Warm-up builds: saved individually, excluded from the summary'),
         ('loops', '1', 'Number of measured Release builds per group'),
         ('part_loops', '0', 'Additional clean diagnostic builds after scoring (pinned five-stack study only)'),
+        ('keep_build_dirs', 'false', 'Keep DUT build directories after a successful archive (failures are always kept)'),
         ('summary_stat', 'median', 'Primary statistic over valid measured builds: median or mean'),
     ):
         params.setDefault(module, key, value, desc=desc)
@@ -64,6 +65,8 @@ def settings(get, windows):
                   compiler=choice('compiler', ('clang-cl', 'msvc') if windows else ('apple-clang',)),
                   warmup_loops=count('warmup_loops', 0), loops=count('loops', 1),
                   summary_stat=choice('summary_stat', ('median', 'mean')))
+    if choice('keep_build_dirs', ('false', 'true')) == 'true':
+        config['keep_build_dirs'] = True
     if windows and choice('tuned_msbuild', ('false', 'true')) == 'true':
         if (config['build_config'], config['build_tool']) != ('aligned_workload', 'msbuild'):
             raise ValueError('tuned_msbuild=true requires aligned_workload and msbuild.')
@@ -123,7 +126,8 @@ def loop_result(output):
 
 
 def report_series(device, config, groups):
-    identity = json.dumps([device, config, groups], sort_keys=True).encode()
+    measured_config = {k: v for k, v in config.items() if k != 'keep_build_dirs'}
+    identity = json.dumps([device, measured_config, groups], sort_keys=True).encode()
     return 'opencv-' + hashlib.sha256(identity).hexdigest()[:20]
 
 
@@ -195,3 +199,4 @@ def measure(directory, module, run_id, device, host_version, config, groups, inv
             for ref, group in groups.items():
                 if all(r['status'] == 'passed' for r in rows[ref]):
                     csv.writer(stream).writerow((prefixes[ref] + 'generated_inputs_id', capture(group)))
+    return all(r['status'] == 'passed' for records in rows.values() for r in records)

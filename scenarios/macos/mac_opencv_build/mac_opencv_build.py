@@ -11,12 +11,14 @@ from core.parameters import Params
 from scenarios.common.opencv_resources.deployment import capture_generated, prepare_groups, stage_resources
 from scenarios.common.opencv_resources.results import defaults, hobl_version, measure, settings
 from scenarios.common.opencv_resources.parts_study import collect_parts
+from scenarios.common.opencv_resources.retention import cleanup_after_pass, register_tree
 
 class MacOpencvBuild(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
     prep_version = "9"
     resources = module + "_resources"
+    after_pass = cleanup_after_pass
 
 
     # Set default parameters
@@ -52,7 +54,7 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             args = f"{version} {c['build_config']} {c['build_tool']} {c['compiler']}"
             if parts:
                 args += " parts"
-            return self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}'])
+            return register_tree(self, self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}']))
 
         self.groups = prepare_groups(self, configure)
         self.configure_version = configure
@@ -67,8 +69,8 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             return self._call(["zsh", f'"{self.target}/{self.module}_run.sh" {args}'],
                               timeout=3600, expected_exit_code="")
 
-        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.host_version,
-                self.config, self.groups, invoke, lambda group: capture_generated(self, group))
+        self.all_loops_passed = measure(self.result_dir, self.module, self.testname, self.dut_ip, self.host_version,
+                                        self.config, self.groups, invoke, lambda group: capture_generated(self, group))
         collect_parts(self, invoke)
 
 
@@ -85,4 +87,3 @@ class MacOpencvBuild(core.app_scenario.Scenario):
             # self._kill("zsh")
         except:
             pass
-

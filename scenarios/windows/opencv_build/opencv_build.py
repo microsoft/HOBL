@@ -11,6 +11,7 @@ from core.parameters import Params
 from scenarios.common.opencv_resources.deployment import capture_generated, prepare_groups, stage_resources
 from scenarios.common.opencv_resources.results import defaults, hobl_version, measure, settings
 from scenarios.common.opencv_resources.parts_study import collect_parts, prepared_parts_python
+from scenarios.common.opencv_resources.retention import cleanup_after_pass, register_tree
 from datetime import datetime
 
 class OpencvBuild(core.app_scenario.Scenario):
@@ -18,6 +19,7 @@ class OpencvBuild(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]
     prep_version = "10"
     resources = module + "_resources"
+    after_pass = cleanup_after_pass
 
 
     # Set default parameters
@@ -54,7 +56,7 @@ class OpencvBuild(core.app_scenario.Scenario):
             output = self._call(["pwsh", f'-NoProfile -File "{self.target}\\{self.module}_prep.ps1" {args} {placement}'])
             if not parts and c.get('part_loops'):
                 self.parts_python = prepared_parts_python(output)
-            return output
+            return register_tree(self, output)
 
         self.groups = prepare_groups(self, configure)
         self.configure_version = configure
@@ -78,8 +80,8 @@ class OpencvBuild(core.app_scenario.Scenario):
                               timeout=7200 if phase == 'parts' and self.config['build_tool'] == 'msbuild' else 3600,
                               expected_exit_code="")
 
-        measure(self.result_dir, self.module, self.testname, self.dut_ip, self.host_version,
-                self.config, self.groups, invoke, lambda group: capture_generated(self, group))
+        self.all_loops_passed = measure(self.result_dir, self.module, self.testname, self.dut_ip, self.host_version,
+                                        self.config, self.groups, invoke, lambda group: capture_generated(self, group))
         collect_parts(self, invoke)
 
     def tearDown(self):

@@ -13,14 +13,15 @@ def stage_resources(scenario, windows):
     if scenario.config.get('part_loops') and scenario.host_version == 'Unknown':
         raise ValueError('Part comparison needs an identifiable HOBL host stamp; check hobl_version.txt before running')
     module = scenario.module
+    scenario.build_owners = {}
     target = scenario.dut_exec_path + ('\\' if windows else '/') + module + '_compare_resources'
     scenario._remote_make_dir(target)
     common = Path(__file__).resolve().parent
     source = common.parents[1] / ('windows' if windows else 'macos') / module / scenario.resources
     files = ([module + '_prep.ps1', module + '_run.ps1', module + '_env.ps1', 'Get-OpenCvWorkspace.ps1',
-              'Get-OpenCvBuildStorage.ps1', '.vsconfig_arm64', '.vsconfig_x64'] if windows
-             else [module + '_prep.sh', module + '_run.sh'])
-    configs = ['prepare.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake',
+              'Get-OpenCvBuildStorage.ps1', 'Remove-OpenCvBuild.ps1', '.vsconfig_arm64', '.vsconfig_x64'] if windows
+             else [module + '_prep.sh', module + '_run.sh', 'remove-build.sh'])
+    configs = ['prepare.cmake', 'reserve-build.cmake', 'recipes.cmake', 'inventory.cmake', 'generated.cmake',
                'openexr-dependency.cmake', 'openexr-vcpkg-revision.txt']
     if windows:
         configs.extend(('webp-clang-cl.cmake', 'arm64-clang-cl.cmake', 'aligned-arm64-world.cmake'))
