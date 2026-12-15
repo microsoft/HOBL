@@ -21,7 +21,7 @@ class MacFastApi(core.app_scenario.Scenario):
 
     # Set default parameters
     Params.setDefault(module, 'loops', '5')
-    Params.setDefault(module, 'workers', 'auto')
+    Params.setDefault(module, 'workers', '0')
 
 
     def setUp(self):

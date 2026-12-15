@@ -21,7 +21,7 @@ class FastApi(core.app_scenario.Scenario):
 
     # Set default parameters
     Params.setDefault(module, 'loops', '5')
-    Params.setDefault(module, 'workers', 'auto')
+    Params.setDefault(module, 'workers', '0')
     Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive letter (e.g. E:) or 'devdrive' to require the DUT's only fixed, lettered Windows Dev Drive.")
 
 

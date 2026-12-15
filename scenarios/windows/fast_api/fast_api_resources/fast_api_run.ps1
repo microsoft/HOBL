@@ -4,7 +4,7 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [string]$Workers = "auto",
+    [string]$Workers = "0",
     [string]$WorkloadDrive = "",
     [string]$ExpectedVolumeId = "",
     [switch]$RequireDevDrive
