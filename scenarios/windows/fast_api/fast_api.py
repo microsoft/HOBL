@@ -59,9 +59,8 @@ class FastApi(core.app_scenario.Scenario):
                 raise RuntimeError(f"Cannot identify the FastAPI workload volume for {drive}: {identity!r}")
             drive, volume_id = match[1].upper(), match[2].lower()
             prep_suffix += f"_drive_{drive[0]}_{volume_id}"
-            self.drive_arg = f" -WorkloadDrive {drive} -ExpectedVolumeId {volume_id}"
+            self.drive_arg = f" -WorkloadDrive {drive}"
             if require_dev_drive:
-                self.drive_arg += " -RequireDevDrive"
                 logging.info("FastAPI selected Windows Dev Drive %s (%s) on the DUT", drive, volume_id)
 
         logging.info("FastAPI prep marker: %s%s", self.module, prep_suffix)

@@ -5,9 +5,7 @@ param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
     [string]$Workers = "0",
-    [string]$WorkloadDrive = "",
-    [string]$ExpectedVolumeId = "",
-    [switch]$RequireDevDrive
+    [string]$WorkloadDrive = ""
 )
 # Require PowerShell > 7
 $required = [version]"7.0"
@@ -299,7 +297,7 @@ if (-not $WorkloadDrive) {
     }
 }
 
-$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive -ExpectedVolumeId $ExpectedVolumeId -PythonVersion $pythonVersion -RequireDevDrive:$RequireDevDrive
+$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive -PythonVersion $pythonVersion
 if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
 $reprep = "Remove this configuration's FastAPI marker (see hobl.log) from $scriptDrive\hobl_bin\prep_status on the DUT and re-run."
 if (-not (Test-Path -LiteralPath $workload.Checkout -PathType Container)) {

@@ -3,9 +3,7 @@
 
 param(
     [string]$logFile = "",
-    [string]$WorkloadDrive = "",
-    [string]$ExpectedVolumeId = "",
-    [switch]$RequireDevDrive
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -440,7 +438,7 @@ set
 
 Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix version)"
 $layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
-$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; ExpectedVolumeId = $ExpectedVolumeId; PythonVersion = $pythonVersion; RequireDevDrive = $RequireDevDrive }
+$layoutArgs = @{ WorkloadDrive = $WorkloadDrive; PythonVersion = $pythonVersion }
 if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
 checkSetLocation $PSScriptRoot
 

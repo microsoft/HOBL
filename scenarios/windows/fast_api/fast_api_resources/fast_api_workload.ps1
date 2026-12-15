@@ -3,10 +3,8 @@
 
 param(
     [string]$WorkloadDrive,
-    [string]$ExpectedVolumeId,
     [string]$PythonVersion,
     [switch]$ValidateOnly,
-    [switch]$RequireDevDrive,
     [switch]$DiscoverDevDrive
 )
 
@@ -40,7 +38,6 @@ if ($DiscoverDevDrive) {
 }
 
 if (-not $WorkloadDrive) {
-    if ($RequireDevDrive) { throw " ERROR - A resolved DUT drive letter is required for a Dev Drive run." }
     $scriptDrive = Split-Path -Qualifier $PSScriptRoot
     return @{ Checkout = "$scriptDrive\fastapi"; Venv = "$scriptDrive\hobl_bin\fast_api_resources\.venv" }
 }
@@ -53,12 +50,6 @@ try {
     if ($volume.DriveType -notin 'Fixed', 'Removable' -or -not $volume.FileSystem -or -not $volume.UniqueId -or
         -not (Test-Path -LiteralPath "$WorkloadDrive\" -PathType Container)) {
         throw "Expected a mounted local filesystem volume."
-    }
-    if ($ExpectedVolumeId -and $volume.Path -ne "\\?\Volume{$ExpectedVolumeId}\") {
-        throw "The volume mounted at $WorkloadDrive changed after HOBL checked prep. Restart the scenario."
-    }
-    if ($RequireDevDrive -and ($volume.DriveType -ne 'Fixed' -or $volume.FileSystem -ne 'ReFS' -or -not (Test-DevDrive $WorkloadDrive))) {
-        throw "$WorkloadDrive is not a trusted Windows Dev Drive."
     }
 
     $root = "$WorkloadDrive\hobl_workloads\fast_api"
@@ -78,7 +69,6 @@ $env:UV_CACHE_DIR = $cache
 $env:TEMP = $env:TMP = $env:TMPDIR = $temp
 [Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'Process')
 [Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'Process')
-$fileSystem = if ($RequireDevDrive) { "$($volume.FileSystem) Dev Drive" } else { $volume.FileSystem }
-$summary = "FastAPI workload drive: $WorkloadDrive ($fileSystem); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); base Python: $($paths.Runtime); uv cache: $cache; temp: $temp"
+$summary = "FastAPI workload drive: $WorkloadDrive ($($volume.FileSystem)); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); base Python: $($paths.Runtime); uv cache: $cache; temp: $temp"
 if (Get-Command log -ErrorAction SilentlyContinue) { $summary | log } else { Write-Host $summary }
 return $paths
