@@ -2,7 +2,9 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [Parameter(Mandatory)][string]$Commit,
+    [Parameter(Mandatory)][string]$JdkVersion
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -64,18 +66,36 @@ try {
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-$ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\spring_petclinic_env.ps1"
-Enter-PetClinic -Prep
+$arch = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
+    'Arm64' { 'aarch64' }
+    'X64'   { 'x64' }
+    default { throw " ERROR - Unsupported architecture: $_" }
+}
+$env:JAVA_HOME = Join-Path $PSScriptRoot 'jdk'
+$url = "https://aka.ms/download-jdk/microsoft-jdk-$JdkVersion-windows-$arch.zip"
+"-- Installing $url to $env:JAVA_HOME" | log
+New-Item -ItemType Directory -Path $env:JAVA_HOME -Force -ErrorAction Stop | Out-Null
+$zip = New-TemporaryFile -ErrorAction Stop
+try {
+    Invoke-WebRequest -Uri $url -OutFile $zip.FullName -ErrorAction Stop
+    tar.exe -xf $zip.FullName -C $env:JAVA_HOME --strip-components 1
+    check($LASTEXITCODE)
+} finally {
+    Remove-Item -LiteralPath $zip.FullName
+}
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+$env:MAVEN_SKIP_RC = '1'
 
 "-- Configuring Windows Firewall for Java" | log
 $javaExe = "$Env:JAVA_HOME\bin\java.exe"
 if (Test-Path $javaExe) {
     try {
-        $rule = "HOBL Spring PetClinic OpenJDK"
-        Get-NetFirewallRule -DisplayName "$rule (Inbound *)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-        New-NetFirewallRule -DisplayName "$rule (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
-        New-NetFirewallRule -DisplayName "$rule (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
+        # Remove existing Java firewall rules to avoid conflicts
+        Get-NetFirewallRule -DisplayName "*OpenJDK Platform binary*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        
+        # Add firewall rules for Java on both private and public networks
+        New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
+        New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
 
         "Added Windows Firewall rules for Java (TCP and UDP inbound) on private and public networks" | log
     } catch {
@@ -85,19 +105,33 @@ if (Test-Path $javaExe) {
     "Warning: Java executable not found at $javaExe" | log
 }
 
-"-- Setting up Maven local repository" | log
-New-Item -ItemType Directory -Path $env:MAVEN_USER_HOME -Force -ErrorAction Stop | Out-Null
+"-- Checking out Spring PetClinic $Commit" | log
+$repo = "$scriptDrive\spring-petclinic"
+if (Test-Path -LiteralPath "$repo\.git") {
+    git -C $repo fetch origin $Commit
+} else {
+    git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git $repo
+}
+check($LASTEXITCODE)
+git -C $repo checkout --detach $Commit
+check($LASTEXITCODE)
 
+"-- Setting up Maven local repository" | log
+if (Test-Path "$scriptDrive\temp\m2-spring-petclinic") {
+    Remove-Item -Path "$scriptDrive\temp\m2-spring-petclinic" -Recurse -Force
+    "Removed existing Maven repository" | log
+}
+mkdir "$scriptDrive\temp\m2-spring-petclinic"
+"Created fresh Maven repository directory" | log
+
+"-- Verify repo" | log
+Set-Location -LiteralPath $repo -ErrorAction Stop
 "-- Warming Maven cache online" | log
-.\mvnw.cmd "-Dmaven.repo.local=$env:MAVEN_USER_HOME" "-DskipTests" dependency:go-offline
+.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" "-DskipTests" dependency:go-offline
 check($LASTEXITCODE)
 
 "-- Verifying repo online" | log
-$verifyLog = "$scriptDrive\hobl_data\spring_petclinic_maven_verify.log"
-"-- Maven verify output: $verifyLog" | log
-.\mvnw.cmd -V "-Dmaven.repo.local=$env:MAVEN_USER_HOME" clean verify *> $verifyLog
-check($LASTEXITCODE)
-& "$env:JAVA_HOME\bin\java.exe" -cp "$PSScriptRoot\petclinic" VerifyPetClinic $verifyLog "$scriptDrive\hobl_data\spring_petclinic_test_cases.tsv"
+.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" clean verify
 check($LASTEXITCODE)
 
 "-- spring_petclinic prep completed" | log

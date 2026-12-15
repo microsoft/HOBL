@@ -10,6 +10,7 @@ import os
 import core.app_scenario
 from core.parameters import Params
 import time
+from utilities.open_source.petclinic import JDK_VERSION, PETCLINIC_COMMIT
 
 class MacSpringPetClinic(core.app_scenario.Scenario):
 
@@ -29,22 +30,18 @@ class MacSpringPetClinic(core.app_scenario.Scenario):
 
         self.target = f"{self.dut_exec_path}/{self.resources}"
 
-        # The prep marker can outlive the resources it was created for.
-        if self.checkPrepStatus([self.module + self.prep_version]) or (
-            self.prep_status_enable and not self._check_remote_file_exists(
-                f"{self.resources}/petclinic/VerifyPetClinic.class"
-            )
-        ):
+        # Test if already set up
+        if self.checkPrepStatus([self.module + self.prep_version]):
             logging.info("Preparing for first use.")
 
             # Copy over resources to DUT
             logging.info(f"Uploading test files to {self.target}")
             self._upload(f"scenarios\\macos\\{self.module}\\{self.resources}", self.dut_exec_path)
-            self._upload(r"utilities\open_source\petclinic", self.target)
 
             logging.info("Executing prep, this may take 10-15 minutes...")
             try:
-                self._call(["zsh", f'-f "{self.target}/{self.module}_prep.sh"'], fail_on_exception=False, timeout=3600)
+                prep = f'-f "{self.target}/{self.module}_prep.sh" {PETCLINIC_COMMIT} {JDK_VERSION}'
+                self._call(["zsh", prep], fail_on_exception=False)
             finally:
                 self._copy_data_from_remote(self.result_dir)
             self.createPrepStatusControlFile(self.prep_version)

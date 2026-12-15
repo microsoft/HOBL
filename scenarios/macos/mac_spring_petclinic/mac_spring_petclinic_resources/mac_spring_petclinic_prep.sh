@@ -5,6 +5,8 @@
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
 RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
+COMMIT=$1
+JDK_VERSION=$2
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_spring_petclinic_prep.log"
 mkdir -p "$LOG_DIR"
@@ -73,12 +75,40 @@ else
     fi
 fi
 
-. "$RESOURCES/mac_spring_petclinic_env.sh" || exit 1
-enter_petclinic prep || exit 1
+log "-- Checking out Spring PetClinic $COMMIT"
+repo="$BIN_DIR/spring-petclinic"
+if [ -d "$repo/.git" ]; then
+    git -C "$repo" fetch origin "$COMMIT"
+else
+    git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git "$repo"
+fi
+check_status "Fetching Spring PetClinic"
+cd "$repo" || exit 1
+git checkout --detach "$COMMIT"
+check_status "Checking out Spring PetClinic"
+
+case "$(uname -m)" in
+    arm64) arch=aarch64 ;;
+    x86_64) arch=x64 ;;
+    *) log " ERROR - Unsupported architecture: $(uname -m)"; exit 1 ;;
+esac
+url="https://aka.ms/download-jdk/microsoft-jdk-$JDK_VERSION-macos-$arch.tar.gz"
+export JAVA_HOME="$RESOURCES/jdk/Contents/Home"
+log "-- Installing $url to $JAVA_HOME"
+mkdir -p "$RESOURCES/jdk" || exit 1
+# The macOS archive starts with ./jdk-<version>/Contents/Home.
+set -o pipefail
+curl -fsSL "$url" | tar -xzf - -C "$RESOURCES/jdk" --strip-components 2
+check_status "Installing Microsoft OpenJDK"
+export PATH="$JAVA_HOME/bin:$PATH" MAVEN_SKIP_RC=1
 
 log "-- Create local Maven directory"
-mkdir -p "$MAVEN_USER_HOME"
-check_status "Creating Maven directory"
+if [ ! -d "$BIN_DIR/m2-spring-petclinic" ]; then
+    mkdir $BIN_DIR/m2-spring-petclinic
+    check_status "Creating Maven directory"
+else
+    log "✓ Maven directory already exists"
+fi
 
 # Verify mvnw wrapper exists
 if [ ! -f "./mvnw" ]; then
@@ -92,15 +122,12 @@ chmod +x ./mvnw
 check_status "Making mvnw executable"
 
 log "-- Warm Maven cache online"
-./mvnw "-Dmaven.repo.local=$MAVEN_USER_HOME" -DskipTests dependency:go-offline
+./mvnw -Dmaven.repo.local=$BIN_DIR/m2-spring-petclinic -DskipTests dependency:go-offline
 check_status "Maven dependency go-offline"
 
 log "-- Clean and verify build online"
-VERIFY_LOG="$LOG_DIR/mac_spring_petclinic_maven_verify.log"
-./mvnw -V "-Dmaven.repo.local=$MAVEN_USER_HOME" clean verify > "$VERIFY_LOG" 2>&1
-check_status "Maven clean verify (see $VERIFY_LOG)"
-"$JAVA_HOME/bin/java" -cp "$RESOURCES/petclinic" VerifyPetClinic "$VERIFY_LOG" "$LOG_DIR/mac_spring_petclinic_test_cases.tsv"
-check_status "Verifying PetClinic baseline"
+./mvnw -Dmaven.repo.local=$BIN_DIR/m2-spring-petclinic clean verify
+check_status "Maven clean verify"
 
 # Final verification
 log ""
