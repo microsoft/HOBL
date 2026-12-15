@@ -1,7 +1,43 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-param([string]$WorkloadDrive, [string]$ExpectedVolumeId, [string]$PythonVersion, [switch]$ValidateOnly, [switch]$RequireDevDrive)
+param(
+    [string]$WorkloadDrive,
+    [string]$ExpectedVolumeId,
+    [string]$PythonVersion,
+    [switch]$ValidateOnly,
+    [switch]$RequireDevDrive,
+    [switch]$DiscoverDevDrive
+)
+
+function Test-DevDrive {
+    param([string]$Drive)
+    $ErrorActionPreference = 'Continue'
+    $PSNativeCommandUseErrorActionPreference = $false
+    $output = & fsutil.exe devdrv query $Drive 2>&1
+    $exitCode = $LASTEXITCODE
+    $lines = @($output | ForEach-Object { $_.ToString().Trim() })
+    $firstLine = if ($lines.Count -gt 0) { $lines[0] } else { '' }
+    if ($exitCode -ne 0) {
+        throw "fsutil devdrv query $Drive failed (exit $exitCode): $($lines -join ' ')"
+    }
+    switch -Exact ($firstLine) {
+        'This is a trusted developer volume.' { return $true }
+        'This is not a developer volume.' { return $false }
+        'The volume is formatted as a developer volume but is not trusted on this machine.' { return $false }
+        default { throw "Unexpected fsutil devdrv query $Drive output: '$firstLine'" }
+    }
+}
+
+if ($DiscoverDevDrive) {
+    $ErrorActionPreference = 'Stop'
+    Get-Volume | Where-Object {
+        $_.DriveLetter -match '\A[A-Z]\z' -and $_.DriveType -eq 'Fixed' -and $_.FileSystem -eq 'ReFS' -and
+            $_.Path -and (Test-Path -LiteralPath "$($_.DriveLetter):\" -PathType Container) -and
+            (Test-DevDrive "$($_.DriveLetter):")
+    } | Sort-Object DriveLetter | ForEach-Object { "$($_.DriveLetter): $($_.Path)" }
+    return
+}
 
 if (-not $WorkloadDrive) {
     if ($RequireDevDrive) { throw " ERROR - A resolved DUT drive letter is required for a Dev Drive run." }
@@ -21,36 +57,20 @@ try {
     if ($ExpectedVolumeId -and $volume.Path -ne "\\?\Volume{$ExpectedVolumeId}\") {
         throw "The volume mounted at $WorkloadDrive changed after HOBL checked prep. Restart the scenario."
     }
-    if ($RequireDevDrive -and ($volume.DriveType -ne 'Fixed' -or $volume.FileSystem -ne 'ReFS' -or
-        -not (& "$PSScriptRoot\fast_api_dev_drive.ps1" -VolumePath $volume.Path))) {
-        throw "$WorkloadDrive is not a Windows Dev Drive."
+    if ($RequireDevDrive -and ($volume.DriveType -ne 'Fixed' -or $volume.FileSystem -ne 'ReFS' -or -not (Test-DevDrive $WorkloadDrive))) {
+        throw "$WorkloadDrive is not a trusted Windows Dev Drive."
     }
 
-    $parent = "$WorkloadDrive\hobl_workloads"
-    $root = "$parent\fast_api"
+    $root = "$WorkloadDrive\hobl_workloads\fast_api"
     $paths = @{ Checkout = "$root\fastapi"; Venv = "$root\.venv"; Runtime = "$root\python-$PythonVersion" }
-    $cache = "$root\uv-cache"
-    $temp = "$root\tmp"
-    # Check existing ancestors as well: a new directory inherits its parent's volume.
-    foreach ($dir in "$WorkloadDrive\", $parent, $root, $paths.Checkout, $paths.Venv, $paths.Runtime, $cache, $temp) {
-        if (Test-Path -LiteralPath $dir -ErrorAction Stop) {
-            $item = Get-Item -LiteralPath $dir -Force -ErrorAction Stop
-            if (-not $item.PSIsContainer) { throw "Expected a directory: $dir" }
-            $actual = Get-Volume -FilePath $item.FullName -ErrorAction Stop
-            if ($actual.UniqueId -ne $volume.UniqueId) {
-                throw "$dir resolves to a different volume ($($actual.UniqueId)); expected $($volume.UniqueId)."
-            }
-        }
-    }
     if ($ValidateOnly) { return $paths }
 
+    $cache = "$root\uv-cache"
+    $temp = "$root\tmp"
     New-Item -ItemType Directory -Path $cache, $temp -Force -ErrorAction Stop | Out-Null
-    # Existing directories alone don't prove that the DUT account can write here.
-    $probe = Join-Path $temp ([IO.Path]::GetRandomFileName())
-    New-Item -ItemType File -Path $probe -ErrorAction Stop | Remove-Item -ErrorAction Stop
 } catch {
     $message = " ERROR - Cannot use FastAPI workload drive '$WorkloadDrive': $($_.Exception.Message)"
-    $message | log
+    if (Get-Command log -ErrorAction SilentlyContinue) { $message | log }
     throw $message
 }
 
@@ -59,5 +79,6 @@ $env:TEMP = $env:TMP = $env:TMPDIR = $temp
 [Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'Process')
 [Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'Process')
 $fileSystem = if ($RequireDevDrive) { "$($volume.FileSystem) Dev Drive" } else { $volume.FileSystem }
-"FastAPI workload drive: $WorkloadDrive ($fileSystem); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); base Python: $($paths.Runtime); uv cache: $cache; temp: $temp" | log
+$summary = "FastAPI workload drive: $WorkloadDrive ($fileSystem); volume: $($volume.UniqueId); checkout: $($paths.Checkout); venv: $($paths.Venv); base Python: $($paths.Runtime); uv cache: $cache; temp: $temp"
+if (Get-Command log -ErrorAction SilentlyContinue) { $summary | log } else { Write-Host $summary }
 return $paths

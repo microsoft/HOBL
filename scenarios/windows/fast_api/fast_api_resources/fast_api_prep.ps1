@@ -5,10 +5,7 @@ param(
     [string]$logFile = "",
     [string]$WorkloadDrive = "",
     [string]$ExpectedVolumeId = "",
-    [switch]$RequireDevDrive,
-    # The host names the receipt; only accept a safe Windows basename here.
-    [ValidatePattern('\A(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\.)[a-zA-Z0-9_-]{1,249}\.ready\z')]
-    [string]$PrepReceipt
+    [switch]$RequireDevDrive
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -886,16 +883,25 @@ if (-not (Test-Path $pyenvPython)) {
 "Base pyenv python: $pyenvPython" | log
 $basePython = $pyenvPython
 if ($WorkloadDrive) {
-    $runtimeTool = Join-Path $PSScriptRoot 'fast_api_runtime.py'
-    & $pyenvPython -I -S -B $runtimeTool stage $workload.Runtime $pythonVersion 2>&1 | log
-    check($LASTEXITCODE)
-    $basePython = Join-Path $workload.Runtime 'python.exe'
-} else {
-    $currentPythonVersion = & $basePython --version
-    if ($currentPythonVersion -ne "Python $($pythonVersion -replace '-arm$', '')") {
-        " ERROR - Wrong pyenv Python version: $currentPythonVersion (expected $pythonVersion)." | log
+    $sourceDir = Split-Path -Parent $pyenvPython
+    $runtimeDir = $workload.Runtime
+    if (Test-Path -LiteralPath $runtimeDir) {
+        "Removing existing private Python to ensure clean rebuild: $runtimeDir" | log
+        Remove-Item -LiteralPath $runtimeDir -Recurse -Force -ErrorAction Stop
+    }
+    "Staging private Python from $sourceDir to $runtimeDir" | log
+    $robocopyOut = & robocopy.exe $sourceDir $runtimeDir /E /XD "$sourceDir\Scripts" "$sourceDir\Lib\site-packages" __pycache__ /R:3 /W:1 /NFL /NDL /NJH /NJS /NP 2>&1
+    if ($LASTEXITCODE -ge 8) {
+        $robocopyOut | log
+        " ERROR - Failed to stage private Python runtime (robocopy exit code: $LASTEXITCODE)" | log
         Exit 1
     }
+    $basePython = Join-Path $runtimeDir 'python.exe'
+}
+$currentPythonVersion = & $basePython --version 2>&1
+if ($LASTEXITCODE -ne 0 -or $currentPythonVersion -ne "Python $($pythonVersion -replace '-arm$', '')") {
+    " ERROR - Wrong Python version: $currentPythonVersion (expected $pythonVersion)." | log
+    Exit 1
 }
 
 if (Test-Path -LiteralPath $venvDir) {
@@ -916,7 +922,7 @@ if (-not (Test-Path $venvPython)) {
 if ($WorkloadDrive) {
     $env:VIRTUAL_ENV = $venvDir
     $env:PATH = "$venvDir\Scripts;$($workload.Runtime);$env:PATH"
-    & $venvPython -I -B $runtimeTool verify $workload.Runtime $pythonVersion --venv $venvDir 2>&1 | log
+    & $venvPython -I -B -c "import pathlib, sys; assert pathlib.Path(sys.base_prefix).resolve() == pathlib.Path(sys.argv[1]).resolve(), sys.base_prefix; print('FastAPI base_prefix:', sys.base_prefix)" $workload.Runtime 2>&1 | log
     check($LASTEXITCODE)
 }
 
@@ -944,9 +950,6 @@ check($lastexitcode)
 & $venvPip install --index-url $pypiIndexUrl --no-deps --editable .
 check($lastexitcode)
 
-if ($PrepReceipt) {
-    New-Item -ItemType File -Path (Join-Path $venvDir $PrepReceipt) -ErrorAction Stop | Out-Null
-}
 "-- FastAPI prep completed ($logSuffix version)" | log
 "Python version: $pythonVersion installed successfully" | log
 Exit 0

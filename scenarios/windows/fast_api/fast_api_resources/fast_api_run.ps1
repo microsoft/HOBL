@@ -329,7 +329,7 @@ if (-not (Test-Path -LiteralPath $venvUv -PathType Leaf)) {
 if ($WorkloadDrive) {
     $env:VIRTUAL_ENV = $workload.Venv
     $env:PATH = "$($workload.Venv)\Scripts;$($workload.Runtime);$env:PATH"
-    & $venvPython -I -B "$PSScriptRoot\fast_api_runtime.py" verify $workload.Runtime $pythonVersion --venv $workload.Venv 2>&1 | log
+    & $venvPython -I -B -c "import pathlib, sys; assert pathlib.Path(sys.base_prefix).resolve() == pathlib.Path(sys.argv[1]).resolve(), sys.base_prefix; print('FastAPI base_prefix:', sys.base_prefix)" $workload.Runtime 2>&1 | log
     if ($LASTEXITCODE -ne 0) {
         " ERROR - Python is not using the prepared workload runtime. $reprep" | log
         Exit 1
