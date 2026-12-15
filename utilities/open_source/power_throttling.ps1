@@ -52,7 +52,7 @@ function Get-ConfiguredThrottlingPaths([object[]]$ListOutput) {
             if ($p) { [void]$existing.Add($p) }
         }
     }
-    return $existing
+    return ,$existing
 }
 
 function Resolve-AppList([string]$RawApps) {
@@ -145,7 +145,7 @@ function Discover-Executables([string[]]$AppNames) {
     }
 
     # 4. Visual Studio / BuildTools compilers via vswhere.exe
-    $vsApps = @('cl.exe', 'link.exe', 'MSBuild.exe', 'cmake.exe', 'ninja.exe', 'clang.exe', 'clang++.exe') | Where-Object { $appSet.Contains($_) }
+    $vsApps = @(@('cl.exe', 'link.exe', 'MSBuild.exe', 'cmake.exe', 'ninja.exe', 'clang.exe', 'clang++.exe') | Where-Object { $appSet.Contains($_) })
     if ($vsApps.Count -gt 0) {
         $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
         if ([System.IO.File]::Exists($vswhere)) {
@@ -221,8 +221,8 @@ if ($Action -eq 'Apply') {
 
     if (-not $NoAutoDiscover) {
         $appList = Resolve-AppList $Apps
-        foreach ($exe in (Discover-Executables $appList)) {
-            [void]$targets.Add($exe)
+        foreach ($exe in @(Discover-Executables $appList)) {
+            if ($exe) { [void]$targets.Add($exe) }
         }
     }
 
