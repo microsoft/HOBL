@@ -83,6 +83,12 @@ COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
 log "-- Cloning repo"
 if [ -d "$BIN_DIR/spring-petclinic/.git" ]; then
     log "✓ Spring Petclinic repo already exists"
+    changes=$(git -C "$BIN_DIR/spring-petclinic" status --porcelain --untracked-files=normal)
+    check_status "Git status"
+    if [ -n "$changes" ]; then
+        log " ERROR - Local changes in $BIN_DIR/spring-petclinic. Use a clean checkout and re-run prep."
+        exit 1
+    fi
     git -C "$BIN_DIR/spring-petclinic" fetch origin "$COMMIT"
     check_status "Git fetch"
 else
