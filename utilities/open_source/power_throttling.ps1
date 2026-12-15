@@ -71,8 +71,12 @@ function Add-CandidateExe([System.Collections.Generic.HashSet[string]]$Set, [str
     if (-not $Candidate) { return }
     $p = $Candidate.Trim().Trim('"')
     if (-not $p -or -not ($p.EndsWith('.exe', [System.StringComparison]::OrdinalIgnoreCase))) { return }
+    # Skip Windows Store App Execution Aliases (zero-byte reparse points rejected by powercfg)
+    if ($p -match '\\Microsoft\\WindowsApps\\') { return }
     if ([System.IO.File]::Exists($p)) {
         try {
+            $item = [System.IO.FileInfo]::new($p)
+            if ($item.Length -eq 0 -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return }
             $resolved = (Resolve-Path -LiteralPath $p -ErrorAction Stop).ProviderPath
             [void]$Set.Add($resolved)
         } catch {
@@ -205,16 +209,18 @@ if ($Action -eq 'Apply') {
     $beforeRes.Output | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'before.txt')
     $alreadyConfigured = Get-ConfiguredThrottlingPaths $beforeRes.Output
 
+    $explicitTargets = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     $targets = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 
     if ($Paths.Trim()) {
         foreach ($rawPath in ($Paths -split ';')) {
             $p = $rawPath.Trim().Trim('"')
             if (-not $p) { continue }
-            if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
+            if (-not ([System.IO.File]::Exists($p))) {
                 Write-Host " ERROR - Explicit power_throttling path not found: $p"
                 exit 1
             }
+            Add-CandidateExe $explicitTargets $p
             Add-CandidateExe $targets $p
         }
     }
@@ -235,20 +241,29 @@ if ($Action -eq 'Apply') {
     }
     $saved | ConvertTo-Json -Depth 3 | Set-Content -Encoding utf8 -LiteralPath $stateFile
 
-    $appliedCount = 0
+    $appliedPaths = New-Object 'System.Collections.Generic.List[string]'
+    $skippedCount = 0
     foreach ($exe in $toModify) {
         $res = Invoke-PowerCfg @('/powerthrottling', 'disable', '/path', $exe)
         if ($res.ExitCode -ne 0) {
-            Write-Host " ERROR - powercfg /powerthrottling disable failed (exit=$($res.ExitCode)) for: $exe"
-            exit 1
+            if ($explicitTargets.Contains($exe)) {
+                Write-Host " ERROR - powercfg /powerthrottling disable failed (exit=$($res.ExitCode)) for explicit path: $exe"
+                exit 1
+            }
+            $skippedCount++
+            Write-Host "POWER_THROTTLING SKIPPED (exit=$($res.ExitCode)): $exe"
+            continue
         }
-        $appliedCount++
+        [void]$appliedPaths.Add($exe)
         Write-Host "POWER_THROTTLING DISABLED: $exe"
     }
 
+    # Update saved state to the exact set of successfully applied paths
+    @{ disabledPaths = @($appliedPaths) } | ConvertTo-Json -Depth 3 | Set-Content -Encoding utf8 -LiteralPath $stateFile
+
     $afterRes = Invoke-PowerCfg @('/powerthrottling', 'list')
     $afterRes.Output | Set-Content -Encoding utf8 -LiteralPath (Join-Path $dataDir 'after.txt')
-    Write-Host "POWER_THROTTLING FINAL: applied=$appliedCount"
+    Write-Host "POWER_THROTTLING FINAL: applied=$($appliedPaths.Count) skipped=$skippedCount"
 } elseif ($Action -eq 'Restore') {
     if (-not (Test-Path -LiteralPath $stateFile)) {
         Write-Host "No saved power_throttling state to restore."
