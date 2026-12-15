@@ -9,7 +9,7 @@ Maven developer inner-loop benchmark.
 ## What HOBL sets up (from `spring_petclinic_resources/spring_petclinic_prep.ps1`)
 
 - winget: Git
-- Microsoft Build of OpenJDK 25.0.0 (`25+36-LTS`) in the scenario resources
+- Microsoft Build of OpenJDK 25.0.5.1-1 (`25.0.5.1+2-LTS`) in the scenario resources
 - Clones `spring-projects/spring-petclinic` @ commit
   `1a87d2987d2cb7bd4247859db286b068cad1c40c` to `<drive>\spring-petclinic`
 - Pre-populates a local Maven cache so builds run fully offline
