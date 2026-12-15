@@ -12,6 +12,25 @@ Maven developer inner-loop benchmark.
   `6feeae0f13e0e258eedc99832416b42bb13779b1` to `<drive>\spring-petclinic`
 - Pre-populates a local Maven cache so builds run fully offline
 
+## Select a workload volume on Windows (optional)
+
+By default, HOBL runs PetClinic on the original HOBL drive (`<drive>\spring-petclinic`
+and `<drive>\temp\m2-spring-petclinic`). To isolate the workload on another local
+fixed volume (for example, a ReFS volume at `E:`), set:
+
+- `spring_petclinic:workspace_drive=E` (or `E:`): stages the JDK, checkout,
+  `target`, Maven wrapper and dependency cache, user home, and temp under
+  `E:\hobl-petclinic-volume`. The selected drive must be a ready local fixed
+  volume; there is no fallback, creation, or formatting.
+- `spring_petclinic:workspace_filesystem=ReFS` (optional; `NTFS` is also
+  supported, requires `workspace_drive`): enforces the expected filesystem type
+  on the selected volume.
+
+Prep is keyed by drive letter and volume GUID, and reuse also requires a
+completion receipt on the workload volume. Replacing a volume at the same
+letter triggers prep again. HOBL logs and results remain on the original HOBL
+drive. macOS does not take these parameters.
+
 ## Run it standalone (Windows)
 
 ```powershell
