@@ -110,12 +110,6 @@ $commit = "1a87d2987d2cb7bd4247859db286b068cad1c40c"
 "-- Checking out Spring PetClinic $commit" | log
 $repo = "$scriptDrive\spring-petclinic"
 if (Test-Path -LiteralPath "$repo\.git") {
-    $changes = git -C $repo status --porcelain --untracked-files=normal
-    check($LASTEXITCODE)
-    if ($changes) {
-        " ERROR - Local changes in $repo. Use a clean checkout and re-run prep." | log
-        Exit 1
-    }
     git -C $repo fetch origin $commit
 } else {
     git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git $repo
