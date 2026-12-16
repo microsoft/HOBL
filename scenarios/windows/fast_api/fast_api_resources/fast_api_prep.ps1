@@ -120,8 +120,8 @@ function checkGitClone {
 
 function checkSetLocation {
     param($path)
-    if (Test-Path -LiteralPath $path -PathType Container) {
-        Set-Location -LiteralPath $path -ErrorAction Stop
+    if (Test-Path $path) {
+        Set-Location $path
         "Changed directory to: $path" | log
     } else {
         " ERROR - Directory does not exist: $path" | log
@@ -440,7 +440,6 @@ Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix v
 $layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
 $layoutArgs = @{ WorkloadDrive = $WorkloadDrive; PythonVersion = $pythonVersion }
 if (-not (& $layoutScript @layoutArgs -ValidateOnly)) { throw " ERROR - Could not validate FastAPI workload paths." }
-checkSetLocation $PSScriptRoot
 
 "Detected architecture: $arch (Processor: $processorArch)" | log
 "Using Visual Studio $vsProduct for $logSuffix" | log
@@ -548,16 +547,15 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 
 "-- Installing python environment" | log
 "Installing pyenv-win for Python version management..." | log
-$pyenvInstaller = Join-Path $env:TEMP ("hobl-pyenv-{0}.ps1" -f [guid]::NewGuid())
 try {
-    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pyenv-win/pyenv-win/master/pyenv-win/install-pyenv-win.ps1" -OutFile $pyenvInstaller -ErrorAction Stop
+    $pyenvInstaller = Join-Path $env:TEMP "install-pyenv-win.ps1"
+    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pyenv-win/pyenv-win/master/pyenv-win/install-pyenv-win.ps1" -OutFile $pyenvInstaller
     & $pyenvInstaller
+    Remove-Item $pyenvInstaller -ErrorAction SilentlyContinue
     "pyenv-win installation completed" | log
 } catch {
     " ERROR - Failed to install pyenv-win: $($_.Exception.Message)" | log
     Exit 1
-} finally {
-    if (Test-Path -LiteralPath $pyenvInstaller) { Remove-Item -LiteralPath $pyenvInstaller -ErrorAction Stop }
 }
 
 $pyenvPaths = @(
@@ -902,9 +900,9 @@ if ($LASTEXITCODE -ne 0 -or $currentPythonVersion -ne "Python $($pythonVersion -
     Exit 1
 }
 
-if (Test-Path -LiteralPath $venvDir) {
+if (Test-Path $venvDir) {
     "Removing existing venv to ensure clean rebuild: $venvDir" | log
-    Remove-Item -LiteralPath $venvDir -Recurse -Force -ErrorAction Stop
+    Remove-Item -Recurse -Force $venvDir
 }
 "Creating venv at: $venvDir" | log
 & $basePython -m venv $venvDir
