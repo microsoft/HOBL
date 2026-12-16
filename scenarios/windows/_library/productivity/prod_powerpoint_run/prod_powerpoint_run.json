@@ -290,8 +290,8 @@
     {
         "capture_id": "VJFYE6",
         "children": [],
-        "delay": "1",
-        "description": "",
+        "delay": "2",
+        "description": "Info",
         "enabled": true,
         "exception_on": "No match",
         "file_name": [

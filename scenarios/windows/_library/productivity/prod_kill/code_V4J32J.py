@@ -12,6 +12,6 @@ def run(scenario):
 
     try:
         logging.debug("Killing olk.exe Excel.exe Powerpnt.exe Winword.exe OneNnote.exe")
-        scenario._kill("olk.exe Excel.exe Powerpnt.exe Winword.exe OneNote.exe")
+        scenario._kill("olk.exe Outlook.exe Excel.exe Powerpnt.exe Winword.exe OneNote.exe")
     except:
         pass

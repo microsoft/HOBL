@@ -10,22 +10,48 @@
         "type": "Information"
     },
     {
-        "children": [],
-        "delay": "0",
+        "children": [
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1YJ789U",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_outlook_new_open",
+                "type": "Include"
+            }
+        ],
         "description": "",
-        "enabled": false,
-        "id": "UTHJCA",
-        "include_path": "scenarios\\windows\\_library\\productivity\\prod_outlook_open",
-        "type": "Include"
+        "enabled": true,
+        "eval_method": "==",
+        "id": "20KPEW7",
+        "left_term": "[productivity:new_outlook]",
+        "right_term": "1",
+        "type": "If"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "UTHJCA",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_outlook_open",
+                "type": "Include"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "id": "20KPFLN",
+        "type": "Else"
     },
     {
         "children": [],
-        "delay": "0",
         "description": "",
         "enabled": true,
-        "id": "1YJ789U",
-        "include_path": "scenarios\\windows\\_library\\productivity\\prod_outlook_new_open",
-        "type": "Include"
+        "id": "20KPEW8",
+        "type": "End If"
     },
     {
         "children": [],
