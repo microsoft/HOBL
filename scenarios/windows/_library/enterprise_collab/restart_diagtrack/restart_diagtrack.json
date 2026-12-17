@@ -12,7 +12,7 @@
     {
         "children": [],
         "command": "cmd /c net stop DiagTrack && net start DiagTrack",
-        "delay": "2",
+        "delay": "8",
         "description": "restart diagtrack",
         "enabled": true,
         "id": "1HX82MY",

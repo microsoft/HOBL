@@ -31,3 +31,4 @@ def run(scenario):
                     f'"{os.path.join(doc_dest, "FamilyBudget.xlsx")}"'],
         expected_exit_code="0", fail_on_exception=True,
     )
+    scenario._sleep_to_now()

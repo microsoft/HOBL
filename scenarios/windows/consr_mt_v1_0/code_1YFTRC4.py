@@ -54,3 +54,6 @@ if ((Test-Path -LiteralPath $scriptDirectory) -and -not (Get-ChildItem -LiteralP
     Remove-Item -LiteralPath $scriptDirectory -Force
 }}
 """)
+    # Cleanup also runs before setup and on failure. Only resync the teardown timeline.
+    if scenario.run_action_phase == "teardown":
+        scenario._sleep_to_now()
