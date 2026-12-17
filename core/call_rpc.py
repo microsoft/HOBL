@@ -252,11 +252,11 @@ def plugin_screenshot(host, port, dll_id, x=0.0, y=0.0, w=1.0, h=1.0, screenInde
         return ""
 
 
-def plugin_continuous_screenshot(host, port, dll_id, x=0, y=0, w=10, h=10, outputDir="", screenIndex=0, time_ms=1000, framerate=60):
+def plugin_continuous_screenshot(host, port, dll_id, x=0, y=0, w=10, h=10, outputDir="", screenIndex=0, time_ms=1000, framerate=60, video=False):
     # Store details in dictionary
     payload = {
         "method":"PluginCallMethod",
-        "params": [dll_id, "ContinuousScreenshot", x, y, w, h, outputDir, screenIndex, time_ms, framerate],
+        "params": [dll_id, "ContinuousScreenshot", x, y, w, h, outputDir, screenIndex, time_ms, framerate, video],
         "jsonrpc": "2.0",
         "id": "1",
     }
