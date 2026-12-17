@@ -247,12 +247,12 @@ Local camera and mic are on, other 9 participants are bots sending video and aud
 
 ## msa_prep
 
-Generate a six-digit TOTP using SHA-1 and a 30-second interval.
+Scenario to prepare a Microsoft account (MSA) on a Windows device.
 
 
 <u>Parameters:</u>
 
-`local_admin_password` -  **Default:** `Toast` 
+`local_admin_password` -  **Default:** `` 
 
 ## net_prep_wifi
 
