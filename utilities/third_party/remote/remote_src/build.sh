@@ -2,7 +2,7 @@
 
 usage() {
     echo "Usage: $0 -a <arch> [-c]"
-    echo "  -a: Target architecture. Supported values: x64, ARM64, macos (default: x64)"
+    echo "  -a: Target architecture. Supported values: x64, ARM64, macos, linux (default: x64)"
     echo "  -c: Clean build directory before starting"
     exit 1
 }
@@ -24,7 +24,7 @@ while getopts "a:c" opt; do
     esac
 done
 
-if [ "$ARCH" != "x64" ] && [ "$ARCH" != "ARM64" ] && [ "$ARCH" != "macos" ]; then
+if [ "$ARCH" != "x64" ] && [ "$ARCH" != "ARM64" ] && [ "$ARCH" != "macos" ] && [ "$ARCH" != "linux" ]; then
     echo "Error: Unsupported architecture: $ARCH"
     usage
 fi
@@ -59,6 +59,19 @@ if [ "$ARCH" == "macos" ]; then
 
     cmake --build . --config Release
     cmake --install . --config Release
+
+    cd ..
+    exit
+fi
+
+if [[ "$ARCH" == "linux" ]]; then
+    if [ "$CLEAN_BUILD" -eq 1 ]; then
+        cmake .. \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF
+    fi
+
+    cmake --build . --config Release
 
     cd ..
     exit

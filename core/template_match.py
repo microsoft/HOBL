@@ -7,7 +7,7 @@ Template matching helpers.
 This module contains the pure image-matching logic used to locate a recorded template image
 within a screenshot.  It is deliberately free of any DUT, RPC, or Params dependencies so that
 it can be used both by the live Scenario class (see core/app_scenario.py) and by offline tools
-that only have image data to work with (e.g. utilities/open_source/perf_process.py).
+that only have image data to work with.
 
 The Scenario class keeps thin wrappers (_get_point_by_template / _check_by_template) that build
 a TemplateMatcher from its runtime configuration and delegate here.
