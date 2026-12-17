@@ -57,6 +57,16 @@ namespace InputInject
         public int VirtualScreenHeight { get; private set; }
         Application _app;
 
+        // Trace capture (see README.md). Clips stay in memory until WriteCapturesToDisk is called.
+        private const int CaptureQueueDepth = 3;
+        private const int CaptureStartTimeoutMs = 5000;
+        private const int CaptureStopTimeoutMs = 2000;
+        private const int MinCaptureFps = 120;
+
+        public List<PerfClip> PerfClips { get; private set; } = new();
+        private MacTrace? _activeTrace;     // Started before its action; takes the action's input stamps
+        private MacTrace? _finishingTrace;  // Recording the rest of its window after its action returned
+
         public Interop(Application app)
         {
             // NSApplication.Init();
@@ -153,28 +163,456 @@ namespace InputInject
             }
         }
 
-        public int ContinuousScreenshot(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir, Int64 screenIndex = 0, Int64 time_ms = 10000, Int64 framerate = 60)
+        /// <summary>
+        /// A running trace: its timeline, the native capture session, and the buffers the native sample handler
+        /// writes into (see macos/hsc_region.h). The change buffer and its records are allocated outside the GC heap,
+        /// so macOS only backs the pages that are written. They are copied into the timeline when recording ends.
+        /// </summary>
+        private sealed unsafe class MacTrace : IDisposable
         {
-            // Not implemented for MacOS
-            return 0;
+            private GCHandle _referenceHandle;
+            private GCHandle _baselineHandle;
+            private GCHandle _eventsHandle;
+            private int* _changes;
+            private HscDelta* _deltas;
+            private readonly long _changesCapacity;
+            private readonly int _deltasCapacity;
+
+            public MacTrace(CaptureTimeline timeline, MacCaptureSessionHandle session)
+            {
+                Timeline = timeline;
+                Session = session;
+                NativeEvents = new HscEvent[timeline.MaxEvents];
+                try
+                {
+                    _eventsHandle = GCHandle.Alloc(NativeEvents, GCHandleType.Pinned);
+                    _referenceHandle = GCHandle.Alloc(timeline.Reference, GCHandleType.Pinned);
+                    if (timeline.Baseline != null)
+                    {
+                        _baselineHandle = GCHandle.Alloc(timeline.Baseline, GCHandleType.Pinned);
+                    }
+                    if (timeline.Deltas != null)
+                    {
+                        _changesCapacity = timeline.Deltas.CapPixels;
+                        _deltasCapacity = (int)Math.Min((long)timeline.MaxEvents * MacScreenCapture.DeltasPerEvent, int.MaxValue);
+                        _changes = (int*)NativeMemory.Alloc((nuint)_changesCapacity, sizeof(int));
+                        _deltas = (HscDelta*)NativeMemory.Alloc((nuint)_deltasCapacity, (nuint)sizeof(HscDelta));
+                    }
+                }
+                catch
+                {
+                    FreeBuffers();
+                    throw;
+                }
+            }
+
+            public CaptureTimeline Timeline { get; }
+            public MacCaptureSessionHandle Session { get; }
+            public HscEvent[] NativeEvents { get; }
+            public Thread? Finisher { get; set; } // Waits for the end of the window, then keeps the clip
+            public PerfClip? Clip; // Set by the finisher
+
+            public HscBuffers Buffers => new HscBuffers
+            {
+                Mode = MacScreenCapture.ToNativeMode(Timeline.Mode),
+                Width = Timeline.Width,
+                Height = Timeline.Height,
+                Reference = _referenceHandle.AddrOfPinnedObject(),
+                Baseline = _baselineHandle.IsAllocated ? _baselineHandle.AddrOfPinnedObject() : IntPtr.Zero,
+                Changes = (IntPtr)_changes,
+                ChangesCapacity = _changesCapacity,
+                Deltas = (IntPtr)_deltas,
+                DeltasCapacity = _deltasCapacity,
+                EventsCapacity = NativeEvents.Length,
+                Events = _eventsHandle.AddrOfPinnedObject()
+            };
+
+            /// <summary>Copies what the sample handler recorded into the timeline. Call once hsc_end has returned.</summary>
+            public void Import(in HscResult result)
+            {
+                MacScreenCapture.ImportRecording(Timeline, result, NativeEvents, _deltas, _changes);
+            }
+
+            public void Dispose()
+            {
+                // Destroying the session stops the stream and detaches the buffers, so they must be
+                // released before they are unpinned and freed.
+                Session.Dispose();
+                FreeBuffers();
+            }
+
+            private void FreeBuffers()
+            {
+                if (_referenceHandle.IsAllocated)
+                {
+                    _referenceHandle.Free();
+                }
+                if (_baselineHandle.IsAllocated)
+                {
+                    _baselineHandle.Free();
+                }
+                if (_eventsHandle.IsAllocated)
+                {
+                    _eventsHandle.Free();
+                }
+                NativeMemory.Free(_changes);
+                _changes = null;
+                NativeMemory.Free(_deltas);
+                _deltas = null;
+            }
+        }
+
+        /// <summary>
+        /// Starts a trace before the action is injected and blocks until the baseline frame has arrived. A trace that is
+        /// still recording ends first. FinishContinuousCapture or ContinuousScreenshot finishes the new one. Throws if
+        /// the capture can't be started.
+        /// </summary>
+        public void BeginContinuousCapture(Int64 x, Int64 y, Int64 w, Int64 h, Int64 screenIndex, Int64 framerate, Int64 actionBudgetMs, Int64 time_ms, bool video = false)
+        {
+            TraceMode mode = video ? TraceMode.Video : TraceMode.Events;
+            AbortContinuousCapture();
+            EndFinishingTrace();
+            MacTrace trace = StartTrace(x, y, w, h, screenIndex, framerate, actionBudgetMs + time_ms, prestarted: true, mode);
+            Volatile.Write(ref _activeTrace, trace);
+        }
+
+        /// <summary>
+        /// Lets the pre-started trace record the rest of its window in the background and returns at once, so a traced
+        /// action takes as long as an untraced one. The window ends time_ms after the action's last input, even while
+        /// later actions run, or earlier when the next trace starts or StopCapture is called. The clip is then kept for
+        /// WriteCapturesToDisk. Without a pre-started trace (the pre-start failed), the capture starts now and now is
+        /// time zero.
+        /// </summary>
+        public void FinishContinuousCapture(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir, Int64 screenIndex, Int64 time_ms, Int64 framerate, bool video)
+        {
+            StartFinisher(TakeActiveTrace(x, y, w, h, screenIndex, time_ms, framerate, video), outputDir, time_ms, framerate);
+        }
+
+        /// <summary>
+        /// Records until time_ms after the pre-started trace's last input (or until StopCapture), then keeps the clip
+        /// for WriteCapturesToDisk. Without a pre-started trace (direct RPC call), the capture starts now, with a video if
+        /// video is true, and now is time zero. Returns the number of unique frames including the baseline: 1 + the changed
+        /// events.
+        /// </summary>
+        public int ContinuousScreenshot(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir, Int64 screenIndex = 0, Int64 time_ms = 10000, Int64 framerate = 60, bool video = false)
+        {
+            MacTrace trace = TakeActiveTrace(x, y, w, h, screenIndex, time_ms, framerate, video);
+            StartFinisher(trace, outputDir, time_ms, framerate).Join();
+            return trace.Clip?.UniqueFrames ?? 0;
+        }
+
+        // The pre-started trace, or a capture started now (time zero) if there is none.
+        private MacTrace TakeActiveTrace(Int64 x, Int64 y, Int64 w, Int64 h, Int64 screenIndex, Int64 time_ms, Int64 framerate, bool video)
+        {
+            MacTrace? trace = Interlocked.Exchange(ref _activeTrace, null);
+            if (trace == null)
+            {
+                TraceMode mode = video ? TraceMode.Video : TraceMode.Events;
+                EndFinishingTrace();
+                trace = StartTrace(x, y, w, h, screenIndex, framerate, time_ms, prestarted: false, mode);
+                trace.Timeline.MarkInput("CaptureStart", (long)MacScreenCapture.hsc_mark_input(trace.Session));
+            }
+            return trace;
+        }
+
+        // Hands the trace to a background thread that waits for the end of its window while later actions run. From now
+        // on the trace takes no input stamps.
+        private Thread StartFinisher(MacTrace trace, string outputDir, Int64 time_ms, Int64 framerate)
+        {
+            CaptureTimeline timeline = trace.Timeline;
+            long endTicks = (timeline.HasOrigin ? timeline.LastInputTicks : (long)MacScreenCapture.hsc_now_ns()) + timeline.MsToTicks(time_ms);
+            trace.Finisher = new Thread(() => RunFinisher(trace, outputDir, endTicks, (int)framerate))
+            {
+                IsBackground = true,
+                Name = "InputInject trace finish"
+            };
+            Volatile.Write(ref _finishingTrace, trace); // Before Start, so the finisher's own clear can't be overwritten
+            trace.Finisher.Start();
+            return trace.Finisher;
+        }
+
+        // An exception on the finisher thread would end the host process, so it is logged instead.
+        private void RunFinisher(MacTrace trace, string outputDir, long endTicks, int framerate)
+        {
+            try
+            {
+                trace.Clip = FinishTrace(trace, outputDir, endTicks, framerate);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($" ERROR - Trace {outputDir} could not be finished: {ex.Message}");
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _finishingTrace, null, trace);
+            }
+        }
+
+        /// <summary>
+        /// Ends a trace that is still recording after its action, now, and waits until its clip is kept.
+        /// </summary>
+        private void EndFinishingTrace()
+        {
+            MacTrace? trace = Volatile.Read(ref _finishingTrace);
+            if (trace != null)
+            {
+                trace.Timeline.RequestStop((long)MacScreenCapture.hsc_now_ns());
+                trace.Finisher?.Join();
+            }
+        }
+
+        // Waits for the end of the trace's window, stops the capture and keeps the clip.
+        private PerfClip FinishTrace(MacTrace trace, string outputDir, long endTicks, int framerate)
+        {
+            using (trace)
+            {
+                CaptureTimeline timeline = trace.Timeline;
+                long windowEnd = timeline.WaitForWindowEnd(endTicks, () => (long)MacScreenCapture.hsc_now_ns());
+                if (windowEnd < endTicks)
+                {
+                    Console.WriteLine($"Trace {outputDir} ended {timeline.TicksToMs(endTicks - windowEnd):F0} ms early, when the next trace started or the capture was stopped or cleared.");
+                }
+
+                int count = MacScreenCapture.hsc_end(trace.Session, CaptureStopTimeoutMs, out HscResult result);
+                MacScreenCapture.Check(count, "Stopping the capture stream");
+                string streamError = MacScreenCapture.LastError();
+                if (streamError.Length > 0)
+                {
+                    Console.WriteLine($" ERROR - Trace {outputDir}: {streamError}");
+                }
+
+                using (System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess())
+                {
+                    timeline.PrivateBytesAtEnd = process.PrivateMemorySize64;
+                }
+                trace.Import(result);
+                PerfClip clip = timeline.BuildClip(outputDir, framerate, windowEnd);
+                lock (PerfClips)
+                {
+                    PerfClips.Add(clip);
+                }
+
+                Console.WriteLine($"Trace {outputDir} ({clip.Mode.ToName()}): {clip.Events.Length} events, {clip.ChangedEvents} changed, {clip.NumFrames} video frames, prestarted={clip.Prestarted}, baseline age {clip.BaselineAgeMs:F1} ms, audit {clip.AuditFrames} frames / {clip.AuditMismatchPixels} mismatched pixels, private bytes {clip.PrivateBytesAtEnd / (1024.0 * 1024.0):F1} MB.");
+                if (clip.Overflow)
+                {
+                    Console.WriteLine($" ERROR - Trace {outputDir} ran out of event slots; later events were dropped.");
+                }
+                if (clip.VideoOverflow)
+                {
+                    Console.WriteLine($"Trace {outputDir}: the change buffer ran out of room, so the video stops after {clip.NumFrames} frames. Events were still recorded.");
+                }
+                if (clip.AuditMismatchPixels > 0)
+                {
+                    Console.WriteLine($" ERROR - Trace {outputDir}: the audit found {clip.AuditMismatchPixels} changed pixels outside the dirty rectangles.");
+                }
+                return clip;
+            }
+        }
+
+        /// <summary>
+        /// Stops a pre-started trace without keeping a clip, for example because the action failed.
+        /// </summary>
+        public void AbortContinuousCapture()
+        {
+            MacTrace? trace = Interlocked.Exchange(ref _activeTrace, null);
+            trace?.Dispose();
+        }
+
+        /// <summary>
+        /// Stamps an injected input event while a traced action runs. Call immediately before the event is
+        /// posted. The first stamp becomes time zero. Input sent after the action has returned isn't stamped and doesn't
+        /// end the trace's window, so the window can span the actions that follow.
+        /// </summary>
+        private void MarkInput(string name)
+        {
+            MacTrace? trace = Volatile.Read(ref _activeTrace);
+            if (trace == null)
+            {
+                return;
+            }
+
+            try
+            {
+                trace.Timeline.MarkInput(name, (long)MacScreenCapture.hsc_mark_input(trace.Session));
+            }
+            catch (ObjectDisposedException)
+            {
+                // The trace was aborted on another thread, so there's nothing left to stamp.
+            }
+        }
+
+        /// <summary>
+        /// How long MouseWheel(amount) takes to post all of its scroll steps, so a trace can cover them.
+        /// </summary>
+        public Int64 EstimateScrollMs(Int64 amount)
+        {
+            double speed = (int)amount / 20; // Same integer division as MouseWheel
+            int steps = 0;
+            while (Math.Abs(speed) > 1.0)
+            {
+                speed *= 0.95;
+                steps++;
+            }
+            return (Int64)Math.Ceiling(steps * 16.666666667);
+        }
+
+        private MacTrace StartTrace(Int64 x, Int64 y, Int64 w, Int64 h, Int64 screenIndex, Int64 framerate, Int64 durationMs, bool prestarted, TraceMode mode)
+        {
+            if (screenIndex != 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(screenIndex), "Traces are only supported on the main display on macOS.");
+            }
+
+            if (MacScreenCapture.hsc_preflight_access() == 0)
+            {
+                throw new InvalidOperationException("Screen Recording permission has not been granted to the process hosting InputInject. Grant it in System Settings > Privacy & Security > Screen Recording.");
+            }
+
+            MacScreenCapture.CheckStructLayouts();
+
+            (int width, int height) = CaptureTimeline.NormalizeRegion(w, h);
+            uint displayId = CGMainDisplayID();
+            int captureFps = GetCaptureFps(displayId, framerate);
+            int maxEvents = CaptureTimeline.ComputeMaxEvents(durationMs, captureFps);
+
+            CaptureTimeline timeline = new CaptureTimeline(mode, width, height, maxEvents, MacScreenCapture.TicksPerSecond, (long)MacScreenCapture.hsc_now_ns(),
+                captureFps, prestarted, "macOS", "ScreenCaptureKit SCStream");
+
+            // The region is in points (the same space as MoveTo/Tap) and is captured at 1 pixel per point.
+            int result = MacScreenCapture.hsc_create(displayId, x, y, width, height, width, height, captureFps, CaptureQueueDepth, out MacCaptureSessionHandle session);
+            MacTrace trace;
+            try
+            {
+                MacScreenCapture.Check(result, "Creating the capture session");
+                trace = new MacTrace(timeline, session);
+            }
+            catch
+            {
+                session.Dispose();
+                throw;
+            }
+
+            try
+            {
+                System.Diagnostics.Stopwatch startup = System.Diagnostics.Stopwatch.StartNew();
+                HscBuffers buffers = trace.Buffers;
+                result = MacScreenCapture.hsc_begin(session, ref buffers, CaptureStartTimeoutMs);
+                MacScreenCapture.Check(result, "Starting the capture stream");
+                Console.WriteLine($"Trace capture started in {startup.ElapsedMilliseconds} ms: {width}x{height} at {x},{y}, mode {mode.ToName()}, up to {captureFps} fps, {maxEvents} event slots, {timeline.PixelBufferBytes / (1024.0 * 1024.0):F1} MB of pixel buffers.");
+                return trace;
+            }
+            catch
+            {
+                trace.Dispose();
+                throw;
+            }
+        }
+
+        // Delivery is never throttled below the panel refresh, so the display sets the latency resolution.
+        private static int GetCaptureFps(uint displayId, Int64 framerate)
+        {
+            int refreshRate = 0;
+            IntPtr mode = CGDisplayCopyDisplayMode(displayId);
+            if (mode != IntPtr.Zero)
+            {
+                refreshRate = (int)Math.Round(CGDisplayModeGetRefreshRate(mode));
+                CGDisplayModeRelease(mode);
+            }
+            return Math.Max(MinCaptureFps, Math.Max(refreshRate, (int)Math.Clamp(framerate, 1, 1000)));
         }
 
         public void WriteCapturesToDisk(string directory)
         {
-            // Not implemented for MacOS
-            return;
+            // A trace that is still recording finishes its window first.
+            Volatile.Read(ref _finishingTrace)?.Finisher?.Join();
+
+            List<PerfClip> clips;
+            lock (PerfClips)
+            {
+                clips = new List<PerfClip>(PerfClips);
+                PerfClips.Clear();
+            }
+            if (clips.Count == 0)
+            {
+                Console.WriteLine("No captures to write.");
+                return;
+            }
+
+            // ffmpeg is only looked up if a video has to be encoded.
+            PerfClipWriter.WriteClips(clips, directory, FindFfmpeg);
+
+            ClearCaptures(); // Clear any remaining captures and release memory
         }
 
+        /// <summary>
+        /// Ends the trace that is recording now. Its clip is still kept.
+        /// </summary>
         public void StopCapture()
         {
-            // Not implemented for MacOS
-            return;
+            long now = (long)MacScreenCapture.hsc_now_ns();
+            Volatile.Read(ref _activeTrace)?.Timeline.RequestStop(now);
+            Volatile.Read(ref _finishingTrace)?.Timeline.RequestStop(now);
         }
 
         public void ClearCaptures()
         {
-            // Not implemented for MacOS
-            return;
+            AbortContinuousCapture();
+            EndFinishingTrace();
+            lock (PerfClips)
+            {
+                PerfClips.Clear();
+            }
+            Encoder = new QOIEncoder(); // Release the large internal buffer by creating a fresh encoder
+
+            // Force full GC with LOH compaction
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+            GC.Collect(); // Collect objects freed by finalizers
+        }
+
+        /// <summary>
+        /// Finds ffmpeg in the hobl_bin folder above this assembly, then on PATH.
+        /// </summary>
+        private static string FindFfmpeg()
+        {
+            string location = typeof(Interop).Assembly.Location;
+            string assemblyDir = string.IsNullOrEmpty(location) ? AppContext.BaseDirectory : (Path.GetDirectoryName(location) ?? AppContext.BaseDirectory);
+            assemblyDir = Path.TrimEndingDirectorySeparator(assemblyDir);
+
+            string? hoblBin = null;
+            for (DirectoryInfo? dir = new DirectoryInfo(assemblyDir); dir != null; dir = dir.Parent)
+            {
+                if (string.Equals(dir.Name, "hobl_bin", StringComparison.OrdinalIgnoreCase))
+                {
+                    hoblBin = dir.FullName;
+                    break;
+                }
+            }
+
+            if (hoblBin != null)
+            {
+                string candidate = Path.Combine(hoblBin, "ffmpeg");
+                if (File.Exists(candidate))
+                {
+                    Console.WriteLine($"Using ffmpeg from hobl_bin: {candidate}");
+                    return candidate;
+                }
+            }
+
+            string[] pathEntries = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string entry in pathEntries)
+            {
+                string candidate = Path.Combine(entry, "ffmpeg");
+                if (File.Exists(candidate))
+                {
+                    Console.WriteLine($"Using ffmpeg from PATH: {candidate}");
+                    return candidate;
+                }
+            }
+
+            string searched = hoblBin ?? $"no hobl_bin folder above {assemblyDir}";
+            throw new FileNotFoundException($" ERROR - ffmpeg not found in hobl_bin ({searched}) or on PATH.");
         }
 
 
@@ -206,6 +644,7 @@ namespace InputInject
                 point.x = x;
                 point.y = y;
                 var mouseEvent = CGEventCreateMouseEvent(0, kCGEventMouseMoved, point, 0);
+                MarkInput("MoveTo");
                 CGEventPost(0, mouseEvent);
                 CFRelease(mouseEvent);
             }
@@ -239,6 +678,7 @@ namespace InputInject
                     pathCG.x = path[index].X;
                     pathCG.y = path[index].Y;
                     var mouseEvent = CGEventCreateMouseEvent(0, kCGEventMouseMoved, pathCG, 0);
+                    MarkInput("MoveTo");
                     CGEventPost(0, mouseEvent);
                     CFRelease(mouseEvent);
                 }
@@ -267,6 +707,7 @@ namespace InputInject
                 point.x = (int)(locStruct.x + x);
                 point.y = (int)(locStruct.y + y);
                 var mouseEvent = CGEventCreateMouseEvent(0, kCGEventMouseMoved, point, 0);
+                MarkInput("MoveBy");
                 CGEventPost(0, mouseEvent);
                 CFRelease(eventPtr);
                 CFRelease(mouseEvent);
@@ -492,6 +933,7 @@ namespace InputInject
 
         public void KeyDown(ushort vKey, int flags = 0)
         {
+            MarkInput("KeyDown");
             CGPostKeyboardEvent(0, vKey, true); // Post the key down event
             return;
             // New way, but doesn't work consistently:
@@ -517,6 +959,7 @@ namespace InputInject
 
         public void KeyUp(ushort vKey, int flags = 0)
         {
+            MarkInput("KeyUp");
             CGPostKeyboardEvent(0, vKey, false); // Post the key down event
             return;
             // New way, but doesn't work consistently:
@@ -544,6 +987,7 @@ namespace InputInject
             if (primary)
             {
                 var mouseEvent = CGEventCreateMouseEvent(0, kCGEventLeftMouseDown, point, 0);
+                MarkInput("TouchDown");
                 CGEventPost(kCGHIDEventTap, mouseEvent);
                 CFRelease(mouseEvent);
             }
@@ -551,6 +995,7 @@ namespace InputInject
             {
                 Console.WriteLine("Right mouse down");
                 var mouseEvent = CGEventCreateMouseEvent(0, kCGEventRightMouseDown, point, 1);
+                MarkInput("TouchDown");
                 CGEventPost(kCGHIDEventTap, mouseEvent);
                 CFRelease(mouseEvent);
             }
@@ -561,12 +1006,14 @@ namespace InputInject
             if (primary)
             {
                 var mouseEvent = CGEventCreateMouseEvent(0, kCGEventLeftMouseUp, point, 0);
+                MarkInput("TouchUp");
                 CGEventPost(kCGHIDEventTap, mouseEvent);
                 CFRelease(mouseEvent);
             }
             else
             {
                 var mouseEvent = CGEventCreateMouseEvent(0, kCGEventRightMouseUp, point, 1);
+                MarkInput("TouchUp");
                 CGEventPost(kCGHIDEventTap, mouseEvent);
                 CFRelease(mouseEvent);
             }
@@ -587,6 +1034,7 @@ namespace InputInject
                     1,
                     (int)speed
                 );
+                MarkInput("MouseWheel");
                 CGEventPost(kCGHIDEventTap, scroll);
                 CFRelease(scroll);
                 // Thread.Sleep(16);
@@ -829,6 +1277,12 @@ namespace InputInject
         public static extern IntPtr CGDisplayCreateImage(uint displayId);
         [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
         public static extern uint CGMainDisplayID();
+        [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+        private static extern IntPtr CGDisplayCopyDisplayMode(uint displayId);
+        [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+        private static extern double CGDisplayModeGetRefreshRate(IntPtr mode);
+        [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+        private static extern void CGDisplayModeRelease(IntPtr mode);
         [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
         public static extern int CGDisplayPixelsHigh(uint displayId);
         [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]

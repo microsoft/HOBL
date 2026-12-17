@@ -31,17 +31,6 @@ namespace InputInject
         VirtualScreenHeight = 79, // CYVIRTUALSCREEN 0x0000004F 
     }
 
-    public sealed class PerfClip
-    {
-        public required int Width { get; init; }
-        public required int Height { get; init; }
-        public required int Framerate { get; init; }
-        public required string OutputDir { get; init; }
-        public required int[] Buffer { get; init; }
-        public required int NumFrames { get; init; }
-        public required int[] RepeatFrame { get; init; }
-    }
-
     public class Interop
     {
         public const int KEYEVENTF_KEYDOWN = 0x0000; // New definition
@@ -61,7 +50,9 @@ namespace InputInject
         //public int[] VidBits { get; private set; }
         //protected GCHandle VidBitsHandle { get; private set; }
         public List<PerfClip> PerfClips { get; private set; } = new();
-        private volatile bool _stopCapture = false;
+        private WinTrace? _activeTrace;     // Started before its action; takes the action's input stamps
+        private WinTrace? _finishingTrace;  // Recording the rest of its window after its action returned
+        private readonly int[] _refreshRate;
         private DesktopDuplicationCapturer[]? _desktopDuplications;
 
         public int[] ScreenWidth { get; private set; }
@@ -101,6 +92,7 @@ namespace InputInject
             ScreenX = new int[NumScreens];
             ScreenY = new int[NumScreens];
             ScalingFactor = new double[NumScreens];
+            _refreshRate = new int[NumScreens];
             int ScreenIndex = 0;
 
             // This method of getting screen resolution only works with a single monitor setup
@@ -114,11 +106,13 @@ namespace InputInject
                 ScreenHeight[ScreenIndex] = devMode.dmPelsHeight;
                 ScreenX[ScreenIndex] = devMode.dmPositionX;
                 ScreenY[ScreenIndex] = devMode.dmPositionY;
+                _refreshRate[ScreenIndex] = devMode.dmDisplayFrequency;
 
                 ScalingFactor[ScreenIndex] = GetScalingFactor(screen);
 
                 Console.WriteLine($"Device: {screen.DeviceName}");
                 Console.WriteLine($"Real Resolution: {devMode.dmPelsWidth}x{devMode.dmPelsHeight}");
+                Console.WriteLine($"Refresh Rate: {devMode.dmDisplayFrequency} Hz");
                 Console.WriteLine($"Real X: {devMode.dmPositionX}, Real Y: {devMode.dmPositionY}");
                 Console.WriteLine($"Virtual Resolution: {screen.Bounds.Width}x{screen.Bounds.Height}");
                 Console.WriteLine($"Virtual X: {screen.Bounds.X}, Virtual Y: {screen.Bounds.Y}");
@@ -185,167 +179,454 @@ namespace InputInject
             return (Encoder.GetEncoded()[..Encoder.GetEncodedSize()]);
         }
 
-        public int ContinuousScreenshot(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir, Int64 screenIndex = 0, Int64 time_ms = 10000, Int64 framerate = 60)
-        {
+        // Trace capture (see README.md). Clips stay in memory until WriteCapturesToDisk is called.
+        private const uint CaptureWaitMs = 50;          // AcquireNextFrame timeout, so the capture thread notices a stop quickly
+        private const int BaselineTimeoutMs = 1000;
+        private const int DefaultRefreshRate = 120;     // Sizes buffers when the display doesn't report its refresh rate
 
-            if (_stopCapture)
+        /// <summary>
+        /// A running trace: its timeline, the duplication session, and the capture thread that blocks in
+        /// AcquireNextFrame.
+        /// </summary>
+        private sealed class WinTrace
+        {
+            public required CaptureTimeline Timeline { get; init; }
+            public required RegionRecorder Recorder { get; init; }
+            public required DesktopDuplicationCapturer Capturer { get; init; }
+            public required int X { get; init; }
+            public required int Y { get; init; }
+            public Thread? Thread { get; set; }
+            public volatile bool StopRequested;
+            public string? Error; // Set by the capture thread, read after it has been joined
+            public Thread? Finisher { get; set; } // Waits for the end of the window, then keeps the clip
+            public PerfClip? Clip; // Set by the finisher
+        }
+
+        /// <summary>
+        /// Starts a trace before the action is injected and blocks until the baseline frame has arrived. A trace that is
+        /// still recording ends first. FinishContinuousCapture or ContinuousScreenshot finishes the new one. Throws if
+        /// the capture can't be started.
+        /// </summary>
+        public void BeginContinuousCapture(Int64 x, Int64 y, Int64 w, Int64 h, Int64 screenIndex, Int64 framerate, Int64 actionBudgetMs, Int64 time_ms, bool video = false)
+        {
+            TraceMode mode = video ? TraceMode.Video : TraceMode.Events;
+            AbortContinuousCapture();
+            EndFinishingTrace();
+            WinTrace trace = StartTrace(x, y, w, h, screenIndex, framerate, actionBudgetMs + time_ms, prestarted: true, mode);
+            Volatile.Write(ref _activeTrace, trace);
+        }
+
+        /// <summary>
+        /// Lets the pre-started trace record the rest of its window in the background and returns at once, so a traced
+        /// action takes as long as an untraced one. The window ends time_ms after the action's last input, even while
+        /// later actions run, or earlier when the next trace starts or StopCapture is called. The clip is then kept for
+        /// WriteCapturesToDisk. Without a pre-started trace (the pre-start failed), the capture starts now and now is
+        /// time zero.
+        /// </summary>
+        public void FinishContinuousCapture(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir, Int64 screenIndex, Int64 time_ms, Int64 framerate, bool video)
+        {
+            StartFinisher(TakeActiveTrace(x, y, w, h, screenIndex, time_ms, framerate, video), outputDir, time_ms, framerate);
+        }
+
+        /// <summary>
+        /// Records until time_ms after the pre-started trace's last input (or until StopCapture), then keeps the clip
+        /// for WriteCapturesToDisk. Without a pre-started trace (direct RPC call), the capture starts now, with a video if
+        /// video is true, and now is time zero. Returns the number of unique frames including the baseline: 1 + the changed
+        /// events.
+        /// </summary>
+        public int ContinuousScreenshot(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir, Int64 screenIndex = 0, Int64 time_ms = 10000, Int64 framerate = 60, bool video = false)
+        {
+            WinTrace trace = TakeActiveTrace(x, y, w, h, screenIndex, time_ms, framerate, video);
+            StartFinisher(trace, outputDir, time_ms, framerate).Join();
+            return trace.Clip?.UniqueFrames ?? 0;
+        }
+
+        // The pre-started trace, or a capture started now (time zero) if there is none.
+        private WinTrace TakeActiveTrace(Int64 x, Int64 y, Int64 w, Int64 h, Int64 screenIndex, Int64 time_ms, Int64 framerate, bool video)
+        {
+            WinTrace? trace = Interlocked.Exchange(ref _activeTrace, null);
+            if (trace == null)
             {
-                _stopCapture = false; // reset for starting new capture
+                TraceMode mode = video ? TraceMode.Video : TraceMode.Events;
+                EndFinishingTrace();
+                trace = StartTrace(x, y, w, h, screenIndex, framerate, time_ms, prestarted: false, mode);
+                trace.Timeline.MarkInput("CaptureStart", Stopwatch.GetTimestamp());
+            }
+            return trace;
+        }
+
+        // Hands the trace to a background thread that waits for the end of its window while later actions run. From now
+        // on the trace takes no input stamps.
+        private Thread StartFinisher(WinTrace trace, string outputDir, Int64 time_ms, Int64 framerate)
+        {
+            CaptureTimeline timeline = trace.Timeline;
+            long endTicks = (timeline.HasOrigin ? timeline.LastInputTicks : Stopwatch.GetTimestamp()) + timeline.MsToTicks(time_ms);
+            trace.Finisher = new Thread(() => RunFinisher(trace, outputDir, endTicks, (int)framerate))
+            {
+                IsBackground = true,
+                Name = "InputInject trace finish"
+            };
+            Volatile.Write(ref _finishingTrace, trace); // Before Start, so the finisher's own clear can't be overwritten
+            trace.Finisher.Start();
+            return trace.Finisher;
+        }
+
+        // An exception on the finisher thread would end the host process, so it is logged instead.
+        private void RunFinisher(WinTrace trace, string outputDir, long endTicks, int framerate)
+        {
+            try
+            {
+                trace.Clip = FinishTrace(trace, outputDir, endTicks, framerate);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($" ERROR - Trace {outputDir} could not be finished: {ex.Message}");
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _finishingTrace, null, trace);
+            }
+        }
+
+        /// <summary>
+        /// Ends a trace that is still recording after its action, now, and waits until its clip is kept.
+        /// </summary>
+        private void EndFinishingTrace()
+        {
+            WinTrace? trace = Volatile.Read(ref _finishingTrace);
+            if (trace != null)
+            {
+                trace.Timeline.RequestStop(Stopwatch.GetTimestamp());
+                trace.Finisher?.Join();
+            }
+        }
+
+        // Waits for the end of the trace's window, stops the capture and keeps the clip.
+        private PerfClip FinishTrace(WinTrace trace, string outputDir, long endTicks, int framerate)
+        {
+            CaptureTimeline timeline = trace.Timeline;
+            long windowEnd;
+            try
+            {
+                windowEnd = timeline.WaitForWindowEnd(endTicks, Stopwatch.GetTimestamp);
+            }
+            finally
+            {
+                StopTrace(trace);
             }
 
+            if (windowEnd < endTicks)
+            {
+                Console.WriteLine($"Trace {outputDir} ended {timeline.TicksToMs(endTicks - windowEnd):F0} ms early, when the next trace started or the capture was stopped or cleared.");
+            }
+
+            trace.Recorder.Complete();
+            if (trace.Error != null)
+            {
+                Console.WriteLine($" ERROR - Trace {outputDir}: {trace.Error}");
+            }
+
+            PerfClip clip = timeline.BuildClip(outputDir, framerate, windowEnd);
+            lock (PerfClips)
+            {
+                PerfClips.Add(clip);
+            }
+
+            Console.WriteLine($"Trace {outputDir} ({clip.Mode.ToName()}): {clip.Events.Length} events, {clip.ChangedEvents} changed, {clip.NumFrames} video frames, prestarted={clip.Prestarted}, merged presents {clip.MergedPresents}, baseline age {clip.BaselineAgeMs:F1} ms, audit {clip.AuditFrames} frames / {clip.AuditMismatchPixels} mismatched pixels, private bytes {clip.PrivateBytesAtEnd / (1024.0 * 1024.0):F1} MB.");
+            if (clip.Overflow)
+            {
+                Console.WriteLine($" ERROR - Trace {outputDir} ran out of event slots; later events were dropped.");
+            }
+            if (clip.VideoOverflow)
+            {
+                Console.WriteLine($"Trace {outputDir}: the change buffer ran out of room, so the video stops after {clip.NumFrames} frames. Events were still recorded.");
+            }
+            if (clip.AuditMismatchPixels > 0)
+            {
+                Console.WriteLine($" ERROR - Trace {outputDir}: the audit found {clip.AuditMismatchPixels} changed pixels outside the dirty rectangles.");
+            }
+            return clip;
+        }
+
+        /// <summary>
+        /// Stops a pre-started trace without keeping a clip, for example because the action failed.
+        /// </summary>
+        public void AbortContinuousCapture()
+        {
+            WinTrace? trace = Interlocked.Exchange(ref _activeTrace, null);
+            if (trace != null)
+            {
+                StopTrace(trace);
+            }
+        }
+
+        /// <summary>
+        /// Stamps an injected input event while a traced action runs. Call immediately before the event is
+        /// posted. The first stamp becomes time zero. Input sent after the action has returned isn't stamped and doesn't
+        /// end the trace's window, so the window can span the actions that follow.
+        /// </summary>
+        private void MarkInput(string name)
+        {
+            Volatile.Read(ref _activeTrace)?.Timeline.MarkInput(name, Stopwatch.GetTimestamp());
+        }
+
+        /// <summary>
+        /// How long MouseWheel takes to post its events, so a trace can cover them. On Windows it is a single event.
+        /// </summary>
+        public Int64 EstimateScrollMs(Int64 amount)
+        {
+            return 0;
+        }
+
+        private WinTrace StartTrace(Int64 x, Int64 y, Int64 w, Int64 h, Int64 screenIndex, Int64 framerate, Int64 durationMs, bool prestarted, TraceMode mode)
+        {
             if (_desktopDuplications is null)
                 throw new InvalidOperationException("Desktop duplication is not initialized.");
 
             if (screenIndex < 0 || screenIndex >= _desktopDuplications.Length)
                 throw new ArgumentOutOfRangeException(nameof(screenIndex));
 
-            // Make captures an even pixel count to simplify encoding
-            w = w - (w % 2);
-            h = h - (h % 2);
+            (int width, int height) = CaptureTimeline.NormalizeRegion(w, h);
 
+            // DXGI delivers every desktop present, so size the event slots for the panel refresh rate.
+            int refreshRate = _refreshRate[screenIndex] > 1 ? _refreshRate[screenIndex] : DefaultRefreshRate;
+            int captureFps = Math.Max(refreshRate, (int)Math.Clamp(framerate, 1, 1000));
+            int maxEvents = CaptureTimeline.ComputeMaxEvents(durationMs, captureFps);
 
-            // Allocate all vars up front to ensure memory is reserved and to avoid GC overhead during capture loop
-            int desiredFrameTimeMs = (int)(1000 / framerate);      // Desired frame time in milliseconds
-            int pixelsPerFrame = checked((int)w * (int)h);         // Number of pixels per frame
-            int maxFrames = checked((int)((time_ms + desiredFrameTimeMs - 1) / desiredFrameTimeMs)); // max frames needed to cover the time at the desired framerate, rounding up
-
-            // Check for potential overflow in buffer size calculation
-            if (pixelsPerFrame <= 0 || maxFrames <= 0 || (long)pixelsPerFrame * maxFrames > int.MaxValue)
-            {
-                throw new InvalidOperationException($"Calculated buffer size is too large. Pixels per frame: {pixelsPerFrame}, Max frames: {maxFrames}, Total pixels: {(long)pixelsPerFrame * maxFrames} Max allowed: {int.MaxValue}");
-            }
-
-            int[] VidBits = new int[pixelsPerFrame * maxFrames];    // pre-allocate max possible size for all frames to avoid GC overhead during capture loop
-            int[] scratchBits = new int[pixelsPerFrame];            // scratch buffer for each capture attempt, to avoid copying from pinned buffer on each attempt and to allow non-blocking capture attempts without overwriting main buffer
-            
-            int frameOffset = 0;    // byte offset in VidBits for the current frame
-            int[] duplicateFrameCount = new int[maxFrames]; // Number of times frame has repeated due to no new frame
-            int count = 0;          // Number of unique frames captured
-            long nextTick;          // Timestamp for scheduling next capture to maintain target framerate
-            long tickFreq = Stopwatch.Frequency;            // Stopwatch ticks per second
-            long tickStep = tickFreq / framerate;           // target framerate Hz samples
-            long now;               // Current timestamp
-            long remainingTicks;    // Ticks until next capture
-            int remainingMs;        // Milliseconds until next capture
-            uint newFrameTimeout;   // Timeout for capturing a new frame
-
+            CaptureTimeline timeline = new CaptureTimeline(mode, width, height, maxEvents, Stopwatch.Frequency, Stopwatch.GetTimestamp(),
+                captureFps, prestarted, "Windows", "DXGI Desktop Duplication");
+            RegionRecorder recorder = new RegionRecorder(timeline);
             DesktopDuplicationCapturer capturer = _desktopDuplications[screenIndex];
-            capturer.StartDuplication();
-            Stopwatch stopwatch = Stopwatch.StartNew();
 
-#pragma warning disable CA1416
+            Stopwatch startup = Stopwatch.StartNew();
+            capturer.StartDuplication();
+            timeline.DesktopImageInSystemMemory = capturer.DesktopImageInSystemMemory;
+            try
+            {
+                // Wait for the first desktop image after DuplicateOutput: the baseline. Copy the whole region once,
+                // straight into the reference image.
+                while (!recorder.HasBaseline && startup.ElapsedMilliseconds < BaselineTimeoutMs)
+                {
+                    DuplicationResult result = capturer.TryCaptureBgra32((int)x, (int)y, width, height, timeline.Reference, CaptureWaitMs, out long presentQpc);
+                    if (result == DuplicationResult.NewFrame)
+                    {
+                        recorder.SetBaseline(presentQpc);
+                    }
+
+                    if (result == DuplicationResult.AccessLost)
+                    {
+                        throw new InvalidOperationException("Desktop duplication access was lost while waiting for the baseline frame.");
+                    }
+                }
+
+                if (!recorder.HasBaseline)
+                {
+                    Console.WriteLine($" ERROR - No baseline frame within {BaselineTimeoutMs} ms; the first frame delivered will be used as the baseline.");
+                }
+
+                WinTrace trace = new WinTrace
+                {
+                    Timeline = timeline,
+                    Recorder = recorder,
+                    Capturer = capturer,
+                    X = (int)x,
+                    Y = (int)y
+                };
+                trace.Thread = new Thread(() => CaptureLoop(trace))
+                {
+                    IsBackground = true,
+                    Priority = ThreadPriority.AboveNormal, // Acquire promptly so presents aren't merged into later frames
+                    Name = "InputInject trace capture"
+                };
+                trace.Thread.Start();
+
+                Console.WriteLine($"Trace capture started in {startup.ElapsedMilliseconds} ms: {width}x{height} at {x},{y}, mode {mode.ToName()}, up to {captureFps} fps, {maxEvents} event slots, {timeline.PixelBufferBytes / (1024.0 * 1024.0):F1} MB of pixel buffers.");
+                return trace;
+            }
+            catch
+            {
+                capturer.StopDuplication();
+                throw;
+            }
+        }
+
+        // Capture thread: blocks in AcquireNextFrame and applies every desktop present that touches the region until
+        // stopped. Each frame's readback is delayed by one frame so the desktop image is released as soon as its copy
+        // is queued: copy the rectangles into a staging slot, Flush, ReleaseFrame, then Map, apply and Unmap the
+        // previous frame's slot. Pending work is also finished when nothing new arrives, and before stopping.
+        private static unsafe void CaptureLoop(WinTrace trace)
+        {
+            CaptureTimeline timeline = trace.Timeline;
+            RegionRecorder recorder = trace.Recorder;
+            DesktopDuplicationCapturer capturer = trace.Capturer;
+            int width = timeline.Width;
+            int height = timeline.Height;
+            bool restarted = false;
+
+            // The frame whose copy is queued but not read yet.
+            RegionRect[][] slotRects = new RegionRect[DesktopDuplicationCapturer.StagingSlots][];
+            for (int i = 0; i < slotRects.Length; i++)
+            {
+                slotRects[i] = new RegionRect[16];
+            }
+            bool hasPending = false;
+            int pendingSlot = 0;
+            int pendingRectCount = 0;
+            bool pendingAudit = false;
+            bool pendingMetadataMissing = false;
+            AcquiredFrame pendingFrame = default;
+            long pendingQueueTicks = 0;
+            int nextSlot = 0;
+
+            void ProcessPending()
+            {
+                if (!hasPending)
+                {
+                    return;
+                }
+                hasPending = false;
+
+                long start = Stopwatch.GetTimestamp();
+                int eventIndex;
+                Vortice.Direct3D11.MappedSubresource mapped = capturer.MapStaging(pendingSlot);
+                try
+                {
+                    eventIndex = recorder.Apply((byte*)mapped.DataPointer, (int)mapped.RowPitch, slotRects[pendingSlot].AsSpan(0, pendingRectCount), pendingAudit,
+                        pendingFrame.PresentQpc, pendingFrame.AccumulatedFrames, pendingFrame.RectsCoalesced, pendingMetadataMissing);
+                }
+                finally
+                {
+                    capturer.UnmapStaging(pendingSlot);
+                }
+
+                if (eventIndex >= 0)
+                {
+                    recorder.SetProcessTime(eventIndex, pendingQueueTicks + Stopwatch.GetTimestamp() - start);
+                }
+            }
 
             try
             {
-                // Prime schedule so first iteration runs immediately
-                nextTick = Stopwatch.GetTimestamp();
-
-                while (stopwatch.ElapsedMilliseconds < time_ms && count < maxFrames && !_stopCapture)
+                while (!trace.StopRequested)
                 {
+                    DuplicationResult result = capturer.AcquireFrame(trace.X, trace.Y, width, height, CaptureWaitMs, out AcquiredFrame frame);
+                    if (result != DuplicationResult.NewFrame)
+                    {
+                        ProcessPending();
 
-                    // Capture attempt (may be a timeout / no new frame produced by DWM)
-                    if (count == 0)
-                    {
-                        newFrameTimeout = 16; // allow a longer timeout for the first frame to ensure we get an initial sample, as the desktop duplication API may not have a new frame ready immediately
-                    }
-                    else
-                    {
-                        newFrameTimeout = 0; // after the first frame, we want to capture as close to the target framerate as possible, so no timeout (non-blocking)
-                    }
-
-                    if (capturer.TryCaptureBgra32((int)x, (int)y, (int)w, (int)h, scratchBits, timeoutMilliseconds: newFrameTimeout))
-                    {
-                        // New frame captured, copy to main buffer
-                        Array.Copy(scratchBits, 0, VidBits, frameOffset, pixelsPerFrame);
-                        count++;
-                        frameOffset += pixelsPerFrame;
-                    }
-                    else
-                    {
-                        // Repeat frame (no new frame available from DWM)
-                        if (count > 0)
+                        if (result == DuplicationResult.AccessLost)
                         {
-                            duplicateFrameCount[count - 1]++;
+                            if (restarted)
+                            {
+                                trace.Error = "Desktop duplication access was lost again; the trace ended early.";
+                                return;
+                            }
+
+                            // Display mode change, secure desktop, etc. Recreate the duplication once.
+                            restarted = true;
+                            capturer.StopDuplication();
+                            capturer.StartDuplication();
+                            recorder.MarkRestarted();
                         }
-                        else
-                        {
-                            duplicateFrameCount[0]++; // If we haven't captured any frames yet, count duplicates in the first frame's duplicate count so that timing is preserved when we eventually do capture the first frame
-                        }
+                        continue;
                     }
 
-
-                    // Pace to framerate using a timestamp schedule (more stable than Sleep(remainingMs))
-                    nextTick += tickStep;
-                    while (true)
+                    // Without a baseline, or after a restart, the whole region is compared.
+                    bool wholeRegion = recorder.NeedsWholeRegion;
+                    ReadOnlySpan<RegionRect> rects = wholeRegion ? recorder.WholeRegion : capturer.Rects;
+                    bool metadataMissing = !wholeRegion && frame.MetadataMissing;
+                    if (rects.IsEmpty)
                     {
-                        now = Stopwatch.GetTimestamp();
-                        remainingTicks = nextTick - now;
-                        if (remainingTicks <= 0)
-                            break;
-
-                        // Sleep only when there's enough slack; otherwise spin briefly for accuracy.
-                        remainingMs = (int)(remainingTicks * 1000 / tickFreq);
-                        if (remainingMs > 1)
-                        {
-                            Thread.Sleep(remainingMs - 1);
-                        }
-                        else
-                        {
-                            Thread.SpinWait(50);
-                        }
+                        // The desktop changed somewhere else.
+                        capturer.ReleaseFrame();
+                        ProcessPending();
+                        continue;
                     }
+
+                    bool audit = recorder.ShouldAudit(frame.PresentQpc);
+                    int slot = nextSlot;
+                    nextSlot = (nextSlot + 1) % DesktopDuplicationCapturer.StagingSlots;
+                    if (slotRects[slot].Length < rects.Length)
+                    {
+                        slotRects[slot] = new RegionRect[Math.Max(rects.Length, slotRects[slot].Length * 2)];
+                    }
+                    rects.CopyTo(slotRects[slot]);
+
+                    try
+                    {
+                        capturer.CopyToStaging(slot, trace.X, trace.Y, width, height, rects, wholeRegion: wholeRegion || audit);
+                        capturer.Flush();
+                    }
+                    finally
+                    {
+                        capturer.ReleaseFrame();
+                    }
+                    long queueTicks = Stopwatch.GetTimestamp() - frame.AcquiredQpc;
+
+                    // The previous frame's copy has had a whole frame to complete.
+                    ProcessPending();
+
+                    hasPending = true;
+                    pendingSlot = slot;
+                    pendingRectCount = rects.Length;
+                    pendingAudit = audit;
+                    pendingMetadataMissing = metadataMissing;
+                    pendingFrame = frame;
+                    pendingQueueTicks = queueTicks;
                 }
+
+                ProcessPending();
             }
-            finally
+            catch (Exception ex)
             {
-                // Release the duplication session immediately so DWM can resume
-                // power-efficient Direct Flip / MPO composition.
-                capturer.StopDuplication();
+                trace.Error = ex.Message;
+            }
+        }
+
+        private static void StopTrace(WinTrace trace)
+        {
+            trace.StopRequested = true;
+            trace.Thread?.Join(); // Returns within one CaptureWaitMs
+
+            using (Process process = Process.GetCurrentProcess())
+            {
+                trace.Timeline.PrivateBytesAtEnd = process.PrivateMemorySize64;
             }
 
-            // Trim buffers to actual number of frames captured and record metadata, minimize memory footprint
-            int[] finalBuffer = new int[count * pixelsPerFrame];
-            int[] finalDuplicateFrames = new int[count];
-            Array.Copy(duplicateFrameCount, finalDuplicateFrames, count);
-            Array.Copy(VidBits, finalBuffer, count * pixelsPerFrame);
-
-            PerfClip clip = new PerfClip()
-            {
-                Width = (int)w,
-                Height = (int)h,
-                Framerate = (int)framerate,
-                OutputDir = outputDir,
-                Buffer = finalBuffer,
-                NumFrames = count,
-                RepeatFrame = finalDuplicateFrames
-            };
-
-            PerfClips.Add(clip);
-
-            if (_stopCapture)
-            {
-                Console.WriteLine($"Capture stopped by user after {stopwatch.ElapsedMilliseconds} ms and {count} frames.");
-                _stopCapture = false; // reset for next capture
-            }
-            return count;
+            // Release the duplication session immediately so DWM can resume
+            // power-efficient Direct Flip / MPO composition.
+            trace.Capturer.StopDuplication();
         }
 
 
         public void WriteCapturesToDisk(string directory)
         {
-            StopCapture(); // Ensure capture is stopped before writing to disk
-            if (PerfClips.Count == 0)
+            // A trace that is still recording finishes its window first.
+            Volatile.Read(ref _finishingTrace)?.Finisher?.Join();
+
+            List<PerfClip> clips;
+            lock (PerfClips)
+            {
+                clips = new List<PerfClip>(PerfClips);
+                PerfClips.Clear();
+            }
+            if (clips.Count == 0)
             {
                 Console.WriteLine("No captures to write.");
                 return;
             }
 
-            if (!Directory.Exists(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
+            // ffmpeg is only looked up if a video has to be encoded.
+            PerfClipWriter.WriteClips(clips, directory, FindFfmpeg);
 
-            // Derive ffmpeg path from the same drive as this assembly
+            ClearCaptures(); // Clear any remaining captures and release memory
+        }
+
+        /// <summary>
+        /// ffmpeg is expected at hobl_bin\ffmpeg.exe on the same drive as this assembly.
+        /// </summary>
+        private static string FindFfmpeg()
+        {
             string assemblyPath = System.Reflection.Assembly.GetExecutingAssembly().Location;
             string drive = Path.GetPathRoot(assemblyPath) ?? "C:\\";
             string ffmpegPath = Path.Combine(drive, "hobl_bin", "ffmpeg.exe");
@@ -354,103 +635,26 @@ namespace InputInject
             {
                 throw new FileNotFoundException($" ERROR - FFmpeg not found at expected path: {ffmpegPath}");
             }
-
-            // Process clips one at a time and release memory as we go
-            while (PerfClips.Count > 0)
-            {
-                PerfClip clip = PerfClips[0];
-                PerfClips.RemoveAt(0);
-
-                string clipDir = Path.Combine(directory, clip.OutputDir);
-                Directory.CreateDirectory(clipDir);
-
-                // Write metadata CSV
-                StringBuilder sb = new StringBuilder();
-                sb.AppendLine("FrameIndex,RepeatFrame");
-                for (int i = 0; i < clip.NumFrames; i++)
-                {
-                    sb.AppendLine($"{i},{clip.RepeatFrame[i]}");
-                }
-                File.WriteAllText(Path.Combine(clipDir, "frame_times.csv"), sb.ToString());
-
-                string videoPath = Path.Combine(clipDir, "capture.mp4");
-                int pixelsPerFrame = checked(clip.Width * clip.Height);
-
-                // Start FFmpeg process - pipe raw BGRA frames, output lossless H.264
-                // -crf 0 enables lossless mode, -preset ultrafast for speed (lossless ignores quality tradeoffs)
-                var ffmpegArgs = $"-y -f rawvideo -pixel_format bgra -video_size {clip.Width}x{clip.Height} -framerate {clip.Framerate} -i - -c:v libx264 -crf 0 -preset ultrafast -pix_fmt yuv444p \"{videoPath}\"";
-
-                var psi = new ProcessStartInfo
-                {
-                    FileName = ffmpegPath,
-                    Arguments = ffmpegArgs,
-                    UseShellExecute = false,
-                    RedirectStandardInput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-
-                using var ffmpeg = Process.Start(psi);
-                if (ffmpeg == null)
-                {
-                    throw new InvalidOperationException($" ERROR - Failed to start FFmpeg process at: {ffmpegPath}");
-                }
-
-                // Read stderr asynchronously to prevent blocking
-                StringBuilder ffmpegOutput = new StringBuilder();
-                ffmpeg.ErrorDataReceived += (sender, e) =>
-                {
-                    if (!string.IsNullOrEmpty(e.Data))
-                    {
-                        ffmpegOutput.AppendLine(e.Data);
-                    }
-                };
-                ffmpeg.BeginErrorReadLine();
-
-                using (var stdin = ffmpeg.StandardInput.BaseStream)
-                {
-                    byte[] frameBytes = new byte[pixelsPerFrame * 4]; // 4 bytes per pixel (BGRA)
-
-                    for (int i = 0; i < clip.NumFrames; i++)
-                    {
-                        // Get frame pixels from buffer
-                        int frameOffset = checked(i * pixelsPerFrame);
-                        Buffer.BlockCopy(clip.Buffer, frameOffset * sizeof(int), frameBytes, 0, frameBytes.Length);
-
-                        // Write frame multiple times if it was duplicated during capture
-                        for (int j = 0; j <= clip.RepeatFrame[i]; j++)
-                        {
-                            stdin.Write(frameBytes, 0, frameBytes.Length);
-                        }
-                    }
-                }
-
-                ffmpeg.WaitForExit();
-
-                if (ffmpeg.ExitCode != 0)
-                {
-                    Console.WriteLine($" ERROR - FFmpeg exited with code {ffmpeg.ExitCode}");
-                    Console.WriteLine(ffmpegOutput.ToString());
-                }
-                else
-                {
-                    Console.WriteLine($"Lossless H.264 video saved to: {videoPath}");
-                }
-
-                // Clip goes out of scope here, allowing its Buffer to be collected
-            }
-
-            ClearCaptures(); // Clear any remaining captures and release memory
+            return ffmpegPath;
         }
 
+        /// <summary>
+        /// Ends the trace that is recording now. Its clip is still kept.
+        /// </summary>
         public void StopCapture()
         {
-            _stopCapture = true;
+            long now = Stopwatch.GetTimestamp();
+            Volatile.Read(ref _activeTrace)?.Timeline.RequestStop(now);
+            Volatile.Read(ref _finishingTrace)?.Timeline.RequestStop(now);
         }
         public void ClearCaptures()
         {
-            StopCapture();
-            PerfClips.Clear();
+            AbortContinuousCapture();
+            EndFinishingTrace();
+            lock (PerfClips)
+            {
+                PerfClips.Clear();
+            }
             Encoder = new QOIEncoder(); // Release the large internal buffer by creating a fresh encoder
 
             // Reset staging textures in desktop duplication capturers
@@ -531,6 +735,7 @@ namespace InputInject
 
                 data[0].ms = ms;
 
+                MarkInput("MoveTo");
                 SendInput(1, data, Marshal.SizeOf(typeof(INPUT)));
             }
         }
@@ -571,6 +776,7 @@ namespace InputInject
                     ms.dx = (int)Math.Round((65535.0 * (ScreenX[screenIndex] + path[index].X - SystemInformation.VirtualScreen.Left)) / virtualScreenWidth);
                     ms.dy = (int)Math.Round((65535.0 * (ScreenY[screenIndex] + path[index].Y - SystemInformation.VirtualScreen.Top)) / virtualScreenHeight);
                     data[0].ms = ms;
+                    MarkInput("MoveTo");
                     SendInput(1, data, Marshal.SizeOf(typeof(INPUT)));
                 }
             });
@@ -603,6 +809,7 @@ namespace InputInject
 
                 data[0].ms = ms;
 
+                MarkInput("MoveBy");
                 SendInput(1, data, Marshal.SizeOf(typeof(INPUT)));
             }
         }
@@ -778,6 +985,7 @@ namespace InputInject
                 // Console.WriteLine($"Extended");
                 flags |= KEYEVENTF_EXTENDEDKEY;
             }
+            MarkInput("KeyDown");
             keybd_event((byte)vkey, (byte)scanCode, flags, 0);
         }
         public void KeyUp(uint vkey)
@@ -788,6 +996,7 @@ namespace InputInject
             {
                 flags |= KEYEVENTF_EXTENDEDKEY;
             }
+            MarkInput("KeyUp");
             keybd_event((byte)vkey, (byte)scanCode, flags, 0);
         }
 
@@ -885,6 +1094,7 @@ namespace InputInject
             }
             data[0].ms = ms;
 
+            MarkInput("TouchDown");
             SendInput(1, data, Marshal.SizeOf(typeof(INPUT)));
         }
 
@@ -905,6 +1115,7 @@ namespace InputInject
             }
             data[0].ms = ms;
 
+            MarkInput("TouchUp");
             SendInput(1, data, Marshal.SizeOf(typeof(INPUT)));
         }
 
@@ -919,6 +1130,7 @@ namespace InputInject
             ms.mouseData = (uint)delay; // direction and amount of movement
             data[0].ms = ms;
 
+            MarkInput("MouseWheel");
             SendInput(1, data, Marshal.SizeOf(typeof(INPUT)));
         }
 

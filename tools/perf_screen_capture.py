@@ -5,6 +5,7 @@
 
 import os
 import logging
+from core.parameters import Params
 from scenarios.app_scenario import Scenario
 import utilities.call_rpc as rpc
 
@@ -13,13 +14,19 @@ class Tool(Scenario):
     Performance screen capture tool for collecting and saving screenshots during performance tests.
     '''
     module = __module__.split('.')[-1]
+    Params.setDefault(module, 'video', '0', desc="Also record a video of each traced action, for debugging. 0 = no, 1 = yes", valOptions=["0", "1"])
+    video = Params.get(module, 'video') == '1'
     perf_path_name = "perfcap_clips"
 
     def initCallback(self, scenario):
         # Initialization code
         scenario.perf_trace = True
+        # Every traced action records its events; with video it also records a video of its region.
+        scenario.perf_trace_video = self.video
+        logging.info(f"Perf Screen Capture Tool - Video: {'on' if self.video else 'off'}")
 
-        if self.platform.lower() == "windows":
+        # ffmpeg is only needed to encode the videos.
+        if self.video and self.platform.lower() == "windows":
             if not self._check_remote_file_exists("ffmpeg.exe"):
                 self._upload("downloads\\ffmpeg_win64\\bin\\ffmpeg.exe", self.dut_exec_path)
 

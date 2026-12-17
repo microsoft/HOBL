@@ -97,6 +97,8 @@ class Scenario(unittest.TestCase):
         self.current_screen = 0
         self.rundown_comm_check = None
         self.perf_trace = False
+        # Whether traced actions also record a video: the perf_screen_capture tool sets this when its video parameter is 1.
+        self.perf_trace_video = False
         self.run_action_phase = "setup" # Used so if negative delay is seen on "setup", "teardown", or prep scenario then it will not honor negative delay and will reset the delay and have a static delay amount.
         self.prev_action = None
 
@@ -2473,7 +2475,7 @@ class Scenario(unittest.TestCase):
         # Click the point
         x = (point[0] + x_adj) * self.dut_coord_scaler
         y = (point[1] + y_adj) * self.dut_coord_scaler
-        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), delay, primary, self.current_screen, self.cursor_movement_enable, trace_label, trace_x, trace_y, trace_w, trace_h, trace_ms, trace_framerate)
+        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), delay, primary, self.current_screen, self.cursor_movement_enable, trace_label, trace_x, trace_y, trace_w, trace_h, trace_ms, trace_framerate, self.perf_trace_video)
         # time.sleep(sleep/1000) # Sleep is handled by the plugin
         # return the point for use or recording
         return point
@@ -2534,7 +2536,7 @@ class Scenario(unittest.TestCase):
 
         # Get the typing delay from the class if it is not provided
         typing_delay = self.typing_delay if typing_delay is None else typing_delay
-        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", text, typing_delay, trace_label, trace_x, trace_y, trace_w, trace_h, trace_ms, trace_framerate)
+        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", text, typing_delay, trace_label, trace_x, trace_y, trace_w, trace_h, trace_ms, trace_framerate, self.perf_trace_video)
 
     def _send_window_move(self, typing_delay, screen):
         typing_delay = self.typing_delay if typing_delay is None else typing_delay
@@ -2560,7 +2562,7 @@ class Scenario(unittest.TestCase):
         if trace_len is not None:
             trace_ms = int(float(trace_len) * 1000)
 
-        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Scroll", int(x), int(y), 720, direction, self.current_screen, self.cursor_movement_enable, trace_label, trace_x, trace_y, trace_w, trace_h, trace_ms, trace_framerate)
+        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Scroll", int(x), int(y), 720, direction, self.current_screen, self.cursor_movement_enable, trace_label, trace_x, trace_y, trace_w, trace_h, trace_ms, trace_framerate, self.perf_trace_video)
 
     # Check for a template match in a screenshot. Returns True if the template is found, False if it is not
     def _check_by_template(self, template, capture_id=None, threshold=None, method=default_template_method, scale=default_scale, edge_detect_thresholds=[]):
@@ -3111,15 +3113,11 @@ class Scenario(unittest.TestCase):
                 target_id = action["target_id"] if "target_id" in action else None
                 if target_id:
                     # Set default values for trace parameters if they are not specified in the action
-                    if "trace_threshold" not in action:
-                        action["trace_threshold"] = 0.03
-                    if "trace_image" not in action:
-                        action["trace_image"] = None
                     if "trace_process" not in action:
                         # TODO: Determine the appropriate default trace process if not specified
                         action["trace_process"] = "settle"
                     # Store the trace parameters in the action_id_dict for the target_id
-                    self.action_id_dict[target_id] = {"action_type": "register_perf_capture", "trace_label": action["trace_label"], "trace_x": action["x"], "trace_y": action["y"], "trace_w": action["w"], "trace_h": action["h"], "trace_len": action["trace_len"], "trace_framerate": action["trace_framerate"], "trace_process": action["trace_process"], "trace_threshold": action["trace_threshold"], "trace_image": action["trace_image"]}
+                    self.action_id_dict[target_id] = {"action_type": "register_perf_capture", "trace_label": action["trace_label"], "trace_x": action["x"], "trace_y": action["y"], "trace_w": action["w"], "trace_h": action["h"], "trace_len": action["trace_len"], "trace_framerate": action["trace_framerate"], "trace_process": action["trace_process"]}
                 continue
 
 
@@ -3276,10 +3274,11 @@ class Scenario(unittest.TestCase):
             logging.debug(f"Sanitized trace label '{label}' to '{safe}'")
         return safe
 
-    # Record the resolved trace settings for a traced action.  Scenario parameters are already
+    # Record the resolved trace settings for a traced action in perf_trace.json.  Scenario parameters are already
     # substituted by the time an action is processed, but the on-disk action JSON still holds the
     # unresolved placeholders, so offline processing (utilities/open_source/perf_process.py)
-    # relies on this manifest to know what was actually captured and how to measure it.
+    # relies on this manifest to know what was actually captured and how to measure it.  perf_process.py
+    # later adds each clip's data and result to these entries.
     def _record_trace_manifest(self, action, trace_label, instance):
         if not hasattr(self, 'trace_manifest'):
             self.trace_manifest = []
@@ -3302,17 +3301,16 @@ class Scenario(unittest.TestCase):
                 "h": action.get("trace_h", 0),
                 "len": action.get("trace_len", 0),
                 "framerate": action.get("trace_framerate", 0),
+                "video": self.perf_trace_video,
             },
-            # trace_process selects the offline measurement ("settle", "pixel_change" or
-            # "template"); threshold and template carry that measurement's settings.
+            # trace_process selects the offline measurement: "settle" (last change) or
+            # "pixel_change" (first change).
             "trace_process": action.get("trace_process", "settle"),
-            "threshold": action.get("trace_threshold"),
-            "template": action.get("trace_image"),
         }
         self.trace_manifest.append(entry)
 
         try:
-            with open(os.path.join(self.result_dir, "trace_manifest.json"), 'w') as file:
+            with open(os.path.join(self.result_dir, "perf_trace.json"), 'w') as file:
                 json.dump(self.trace_manifest, file, indent=2)
         except OSError as exp:
             logging.warning(f"Unable to write trace manifest: {exp}")
@@ -3379,7 +3377,7 @@ class Scenario(unittest.TestCase):
         except_flag = False         # Initialize the exception flag to false
         
         ### Handle trace_label for typing actions. ###
-        # The recorded clip folder is named "<label>_<action id>_<instance>".  The label is
+        # The recorded clip is named "<label>_<action id>_<instance>".  The label is
         # whatever the scenario put in "trace_label" and is usually a parameter (e.g. "[traceLabel]"
         # resolved to "reddit_page_load"), so the same library sequence can be included by
         # several scenarios and still produce distinguishable clips.  The action id is always
@@ -3474,7 +3472,7 @@ class Scenario(unittest.TestCase):
                 trace_ms = int(float(action["trace_len"]) * 1000)
 
             # Click the point
-            rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), 100, primary, self.current_screen, self.cursor_movement_enable, action["clip"], trace_x, trace_y, trace_w, trace_h, trace_ms, action["trace_framerate"])
+            rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), 100, primary, self.current_screen, self.cursor_movement_enable, action["clip"], trace_x, trace_y, trace_w, trace_h, trace_ms, int(action["trace_framerate"]), self.perf_trace_video)
 
         # Find the template in the screenshot and move the mouse to it on the DUT
         elif action["type"] == "Move":
