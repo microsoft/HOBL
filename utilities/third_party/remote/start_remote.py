@@ -79,7 +79,7 @@ def main():
             call(["mount_smbfs", f"//{computer_name}{share_username}:{share_password}@{share_path} {volume_path}"])
         else:
             call(["cmd.exe", f"/C net use /del z:"])
-            call(["cmd.exe", f"/C net use z: {share_path} {share_password} /user:{share_username}"])
+            call(["cmd.exe", f'/C net use z: {share_path} "{share_password}" /user:{share_username}'])
 
     if platform.lower() == 'macos' or platform.lower() == 'linux':
         call(["killall", "remote"], "RunWithResultAndExitCode")
