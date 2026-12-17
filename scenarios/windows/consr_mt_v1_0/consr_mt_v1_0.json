@@ -460,7 +460,7 @@
                     {
                         "children": [],
                         "delay": "0.0",
-                        "description": "Cleanup large files, zip and creation script",
+                        "description": "Cleanup large files and creation script",
                         "enabled": true,
                         "file_name": [
                             "code_1YFTRC4.py"
