@@ -71,6 +71,7 @@ params.setDefault('global', 'iterations', '1', desc="How many time to repeat the
 params.setDefault('global', 'training_mode', '0', desc="Specify if this is a training run (1) or not (0).", valOptions=["0", "1"])
 params.setDefault('global', 'platform', '[PLATFORM]', desc="Operating system platform.", valOptions=["[PLATFORM]", "Windows", "Android", "W365", "MacOS", "Linux"])
 params.setDefault('global', 'msa_account', '', desc="The test account that Windows and apps will be logged in with.")
+params.setDefault('global', 'msa_otp_secret', '', desc="The OTP secret for the MSA account.")
 params.setDefault('global', 'dut_password', '', desc="The password for the test account (msa_account).")
 params.setDefault('global', 'dut_ip', '127.0.0.1', desc="IP address of the Device Under Test (name can be used if DNS is supported).")
 params.setDefault('global', 'dut_name', '', desc="Name of the Device Under Test.  Every DUT on the lab network needs to have a unique name.")
