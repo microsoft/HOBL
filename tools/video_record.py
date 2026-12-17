@@ -122,12 +122,14 @@ class Tool(core.app_scenario.Scenario):
         # Can't start video here because it will get started on Kill() routine and won't be able to mark dir _fail if needed.
         self.scenario = scenario
         self.conn_timeout = False
+        self.recording_file = None
         self.stop_file = self.scenario.result_dir + "\\command_wrapper_stop.txt"
 
     def testBeginCallback(self):
         if self.already_started:
             return
 
+        recording_file = 'video_recording_' + self.scenario.testname + '.mp4'
         if self.rtsp_url == '':
             # We are using a locally attached USB camera
 
@@ -162,6 +164,7 @@ class Tool(core.app_scenario.Scenario):
 
             # Sarting Capture Here
             logging.info("Starting video recording")
+            recording_start = time.time()
             self.thread.start()
 
             # ~~~ This Code Can Check Max framerate of Camera ~~~
@@ -188,15 +191,19 @@ class Tool(core.app_scenario.Scenario):
             cmd = "downloads\\ffmpeg_win64\\bin\\ffmpeg.exe"
             args = "-y -i " + self.rtsp_url + " -acodec copy -vcodec h264 -loglevel quiet -force_key_frames source_no_drop " + output_file
             stop_key = "q"
+            recording_start = time.time()
             self._host_call("powershell.exe utilities\\open_source\\command_wrapper.ps1" + " \"" + cmd + " \'" + args + "\' " + self.stop_file + " " + stop_key + "\"", blocking=False)
             logging.info("RTSP Recording started.")
             time.sleep(0.5)
+        self.recording_file = recording_file
+        self.scenario._write_recording_event('video', 'start', self.recording_file, recording_start)
         self.scenario.video_startTime = time.time()
 
     def testEndCallback(self):
         return
         
     def dataReadyCallback(self):
+        recording_end = None
         if self.rtsp_url == '':
             try:
                 logging.debug("Trying self.thread")
@@ -207,6 +214,7 @@ class Tool(core.app_scenario.Scenario):
 
             if self.thread is not None:
                 logging.info("Stopping video recording")
+                recording_end = time.time()
                 self.thread.event.set()
                 # logging.info("Thread stopped")
                 time.sleep(1) # Necessary delay between stopping thread and closing input to prevent EOI issue and program crash
@@ -220,10 +228,15 @@ class Tool(core.app_scenario.Scenario):
                 # logging.debug("Windows destroyed")
         else:
             try:
+                recording_stop = time.time()
                 self._host_call("cmd.exe /C echo q > " + self.stop_file)
+                recording_end = recording_stop
                 logging.info("RTSP Recording stopped.")
             except:
                 pass
+        if getattr(self, 'recording_file', None) and recording_end is not None:
+            self.scenario._write_recording_event('video', 'end', self.recording_file, recording_end)
+            self.recording_file = None
         time.sleep(5)
 
     def testScenarioFailed(self):

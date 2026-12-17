@@ -124,6 +124,7 @@ class EtlThread(threading.Thread):
         self.event = threading.Event()
         self.exceptionEvent = exceptionEvent
         self.activeEtl = False
+        self.recording_start = None
         self.error_msg = ""
 
         self.setDaemon(True)
@@ -151,8 +152,10 @@ class EtlThread(threading.Thread):
         self.scenario._call(["cmd.exe", "/c wpr.exe -cancel > null 2>&1"], expected_exit_code="")
 
         # start the ETL trace
+        recording_start = time.time()
         self.scenario._call(["cmd.exe", "/c wpr.exe" + self.wprStartCommand + " -filemode"])
 
+        self.recording_start = recording_start
         self.activeEtl = True
 
     def stop_etl(self):
@@ -162,13 +165,18 @@ class EtlThread(threading.Thread):
         # stop the ETL trace
         outfile = os.path.join(self.scenario.dut_data_path, self.scenario.testname + ".etl")
         logging.info("Ending trace and saving at: " + outfile)
+        recording_end = time.time()
         self.scenario._call(["cmd.exe", "/c wpr.exe -stop " + outfile])
 
         self.scenario._copy_data_from_remote(self.scenario.result_dir, source=outfile, single_file=True)
 
         basename = os.path.join(self.scenario.result_dir, self.scenario.testname)
 
+        outputs = [self.scenario.testname + suffix for suffix in
+                   ("_Cstate.trace", "_pmi.trace", "_process.trace", "_thermal.trace")]
+        previous = self.scenario._prepare_recording_outputs(outputs)
         self.scenario._host_call("utilities\\proprietary\\ParsePowerLight\\parse_power_light.exe -m e3 -f " + basename + ".etl" + " -o " + basename, expected_exit_code="")
+        self.scenario._register_recording_outputs(outputs, (self.recording_start, recording_end), previous)
 
         self.activeEtl = False
 
