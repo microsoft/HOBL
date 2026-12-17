@@ -795,6 +795,13 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#configure-the-surface-diagnostic-service" class="md-nav__link">
+    Configure the Surface Diagnostic Service
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#set-dark-or-light-theme-if-specified" class="md-nav__link">
     Set dark or light theme if specified
   </a>
@@ -1583,6 +1590,13 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#configure-the-surface-diagnostic-service" class="md-nav__link">
+    Configure the Surface Diagnostic Service
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#set-dark-or-light-theme-if-specified" class="md-nav__link">
     Set dark or light theme if specified
   </a>
@@ -2271,6 +2285,12 @@ reg add &quot;HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon&qu
 <p>System_prep is generally run at the beginning of a study (part of hobl and rundown_abl test plans), to quiesce the device and re-set any setting that may have a tendency to change on their own.  system_prep makes the following changes to the system:</p>
 <h2 id="system_prep">system_prep</h2>
 <p>System_prep is a common prep scenario run by the "prep" scenario and makes changes to facilitate reliable automation.  system_prep makes the following changes to the system:</p>
+<h3 id="configure-the-surface-diagnostic-service">Configure the Surface Diagnostic Service</h3>
+<p>The <code>system_prep.surface_diag_service_enable</code> parameter controls the Surface
+Diagnostic Service (<code>SurfaceDiagDataV2</code>) on the DUT. The default, <code>0</code>, stops the
+service and disables its startup. Set it to <code>1</code> to enable automatic startup and
+start the service. Devices without the service log that it is absent and skip
+this step..</p>
 <h3 id="set-dark-or-light-theme-if-specified">Set dark or light theme if specified</h3>
 <pre><code>if theme == &quot;dark&quot;:
     reg add &quot;HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize&quot; /v SystemUsesLightTheme /t REG_DWORD /d 0 /f
