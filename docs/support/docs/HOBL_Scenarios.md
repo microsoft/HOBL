@@ -107,6 +107,17 @@ The Cinebench benchmark.
 
 `installer_path` - Path to Cinebench installer on host machine. This should be the directory for your device architecture, containing the extracted Cinebench files, including cinebench.exe **Default:** `` 
 
+## clippy_comeback
+
+Run Clippy's Comeback
+
+
+<u>Parameters:</u>
+
+`model` - Model to use **Default:** `Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf`  **Options:** `Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf`
+
+`duration` - Duration to run for **Default:** `300` 
+
 ## collect_logs
 
 Collect various system logs.
@@ -233,6 +244,15 @@ Local camera and mic are on, other 9 participants are bots sending video and aud
 `simple_office_launch` -  **Default:** `0`  **Options:** `1, 0`
 
 `perf_run` -  **Default:** `0`  **Options:** `0, 1`
+
+## msa_prep
+
+Scenario to prepare a Microsoft account (MSA) on a Windows device.
+
+
+<u>Parameters:</u>
+
+`local_admin_password` -  **Default:** `` 
 
 ## net_prep_wifi
 
@@ -364,6 +384,8 @@ Performs various tasks that prepare a device for testing.
 `hibernate_enabled` - Enables or disables hibernation on the device **Default:** `1`  **Options:** `0, 1`
 
 `telemetry_enabled` - Enables or disables the gathering of optional diagnostic data in the OS **Default:** `0`  **Options:** `0, 1`
+
+`surface_diag_service_enable` - Enables and starts (1) or disables and stops (0) the Surface Diagnostic Service (SurfaceDiagDataV2), if installed **Default:** `0`  **Options:** `0, 1`
 
 `theme` - Change the Windows theme **Default:** `current`  **Options:** `current, light, dark`
 
@@ -815,6 +837,21 @@ Uploads a file or folder to the DUT
 `source_path` - Source path (file or folder) **Default:** `` 
 
 `target_path` - Target folder (defaults to hobl_bin) **Default:** `` 
+
+## web_tab_switch
+
+Runs browser tab switch test to measure switch power consumption.
+
+Tab switch steps:
+-Open web browser tabs
+-Switch tab every 60 seconds
+-Stay idle between switches
+-Close web browser
+
+
+<u>Parameters:</u>
+
+`web_workload` - Specific websites to run. **Default:** `amazonbsg amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos`  **Options:** `amazonbsg, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos`
 
 ## youtube
 

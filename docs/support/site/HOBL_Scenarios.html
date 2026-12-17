@@ -504,6 +504,13 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#clippy_comeback" class="md-nav__link">
+    clippy_comeback
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#collect_logs" class="md-nav__link">
     collect_logs
   </a>
@@ -541,6 +548,13 @@
         <li class="md-nav__item">
   <a href="#mincp_all" class="md-nav__link">
     mincp_all
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msa_prep" class="md-nav__link">
+    msa_prep
   </a>
   
 </li>
@@ -653,6 +667,13 @@
         <li class="md-nav__item">
   <a href="#upload" class="md-nav__link">
     upload
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web_tab_switch" class="md-nav__link">
+    web_tab_switch
   </a>
   
 </li>
@@ -818,6 +839,13 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#clippy_comeback" class="md-nav__link">
+    clippy_comeback
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#collect_logs" class="md-nav__link">
     collect_logs
   </a>
@@ -855,6 +883,13 @@
         <li class="md-nav__item">
   <a href="#mincp_all" class="md-nav__link">
     mincp_all
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msa_prep" class="md-nav__link">
+    msa_prep
   </a>
   
 </li>
@@ -967,6 +1002,13 @@
         <li class="md-nav__item">
   <a href="#upload" class="md-nav__link">
     upload
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web_tab_switch" class="md-nav__link">
+    web_tab_switch
   </a>
   
 </li>
@@ -1096,6 +1138,11 @@ Success means complete execution and reports, not passing every Intel check.</p>
 <p><code>duration</code> - Minimum run time in seconds <strong>Default:</strong> <code>60</code> </p>
 <p><code>workload</code> - Workload type: single_core or multi_core <strong>Default:</strong> <code>multi_core</code>  <strong>Options:</strong> <code>single_core, multi_core</code></p>
 <p><code>installer_path</code> - Path to Cinebench installer on host machine. This should be the directory for your device architecture, containing the extracted Cinebench files, including cinebench.exe <strong>Default:</strong> `` </p>
+<h2 id="clippy_comeback">clippy_comeback</h2>
+<p>Run Clippy's Comeback</p>
+<p><u>Parameters:</u></p>
+<p><code>model</code> - Model to use <strong>Default:</strong> <code>Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf</code>  <strong>Options:</strong> <code>Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf</code></p>
+<p><code>duration</code> - Duration to run for <strong>Default:</strong> <code>300</code> </p>
 <h2 id="collect_logs">collect_logs</h2>
 <p>Collect various system logs.</p>
 <h2 id="copilot">copilot</h2>
@@ -1161,6 +1208,10 @@ Local camera and mic are on, other 9 participants are bots sending video and aud
 <p><code>background_onedrive_copy</code> -  <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>simple_office_launch</code> -  <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>1, 0</code></p>
 <p><code>perf_run</code> -  <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<h2 id="msa_prep">msa_prep</h2>
+<p>Scenario to prepare a Microsoft account (MSA) on a Windows device.</p>
+<p><u>Parameters:</u></p>
+<p><code>local_admin_password</code> -  <strong>Default:</strong> `` </p>
 <h2 id="net_prep_wifi">net_prep_wifi</h2>
 <p>Set device routing table to prefer Wi-Fi connection between DUT and HOBL Host, to ensure that prep scenarios do not run over cellular.</p>
 <p><u>Parameters:</u></p>
@@ -1224,6 +1275,7 @@ Local camera and mic are on, other 9 participants are bots sending video and aud
 <p><u>Parameters:</u></p>
 <p><code>hibernate_enabled</code> - Enables or disables hibernation on the device <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>telemetry_enabled</code> - Enables or disables the gathering of optional diagnostic data in the OS <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>surface_diag_service_enable</code> - Enables and starts (1) or disables and stops (0) the Surface Diagnostic Service (SurfaceDiagDataV2), if installed <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>theme</code> - Change the Windows theme <strong>Default:</strong> <code>current</code>  <strong>Options:</strong> <code>current, light, dark</code></p>
 <p><code>wallpaper</code> - Sets the device's background image.  Uses image files stored in the %SYSTEMDRIVE%\hobl_bin\DesktopImages folder <strong>Default:</strong> <code>ColorChecker3000x2000.png</code> </p>
 <p><code>final_reboot</code> - Sets if the device will reboot at the conclusion of daily_prep <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
@@ -1451,6 +1503,15 @@ Local user is sharing desktop.</p>
 <p><u>Parameters:</u></p>
 <p><code>source_path</code> - Source path (file or folder) <strong>Default:</strong> `` </p>
 <p><code>target_path</code> - Target folder (defaults to hobl_bin) <strong>Default:</strong> `` </p>
+<h2 id="web_tab_switch">web_tab_switch</h2>
+<p>Runs browser tab switch test to measure switch power consumption.</p>
+<p>Tab switch steps:
+-Open web browser tabs
+-Switch tab every 60 seconds
+-Stay idle between switches
+-Close web browser</p>
+<p><u>Parameters:</u></p>
+<p><code>web_workload</code> - Specific websites to run. <strong>Default:</strong> <code>amazonbsg amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos</code>  <strong>Options:</strong> <code>amazonbsg, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos</code></p>
 <h2 id="youtube">youtube</h2>
 <p>Plays a YouTube video in a web browser in Default View mode.</p>
 <p>Steps:</p>
