@@ -200,8 +200,8 @@ if ($ExpectedClangHash -and $config.build_tool -eq 'msbuild') {
                      "/p:LibToolPath=$llvmBin", '/p:LibToolExe=llvm-lib.exe')
 }
 if ($nativeArgs.Count) { $releaseArgs += @('--') + $nativeArgs }
-function Write-FailedLoop([string]$stage) {
-    "HOBL_OPENCV_LOOP=" + (@{status='failed'; reason="$stage failed; see ${prefix}_$stage.log"; seconds=$buildTime} | ConvertTo-Json -Compress)
+function Write-FailedLoop([string]$stage, [string]$evidence = "${prefix}_$stage.log") {
+    "HOBL_OPENCV_LOOP=" + (@{status='failed'; reason="$stage failed; see $evidence"; seconds=$buildTime} | ConvertTo-Json -Compress)
     exit 1
 }
 & $config.cmake_executable --build . --target clean --config Release *> $cleanLog
@@ -242,6 +242,14 @@ $buildTime = $buildDuration.TotalSeconds
 $scenarioRuntime = $buildTime
 Write-RunPhaseMarker "phase.run_build.end"
 Write-RunPhaseMarker "phase.run_results.start"
+
+if ($config.compiler -eq 'msvc' -and
+    ($config.cmake_defines -split ',' -match '^(ENABLE_WORLD_PRECOMPILED_HEADERS|OPENCV_WORLD_PCH_INCLUDE_CORE)=ON$')) {
+    $core = 'OPENCV_WORLD_PCH_INCLUDE_CORE=ON' -in ($config.cmake_defines -split ',')
+    $proof = & (Join-Path $PSScriptRoot 'Get-OpenCvWorldPch.ps1') -Build $build -BuildLog $buildLog -RequireCore:$core
+    $proof | ConvertTo-Json | Set-Content -LiteralPath "$raw\${prefix}_world_pch.json" -Encoding utf8
+    if (-not $proof.verified) { Write-FailedLoop 'world_pch' "${prefix}_world_pch.json" }
+}
 
 if ($logNinjaLinks) {
     # Ninja can pass objects and options via @files. Preserve just the issued links'

@@ -18,6 +18,7 @@ def defaults(params, module, windows):
         ('opencv_version', 'both', 'both (4.x and 5.x), one branch, a release, or a full commit SHA'),
         ('build_config', 'aligned_workload', 'aligned_workload: shared opencv_world and examples; legacy: platform-specific recipe'),
         ('modules', 'default', 'Aligned module list: dnn,video to include with dependencies, or -dnn,-video to exclude'),
+        ('cmake_defines', 'default', 'OpenCV Boolean options as distinct comma-separated NAME=ON|OFF pairs'),
         ('build_tool', 'ninja', 'ninja or ' + ('msbuild' if windows else 'make')),
         ('compiler', 'clang-cl' if windows else 'apple-clang', 'Native compiler, independent of generator'),
         ('warmup_loops', '0', 'Warm-up builds: saved individually, excluded from the summary'),
@@ -67,6 +68,13 @@ def settings(get, windows):
                   warmup_loops=count('warmup_loops', 0), loops=count('loops', 1),
                   summary_stat=choice('summary_stat', ('median', 'mean')))
     selection = get('modules')
+    defines = get('cmake_defines')
+    if defines != 'default':
+        items = defines.split(',')
+        if (not all(re.fullmatch(r'(?:ENABLE|WITH|OPENCV)_[A-Z0-9_]+=(?:ON|OFF)', item) for item in items)
+                or len({item.partition('=')[0] for item in items}) != len(items)):
+            raise ValueError('cmake_defines requires distinct ENABLE_*, WITH_* or OPENCV_* Boolean NAME=ON|OFF pairs.')
+        config['cmake_defines'] = ','.join(sorted(items))
     if selection != 'default':
         if config['build_config'] != 'aligned_workload':
             raise ValueError('modules requires aligned_workload.')

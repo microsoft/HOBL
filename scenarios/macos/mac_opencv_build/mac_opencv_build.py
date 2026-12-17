@@ -52,10 +52,12 @@ class MacOpencvBuild(core.app_scenario.Scenario):
         c = self.config
         def configure(version, parts=False):
             args = f"{version} {c['build_config']} {c['build_tool']} {c['compiler']}"
-            if parts or 'modules' in c:
+            if parts or 'modules' in c or 'cmake_defines' in c:
                 args += ' parts' if parts else ' OFF'
-            if 'modules' in c:
-                args += f' "{c["modules"]}"'
+            if 'modules' in c or 'cmake_defines' in c:
+                args += f' "{c.get("modules", "")}"'
+            if 'cmake_defines' in c:
+                args += f' "{c["cmake_defines"]}"'
             return register_tree(self, self._call(["zsh", f'"{self.target}/{self.module}_prep.sh" {args}']))
 
         self.groups = prepare_groups(self, configure)

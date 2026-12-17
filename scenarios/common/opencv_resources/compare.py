@@ -64,6 +64,8 @@ def compare(left, right):
                  a.get('hobl_version') or 'Unknown', b.get('hobl_version') or 'Unknown')
     differences = [f'{key}: {a[key]} vs {b[key]}' for key in
                    ('opencv_commit', 'summary_stat', 'warmup_loops', 'loops') if a[key] != b[key]]
+    if a.get('cmake_defines') != b.get('cmake_defines'):
+        differences.append(f'cmake_defines: {a.get("cmake_defines", "default")} vs {b.get("cmake_defines", "default")}')
     for label, x, y in (('module', am, bm), ('target', at, bt)):
         differences.extend(f'{side} only: {label} {name}'
                            for side, extra in (('left', x - y), ('right', y - x)) for name in sorted(extra))

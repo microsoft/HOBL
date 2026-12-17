@@ -13,6 +13,7 @@ Set parameters under `opencv_build:` (Windows) or `mac_opencv_build:` (macOS).
 | `opencv_version` | `both`: resolve `4.x` and `5.x` at setup; build and report them separately | One branch, a release tag, or a full lowercase commit SHA. `4.10` selects `4.10.0`, not the latest patch. |
 | `build_config` | `aligned_workload` on both platforms: build `opencv_world` and examples | `legacy`: the platform-specific historical build options |
 | `modules` | `default`: keep the existing aligned workload | Comma-separated module names to include with their required dependencies, or prefix every name with `-` to exclude it from the baseline. |
+| `cmake_defines` | `default`: keep the recipe and OpenCV defaults | Comma-separated public OpenCV Boolean options, e.g. `ENABLE_PRECOMPILED_HEADERS=ON,ENABLE_LTO=OFF`. |
 | `build_tool` | `ninja` | Windows: `msbuild` (VS 2022 generator); macOS: `make` |
 | `compiler` | Windows: `clang-cl`; macOS: `apple-clang` | Windows: `msvc`. Selecting a generator does not select a compiler. |
 | `llvm_root` (Windows) | `default`: keep normal tool discovery | With `compiler=clang-cl`, select an existing local LLVM directory on the DUT. Works with Ninja and MSBuild. |
@@ -32,6 +33,30 @@ app). Exclusions may also disable dependent modules or examples. The summary
 records the requested list and `modules.txt` records the modules actually
 built. An isolated module build includes its dependencies; it is not the time
 that would be saved by removing that module from a parallel build.
+
+### Override OpenCV Boolean options
+
+Set `cmake_defines` per scenario. Names must start with `ENABLE_`, `WITH_` or
+`OPENCV_` and be literal public `OCV_OPTION` or `option` declarations in the
+selected revision's top-level `CMakeLists.txt`. Use `ON` or `OFF`, with no
+spaces or repeated names. Omit an option to inherit it; explicit `OFF` is
+different from omission. Recipe-owned settings, tool paths, CMake flags and
+module selection are not accepted here. The selected compiler package and
+the OpenCV product's `ENABLE_LTO` are independent.
+
+For a revision that offers native MSVC world precompiled headers:
+
+```
+opencv_build:cmake_defines=ENABLE_PRECOMPILED_HEADERS=ON,ENABLE_WORLD_PRECOMPILED_HEADERS=ON,OPENCV_WORLD_PCH_INCLUDE_CORE=ON
+```
+
+Options are sorted for the build directory and report series. Prep checks
+that the project declared the requested options as active Booleans with the
+requested values; see `cmake-defines.txt` in the raw group. This checks
+configuration, not compiler behavior. For an explicitly enabled native MSVC
+world PCH, each clean build must also produce a world PCH and show both
+creation and consumption; the optional core header must appear in the prefix
+when requested. See `*_world_pch.json`. Evidence gathering is outside the timer.
 
 Each setup fetches the requested refs on the DUT. Inner loops reuse that
 selection; the next setup may see a newer branch tip. A missing ref, tool or

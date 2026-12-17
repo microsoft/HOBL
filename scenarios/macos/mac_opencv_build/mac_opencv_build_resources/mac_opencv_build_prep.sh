@@ -8,8 +8,9 @@ export SUDO_ASKPASS=$BIN_DIR/get_password.sh
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_opencv_build_prep.log"
 if [ "$#" -gt 0 ]; then
-    if ! [[ "$#" == 4 || ( "$#" == 5 && "$5" == parts ) || ( "$#" == 6 && ( "$5" == parts || "$5" == OFF ) && -n "$6" ) ]]; then
-        echo "Expected version, recipe, build tool, compiler, optional parts/OFF and optional modules" >&2
+    if ! [[ "$#" == 4 || ( "$#" == 5 && "$5" == parts ) || ( ( "$5" == parts || "$5" == OFF ) &&
+            ( ( "$#" == 6 && -n "$6" ) || ( "$#" == 7 && -n "$7" ) ) ) ]]; then
+        echo "Expected version, recipe, build tool, compiler, optional parts/OFF, modules and Boolean defines" >&2
         exit 1
     fi
     source ~/.zprofile || exit 1
@@ -22,7 +23,9 @@ if [ "$#" -gt 0 ]; then
     fi
     mkdir -p "$LOG_DIR" || exit 1
     jobs=$(sysctl -n hw.ncpu) || exit 1
-    exec cmake "-DPARTS=${5:-OFF}" "-DVERSION_LABEL=$1" "-DBUILD_CONFIG=$2" "-DBUILD_TOOL=$3" "-DCOMPILER=$4" \
+    define_args=()
+    if [[ -n "${7:-}" ]]; then define_args+=("-DOPENCV_ROW_DEFINES:STRING=$7"); fi
+    exec cmake "${define_args[@]}" "-DPARTS=${5:-OFF}" "-DVERSION_LABEL=$1" "-DBUILD_CONFIG=$2" "-DBUILD_TOOL=$3" "-DCOMPILER=$4" \
         "-DMODULE_SELECTION:STRING=${6:-}" "-DARCH=$(uname -m)" "-DJOBS=$jobs" -P "$(dirname "$0")/prepare.cmake"
 fi
 

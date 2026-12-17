@@ -27,6 +27,10 @@ def stage_resources(scenario, windows):
         configs.extend(('webp-clang-cl.cmake', 'arm64-clang-cl.cmake', 'aligned-arm64-world.cmake'))
         if 'llvm_root' in scenario.config:
             files.append('Get-OpenCvLlvmIdentity.ps1')
+    if 'cmake_defines' in scenario.config:
+        configs.append('row-defines.cmake')
+        if windows and scenario.config['compiler'] == 'msvc':
+            files.append('Get-OpenCvWorldPch.ps1')
     if scenario.config.get('part_loops'):
         configs.extend(('part_rules.cmake', 'part_build.py'))
         if windows:

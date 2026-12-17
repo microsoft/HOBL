@@ -321,6 +321,8 @@ def report(paths, output):
         stacks[stack] = side
     windows = [s for s in STACKS[:3] if s in stacks]
     macs = [s for s in STACKS[3:] if s in stacks]
+    if len({s['meta'].get('cmake_defines') for s in stacks.values()}) != 1:
+        raise ValueError('cmake_defines differs between diagnostic stacks')
     if not (len(windows) == len(macs) == 1 or len(stacks) == len(STACKS)):
         raise ValueError('Provide one Windows and one Mac archive, or the complete five-stack matrix')
     for k in ('summary_stat', 'warmup_loops', 'loops', 'part_loops', 'architecture', 'hobl_version'):
