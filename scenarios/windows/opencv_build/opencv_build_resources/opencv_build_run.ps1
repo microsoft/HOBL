@@ -189,6 +189,10 @@ if ($TunedMSBuild) {
     if ($config.compiler -eq 'msvc') { $msbuildArgs += '/p:EnableClServerMode=true' }
 }
 $nativeArgs = $msbuildArgs
+$logMsvcLinks = $Phase -ne 'parts' -and $config.compiler -eq 'msvc'
+$logNinjaLinks = $logMsvcLinks -and $config.build_tool -eq 'ninja'
+if ($logNinjaLinks) { $nativeArgs += @('-d', 'keeprsp') }
+elseif ($logMsvcLinks) { $nativeArgs += '/clp:ShowCommandLine' }
 if ($ExpectedClangHash -and $config.build_tool -eq 'msbuild') {
     $nativeArgs += @("/p:LLVMInstallDir=$($llvmEnv.LlvmRoot)", "/p:LLVMToolsVersion=$env:LLVMToolsVersion",
                      "/p:CLToolPath=$llvmBin", '/p:CLToolExe=clang-cl.exe',
@@ -214,13 +218,20 @@ if (($alignedMSBuild -or $ExpectedClangHash) -and $Phase -ne 'parts') {
 Write-RunPhaseMarker "phase.run_prep.end"
 Write-RunPhaseMarker "phase.run_build.start"
 
-$buildDuration = Measure-Command {
-    if ($Phase -eq 'parts') {
-        & $config.parts_python (Join-Path $PSScriptRoot 'part_build.py') build $config.cmake_executable $config.builder `
-            $config.build_tool $parallel "$raw\${prefix}_actions.json" $Group $Commit $Loop @msbuildArgs *> $buildLog
-    } else {
-        & $config.cmake_executable @releaseArgs *> $buildLog
+$previousVerbose = $env:VERBOSE
+try {
+    # CMake's vs_link helpers print the link.exe invocation, not just the Ninja rule.
+    if ($logNinjaLinks) { $env:VERBOSE = '1' }
+    $buildDuration = Measure-Command {
+        if ($Phase -eq 'parts') {
+            & $config.parts_python (Join-Path $PSScriptRoot 'part_build.py') build $config.cmake_executable $config.builder `
+                $config.build_tool $parallel "$raw\${prefix}_actions.json" $Group $Commit $Loop @msbuildArgs *> $buildLog
+        } else {
+            & $config.cmake_executable @releaseArgs *> $buildLog
+        }
     }
+} finally {
+    if ($logNinjaLinks) { $env:VERBOSE = $previousVerbose }
 }
 if ($lastexitcode -ne 0) {
     " ERROR - cmake build failed. See $buildLog for details." | log
@@ -231,6 +242,28 @@ $buildTime = $buildDuration.TotalSeconds
 $scenarioRuntime = $buildTime
 Write-RunPhaseMarker "phase.run_build.end"
 Write-RunPhaseMarker "phase.run_results.start"
+
+if ($logNinjaLinks) {
+    # Ninja can pass objects and options via @files. Preserve just the issued links'
+    # generated response files before another clean or successful tree removal.
+    $responses = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in (Select-String -LiteralPath $buildLog -Pattern '(?:^|[\s"/\x5c])link[.]exe"?\s')) {
+        foreach ($match in [regex]::Matches($line.Line, '(?i)(?<=\s)(?:@"(?<rsp>[^"]+[.]rsp)"|"@(?<rsp>[^"]+[.]rsp)"|@(?<rsp>[^\s"]+[.]rsp)(?=\s|$))')) {
+            $null = $responses.Add($match.Groups['rsp'].Value)
+        }
+    }
+    & {
+        foreach ($name in ($responses | Sort-Object)) {
+            "@$name"
+            $path = [IO.Path]::GetFullPath($name, $build)
+            if ($path.StartsWith("$build\", [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+                Get-Content -LiteralPath $path -Raw
+            } else {
+                '[response contents unavailable]'
+            }
+        }
+    } | Set-Content -LiteralPath "$raw\${prefix}_link_responses.log" -Encoding utf8
+}
 
 $time = Get-Date -Format "HH:mm:ss"
 "$time - OpenCV build completed in ${buildTime}s" | log

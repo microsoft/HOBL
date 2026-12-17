@@ -58,6 +58,17 @@ after CMake's `--`. MSVC also receives `/p:EnableClServerMode=true`; ClangCL
 does not. These are scheduling limits,
 not observed worker counts. Clean, install and the build timer are unchanged.
 
+For Windows **MSVC** warm-ups and measured builds, inspect the `link.exe`
+command for the DLL or executable in `*_build.log`. MSBuild reports native
+task command lines; Ninja also prints CMake's linker invocation and retains
+its response files. For Ninja `@file.rsp` arguments, see the matching
+`*_link_responses.log` collected after a successful build, outside the timer.
+Check the explicit `/LTCG` option on the relevant link, not `/LTCGOUT`,
+compiler `/GL`, a configure summary or a linker diagnostic. If the command
+or required response contents are missing, the option is unconfirmed.
+This only changes reporting, not optimization or scheduling; writing the
+extra build output is part of the timed process. Older archives are unchanged.
+
 ## Select a Windows LLVM distribution
 
 Set `opencv_build:llvm_root="D:\Toolchains\LLVM build"` (example path) to use

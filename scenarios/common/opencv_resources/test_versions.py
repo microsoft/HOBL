@@ -19,6 +19,18 @@ from .versions import prepared_group, selected_versions
 
 
 class VersionTests(unittest.TestCase):
+    def assert_msvc_link_evidence(self, raw, phase, ninja=False):
+        output = (raw / f'{phase}_1_build.log').read_text(encoding='utf-8-sig').lower()
+        links = [line for line in output.splitlines() if 'link.exe' in line and '/out:' in line and 'vs_link_' not in line]
+        for target, ltcg in [('opencv_world.dll', True), ('opencv_version.exe', False)]:
+            command, = [line for line in links if target in line]
+            self.assertEqual('/ltcg' in command.split(), ltcg, command)
+        if ninja:
+            self.assertIn('@', links[0])
+            responses = (raw / f'{phase}_1_link_responses.log').read_text(encoding='utf-8-sig').lower()
+            self.assertIn('world.c.obj', responses)
+            self.assertNotIn('[response contents unavailable]', responses)
+
     @unittest.skipUnless(shutil.which('cmake'), 'CMake required')
     def test_scoped_recipe_and_resolved_inventory(self):
         recipe = Path(__file__).with_name('recipes.cmake').resolve()
@@ -379,8 +391,7 @@ class Probe {
                 'cmake_minimum_required(VERSION 3.24)\nproject(fixture C CXX)\n'
                 'set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")\n'
                 'if(BUILD_opencv_world)\n'
-                '  add_library(opencv_world SHARED world.c)\n'
-                '  set_target_properties(opencv_world PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)\nendif()\n'
+                '  add_library(opencv_world SHARED world.c)\nendif()\n'
                 'if(BUILD_EXAMPLES)\n'
                 '  add_executable(example_cpp_fixture version.c)\n'
                 '  if(TARGET opencv_world)\n    target_link_libraries(example_cpp_fixture PRIVATE opencv_world)\n  endif()\nendif()\n'
@@ -392,7 +403,8 @@ class Probe {
                 'set_source_files_properties("${late}" PROPERTIES COMPILE_DEFINITIONS FIXTURE_DISPATCH=1)\n'
                 'add_executable(opencv_version version.c "${late}")\ninstall(TARGETS opencv_version DESTINATION bin)\n')
             (origin / 'template.in').write_bytes(b'int generated_function() { return 1; }\n')
-            (origin / 'world.c').write_text('int fixture_value(void) { return 1; }\n')
+            export = '__declspec(dllexport) ' if win else ''
+            (origin / 'world.c').write_text(export + 'int fixture_value(void) { return 1; }\n')
             dsp = origin / 'webp/src/dsp'
             dsp.mkdir(parents=True)
             (origin / 'webp/CMakeLists.txt').write_text(
@@ -401,6 +413,13 @@ class Probe {
             (dsp / 'pixels_avx2.c').write_text('#include <immintrin.h>\n__m256i add(__m256i a, __m256i b) { return _mm256_add_epi8(a,b); }\n')
             (dsp / 'plain.c').write_text('int plain(void) { return 1; }\n')
             (origin / 'version.c').write_text('#include <stdlib.h>\nint main(void) { return getenv("HOBL_FIXTURE_BAD_PRODUCT") != NULL; }\n')
+            if win and (scoped or scheduling == 'msvc'):
+                # Positive DLL and negative executable in the same real Release build.
+                with (origin / 'CMakeLists.txt').open('a') as f:
+                    f.write('target_compile_options(opencv_world PRIVATE /GL)\n'
+                            'target_link_options(opencv_world PRIVATE /LTCG)\n')
+                if scoped:
+                    env['CMAKE_NINJA_FORCE_RESPONSE_FILE'] = '1'
             if scoped:
                 for name in ('dnn', 'video', 'photo'):
                     sub = origin / 'modules' / name
@@ -441,6 +460,8 @@ class Probe {
                     else:
                         cmd = ['zsh', resources / (module + '_run.sh'), original, original, grp['group'], 'measured', '1']
                     self.assertEqual(loop_result(run(*cmd).stdout)['status'], 'passed')
+                    if win:
+                       self.assert_msvc_link_evidence(raw, 'measured', ninja=True)
                 self.assertEqual(len(ids), 3)
                 return
 
@@ -479,10 +500,12 @@ class Probe {
                     lines = (raw / f'{phase}_1_run.log').read_text(encoding='utf-8-sig').splitlines()
                     command, = [json.loads(line.split('=', 1)[1]) for line in lines if line.startswith('HOBL_OPENCV_BUILD_COMMAND=')]
                     self.assertEqual(Path(command.pop('executable')), Path(group['cmake_executable']))
-                    native = (props if on else []) + package_args
+                    native = (props if on else []) + (['/clp:ShowCommandLine'] if scheduling == 'msvc' else []) + package_args
                     self.assertEqual(command, dict(tuned_msbuild=on, parallel_jobs=n,
                                                    arguments=base_args + (['--'] + native if native else [])))
                     values = witness.read_text(encoding='utf-8-sig').strip()
+                    if scheduling == 'msvc':
+                        self.assert_msvc_link_evidence(raw, phase)
                     if on:
                         server = 'true' if scheduling == 'msvc' else defaults.rsplit('|', 1)[-1]
                         self.assertEqual(values, f'true|{n}|true|{server}')
