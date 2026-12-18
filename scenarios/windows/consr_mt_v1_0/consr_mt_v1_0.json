@@ -127,6 +127,15 @@
                 "type": "Include"
             },
             {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "20MLNWJ",
+                "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\cm_setup",
+                "type": "Include"
+            },
+            {
                 "children": [
                     {
                         "children": [],
@@ -528,7 +537,7 @@
                     {
                         "children": [],
                         "delay": "0.0",
-                        "description": "Cleanup large files, zip and creation script",
+                        "description": "Cleanup large files and creation script",
                         "enabled": true,
                         "file_name": [
                             "code_1YFTRC4.py"

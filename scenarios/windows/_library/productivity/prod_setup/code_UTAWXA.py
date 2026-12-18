@@ -71,3 +71,5 @@ def run(scenario):
     if not upload_successful:
         logging.error("Could not copy productivity content to onedrive in 12 tries.")
         scenario.fail("Could not copy productivity content to onedrive in 12 tries.")
+
+    scenario._sleep_to_now()

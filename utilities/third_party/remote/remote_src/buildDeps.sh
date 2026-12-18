@@ -2,7 +2,7 @@
 
 usage() {
     echo "Usage: $0 -a <arch>"
-    echo "  -a: Target architecture. Supported: x64, ARM64. (Default: x64)"
+    echo "  -a: Target architecture. Supported values: x64, ARM64, macos, linux (default: x64)"
     exit 1
 }
 
@@ -19,7 +19,7 @@ while getopts "a:" opt; do
     esac
 done
 
-if [ "$ARCH" != "x64" ] && [ "$ARCH" != "ARM64" ] && [ "$ARCH" != "macos" ]; then
+if [ "$ARCH" != "x64" ] && [ "$ARCH" != "ARM64" ] && [ "$ARCH" != "macos" ] && [ "$ARCH" != "linux" ]; then
     echo "Error: Unsupported architecture: $ARCH"
     usage
 fi
@@ -28,6 +28,15 @@ echo "Building for architecture: $ARCH"
 
 if [ "$ARCH" == "macos" ]; then
     brew install libpng jpeg-turbo
+    exit
+fi
+
+if [ "$ARCH" == "linux" ]; then
+    sudo apt update
+    sudo apt install build-essential cmake pkg-config
+    sudo apt install zlib1g-dev libx11-dev libjpeg-turbo8-dev libpng-dev
+    sudo apt install libxcb1-dev libxcb-xtest0-dev libxcb-keysyms1-dev
+    sudo apt install libglib2.0-dev libpipewire-0.3-dev libspa-0.2-dev
     exit
 fi
 

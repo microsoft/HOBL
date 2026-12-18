@@ -34,4 +34,5 @@ def run_user_only():
     import_run_user_only('scenarios\\windows\\consr_mt_v1_0\\lib\\cm_run')
     import_run_user_only('scenarios\\windows\\consr_mt_v1_0\\lib\\misc\\taskmanager_setup')
     Params.setUserDefault('teams', 'send_screen', '0', desc='', valOptions=['0', '1'], multiple=True)
+    import_run_user_only('scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\cm_setup')
     return

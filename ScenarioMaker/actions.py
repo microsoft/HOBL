@@ -553,7 +553,7 @@ class ActionDialog(QDialog):
             layout.addRow(QLabel("Relationship"), self.relationshipCombo)
         if 'trace_process' in self.action:
             self.traceProcessCombo = QComboBox()
-            self.traceProcessCombo.addItems(['settle', 'pixel_change', 'template'])
+            self.traceProcessCombo.addItems(['settle', 'pixel_change'])
             trace_process = self.action[u'trace_process']
             for index in range(self.traceProcessCombo.count()):
                 if self.traceProcessCombo.itemText(index).startswith(trace_process):

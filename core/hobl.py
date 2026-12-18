@@ -71,6 +71,7 @@ params.setDefault('global', 'iterations', '1', desc="How many time to repeat the
 params.setDefault('global', 'training_mode', '0', desc="Specify if this is a training run (1) or not (0).", valOptions=["0", "1"])
 params.setDefault('global', 'platform', '[PLATFORM]', desc="Operating system platform.", valOptions=["[PLATFORM]", "Windows", "Android", "W365", "MacOS", "Linux"])
 params.setDefault('global', 'msa_account', '', desc="The test account that Windows and apps will be logged in with.")
+params.setDefault('global', 'msa_otp_secret', '', desc="The OTP secret for the MSA account.")
 params.setDefault('global', 'dut_password', '', desc="The password for the test account (msa_account).")
 params.setDefault('global', 'dut_ip', '127.0.0.1', desc="IP address of the Device Under Test (name can be used if DNS is supported).")
 params.setDefault('global', 'dut_name', '', desc="Name of the Device Under Test.  Every DUT on the lab network needs to have a unique name.")
@@ -492,17 +493,12 @@ def prep_check(test_name):
 
 
 def write_desktop_ini(path, status):
-    output = host_call(r"cmd /C utilities\open_source\UpdateIcon\UpdateIcon.exe " + path + " " + status)
+    output = host_call(r"cmd /C utilities\open_source\UpdateIcon\bin\Release\net10.0\UpdateIcon.exe " + path + " " + status)
     if output == "0":
         return
     else:
-        # Most likely failure of UpdateIcon is that .net runtime is not installed, so install it.
-        print ("Installing dotnet runtime")
-        host_call(r"cmd /C setup\src\dotnet-runtime-6.0.7-win-x86.exe /quiet")
-        time.sleep(15)
-        # Then try again
-        host_call(r"cmd /C utilities\open_source\UpdateIcon\UpdateIcon.exe " + path + " " + status)
-
+        # Most likely failure of UpdateIcon is that expected .net runtime is not installed.
+        print (" ERROR - Execution of UpdateIcon failed.  Most likely due to missing expected .net runtime.")
 
 def get_test_module(test_name, ext_paths=[]):
     parent_modules = get_parent_modules(["scenarios"], ext_paths=ext_paths)

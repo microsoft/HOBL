@@ -2,7 +2,7 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 ##
-# Prepare the Productivity Powershell test
+# Prepare the Office apps, including Outlook (classic) and Outlook (new).
 #
 # Setup instructions:
 ##
@@ -12,7 +12,7 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 import os
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 import time
@@ -39,7 +39,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
     word_untrusted_doc = "Test-Scrolling-3d.docx"
     ppt_doc = "sample.pptx"
 
-    # outlook_driver = None
+    outlook_driver = None
     outlook_new_driver = None
     onenote_driver = None
     word_driver = None
@@ -121,10 +121,10 @@ class ProductivityPrep(core.app_scenario.Scenario):
         self._call(["cmd.exe", f'/C reg add "{key}" /v "AutoSaveToggleOnPPT" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "AutoSaveToggleOnWord" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "CloudSettingsSyncTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "FocusedInboxTeachingCallout_2" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "HubBarTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "MessageExtensionsTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "Olk_SearchBoxTitleBar_SLR_Sequence" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "FocusedInboxTeachingCallout_2" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "HubBarTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "MessageExtensionsTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "Olk_SearchBoxTitleBar_SLR_Sequence" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "OneNoteFullPageViewButtonCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "OneNoteInkCalloutId" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "OneNoteModernLayoutVerticalCollapsedStateSequence" /t REG_DWORD /d 2 /f > null 2>&1'])
@@ -132,11 +132,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
         self._call(["cmd.exe", f'/C reg add "{key}" /v "PPT_InsertCameo_Callout" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "PPT_RecordVideoPresentation_Callout" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "RibbonOverflowTeachingCalloutID" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "RoamingSigTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "SLRToggleReplaceTeachingCalloutID" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "TryNewOutlookToggle" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "UseTighterSpacingTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
-        # self._call(["cmd.exe", f'/C reg add "{key}" /v "UseToDoAppTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "RoamingSigTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "SLRToggleReplaceTeachingCalloutID" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "TryNewOutlookToggle" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "UseTighterSpacingTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
+        self._call(["cmd.exe", f'/C reg add "{key}" /v "UseToDoAppTeachingCallout" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "VersionHistoryRenameCalloutExcel" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "VersionHistoryRenameCalloutPPT" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "VersionHistoryRenameCalloutWord" /t REG_DWORD /d 2 /f > null 2>&1'])
@@ -233,126 +233,10 @@ class ProductivityPrep(core.app_scenario.Scenario):
         ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
         time.sleep(2)
 
-        # Unpin Outlook (classic), if it exists
-        try:
-            logging.info("Checking for 'Outlook (classic)'.")
-            icon = self._get_app_tray(self.desktop).find_element_by_name("Outlook (classic)")
-        except Exception as e1:
-            try:
-                logging.info("Name not found, checking for Outlook (classic) by AutomationId")
-                icon = self._get_app_tray(self.desktop).find_element_by_accessibility_id("Appid: Microsoft.Office.OUTLOOK.EXE.15")
-            except Exception as e2:
-                logging.info("Neither Outlook (classic) name nor AutomationId variant found")
-                icon = None
-        if icon:
-            try:
-                time.sleep(3)
-                ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                time.sleep(3)
-                logging.info("Unpinning Outlook (classic).")
-                self.desktop.find_element_by_name("Unpin from taskbar").click()
-                time.sleep(1)
-            except Exception as e3:
-                logging.warning("Failed to unpin Outlook (classic): %s", str(e3))
-        ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
-        pass
-        # New method, avoiding use of unreliable Start menu
-        # Check for pinned apps
-        for app in ["Outlook (new)", "Word", "OneNote", "PowerPoint", "Excel"]:
-            if app == "Outlook (new)":
-                app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
-                app_cmd = f'explorer.exe "shell:AppsFolder\\{app_id}"'
-            else:
-                app_cmd = app.upper()
-                if app == "Word":
-                    app_cmd = "WINWORD"
-                elif app == "PowerPoint":
-                    app_cmd = "POWERPNT"
-                app_cmd += ".EXE"
-                app_id = "Microsoft.Office." + app_cmd + ".15"
-            try:
-                if app == "Outlook (new)":
-                    app_elem = self._get_app_tray(self.desktop).find_element_by_accessibility_id("Appid: " + app_id)
-                else:
-                    app_elem = self._get_app_tray(self.desktop).find_element_by_name(app)
-            except:
-                try:
-                    try:
-                        app_elem = self.desktop.find_element_by_accessibility_id("Appid: " + app_id)
-                    except:
-                        app_elem = self.desktop.find_element_by_accessibility_id(app_id)
-                except:
-                    app_elem = None
-            if app_elem:
-                if app == "Outlook (new)":
-                    ActionChains(self.desktop).move_to_element(app_elem).context_click().perform()
-                    time.sleep(3)
-                    try:
-                        self.desktop.find_element_by_name("Unpin from taskbar")
-                    except:
-                        self.desktop.find_element_by_name("Pin to taskbar").click()
-                    ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
-                logging.info(app + " already pinned.")
-                continue
-
-            self._call(["cmd.exe", '/C start "" ' + app_cmd], blocking=False)
-            time.sleep(10)
-            if app == "OneNote":
-                time.sleep(10)
-
-            try:
-                icon = self.desktop.find_element_by_accessibility_id("Appid: " + app_id)
-            except:
-                icon = self.desktop.find_element_by_accessibility_id(app_id)
-
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-            time.sleep(3)
-            self.desktop.find_element_by_name("Pin to taskbar").click()
-
-            # Unpin and repin to work around Windows bug
-            time.sleep(3)
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-            time.sleep(3)
-            self.desktop.find_element_by_name("Unpin from taskbar").click()
-            time.sleep(3)
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-            time.sleep(3)
-            self.desktop.find_element_by_name("Pin to taskbar").click()
-
-                # Pin it
-                # Launch from command line
-                # app_cmd = app.upper()
-                # if app == "Word":
-                #     app_cmd = "WINWORD"
-                # if app == "PowerPoint":
-                #     app_cmd = "POWERPNT"
-                # if app == "Outlook (classic)":
-                #     app_cmd = "OUTLOOK"
-                # app_cmd = app_cmd + ".EXE"
-                # self._call(["cmd.exe", "/C start " + app_cmd], blocking=False)
-                # time.sleep(10)
-                # if app == "OneNote":
-                #     time.sleep(10) # wait 10 more seconds for OneNote to update app if necessary
-                # try:
-                #     icon = self.desktop.find_element_by_accessibility_id("Appid: Microsoft.Office." + app_cmd + ".15")
-                # except:
-                #     icon = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
-                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                # time.sleep(3)
-                # self.desktop.find_element_by_name("Pin to taskbar").click()
-                # # Unpin and repin to work around Windows bug that results in blank icons
-                # time.sleep(3)
-                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                # time.sleep(3)
-                # self.desktop.find_element_by_name("Unpin from taskbar").click()
-                # time.sleep(3)
-                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                # time.sleep(3)
-                # self.desktop.find_element_by_name("Pin to taskbar").click()
+        self._pin_apps()
 
         # Kill all the apps because the popups are too hard to deal with when all apps are open
-        # self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
-        self._kill("olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
+        self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
 
         ##############################
         # Outlook (new)
@@ -730,358 +614,358 @@ class ProductivityPrep(core.app_scenario.Scenario):
             logging.info("Outlook (new) blank compose window maximized and closed; mailbox is visible.")
 
         ##############################
-        # Outlook (classic) setup is disabled while switching to Outlook (new).
+        # Outlook (classic)
         ##############################
 
-        # self.launchOrSwitchApp(self.desktop, "Outlook")
-        # logging.info("Waiting 20s for Outlook to fully open.")
-        # time.sleep(20)
-        # self.desktop = self._launchApp(desired_caps)
+        self.launchOrSwitchApp(self.desktop, "Outlook (classic)")
+        logging.info("Waiting 20s for Outlook to fully open.")
+        time.sleep(20)
+        self.desktop = self._launchApp(desired_caps)
         # self.desktop.implicitly_wait(5)
-        # max_loops = 30
-        # for x in range(max_loops):
-            # open_windows = 0
+        max_loops = 30
+        for x in range(max_loops):
+            open_windows = 0
 
-            # try:
-                # logging.info("Checking reopen item prompt")
-                # self.desktop.find_element_by_name('No').click()
-                # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking reopen item prompt")
+                self.desktop.find_element_by_name('No').click()
+                time.sleep(3)
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for Theme popup")
-                # self.desktop.find_element_by_xpath('//*[contains(@Name, "Choose a theme")]')
-                # self.desktop.find_element_by_name('OK').click()
-                # logging.info("Clicked OK on Theme popup.")
-                # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for Theme popup")
+                self.desktop.find_element_by_xpath('//*[contains(@Name, "Choose a theme")]')
+                self.desktop.find_element_by_name('OK').click()
+                logging.info("Clicked OK on Theme popup.")
+                time.sleep(3)
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for Got it")
-                # self.desktop.find_element_by_name('Got it').click()
-                # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for Got it")
+                self.desktop.find_element_by_name('Got it').click()
+                time.sleep(3)
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for 'Microsoft respects your privacy'")
-                # win = self.desktop.find_element_by_name('Microsoft respects your privacy')
-                # win.find_element_by_name("Next").click()
-                # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for 'Microsoft respects your privacy'")
+                win = self.desktop.find_element_by_name('Microsoft respects your privacy')
+                win.find_element_by_name("Next").click()
+                time.sleep(3)
+            except:
+                pass
 
             # Check for copilot popup
-            # try:
-                # logging.info("Checking for Copilot popup")
-                # self.desktop.find_element_by_xpath('//*[contains(@Name, "Copilot included")]')
-                # try:
-                    # self.desktop.find_element_by_name('Got it').click()
-                    # logging.info("Clicked 'Got it' on Copilot popup.")
-                    # time.sleep(3)
-                # except:
-                    # self.desktop.find_element_by_name('Close').click()
-                    # logging.info("Clicked 'Close' on Copilot popup.")
-                    # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for Copilot popup")
+                self.desktop.find_element_by_xpath('//*[contains(@Name, "Copilot included")]')
+                try:
+                    self.desktop.find_element_by_name('Got it').click()
+                    logging.info("Clicked 'Got it' on Copilot popup.")
+                    time.sleep(3)
+                except:
+                    self.desktop.find_element_by_name('Close').click()
+                    logging.info("Clicked 'Close' on Copilot popup.")
+                    time.sleep(3)
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for privacy pop up")
-                # self.desktop.find_element_by_name('Getting better together')
-            # except:
-                # pass
-            # else:
+            try:
+                logging.info("Checking for privacy pop up")
+                self.desktop.find_element_by_name('Getting better together')
+            except:
+                pass
+            else:
                 # Click "Don't send optional data"
                 # self.desktop.find_element_by_name("Don't send").click()
-                # self.desktop.find_element_by_xpath('//Button[contains(@Name, "t send")]').click()
-                # time.sleep(2)
+                self.desktop.find_element_by_xpath('//Button[contains(@Name, "t send")]').click()
+                time.sleep(2)
 
-            # try:
-                # logging.info("Checking for 'Powering your experiences'")
-                # self.desktop.find_element_by_name('Powering your experiences')
-            # except:
-                # pass
-            # else:
-                # self.desktop.find_element_by_name("Done").click()
-                # time.sleep(2)
+            try:
+                logging.info("Checking for 'Powering your experiences'")
+                self.desktop.find_element_by_name('Powering your experiences')
+            except:
+                pass
+            else:
+                self.desktop.find_element_by_name("Done").click()
+                time.sleep(2)
 
 
-            # try:
-                # logging.info("Checking for Privacy option")
-                # win = self.desktop.find_element_by_name('Your privacy option')
-                # win.find_element_by_name("Close").click()
-                # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for Privacy option")
+                win = self.desktop.find_element_by_name('Your privacy option')
+                win.find_element_by_name("Close").click()
+                time.sleep(3)
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for Privacy matters")
-                # win = self.desktop.find_element_by_name('Your privacy matters')
-                # win.find_element_by_name("Close").click()
-                # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for Privacy matters")
+                win = self.desktop.find_element_by_name('Your privacy matters')
+                win.find_element_by_name("Close").click()
+                time.sleep(3)
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for Privacy Settings Applied")
-                # win = self.desktop.find_element_by_name('Privacy Settings Applied')
-                # win.find_element_by_name("OK").click()
-            # except:
-                # pass
+            try:
+                logging.info("Checking for Privacy Settings Applied")
+                win = self.desktop.find_element_by_name('Privacy Settings Applied')
+                win.find_element_by_name("OK").click()
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for safe mode pop up")
-                # self.desktop.find_element_by_xpath('//*[contains(@Name, "safe mode")]')
-            # except:
-                # pass
-            # else:
-                # logging.info("Safe mode window is present")
-                # open_windows += 1
-                # self.desktop.find_element_by_name("No").click()
-                # time.sleep(3)
+            try:
+                logging.info("Checking for safe mode pop up")
+                self.desktop.find_element_by_xpath('//*[contains(@Name, "safe mode")]')
+            except:
+                pass
+            else:
+                logging.info("Safe mode window is present")
+                open_windows += 1
+                self.desktop.find_element_by_name("No").click()
+                time.sleep(3)
 
-            # try:
-                # logging.info("Checking for 'Don't personalize' button")
-                # self.desktop.find_element_by_name("Don't personalize").click()
-                # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for 'Don't personalize' button")
+                self.desktop.find_element_by_name("Don't personalize").click()
+                time.sleep(3)
+            except:
+                pass
 
-            # try:
-                # logging.info("Checking for 'cutting edge' pop up")
-                # cutting_edge = self.desktop.find_element_by_name("You're on the cutting edge")
-            # except:
-                # pass
-            # else:
-                # logging.info("'Cutting edge' window is present")
-                # open_windows += 1
-                # cutting_edge.find_element_by_name("Close").click()
-                # time.sleep(3)
+            try:
+                logging.info("Checking for 'cutting edge' pop up")
+                cutting_edge = self.desktop.find_element_by_name("You're on the cutting edge")
+            except:
+                pass
+            else:
+                logging.info("'Cutting edge' window is present")
+                open_windows += 1
+                cutting_edge.find_element_by_name("Close").click()
+                time.sleep(3)
 
-            # try:
-                # logging.info("Checking for 'Get started' pop up")
-                # get_started = self.desktop.find_element_by_name("Get started")
-            # except:
-                # pass
-            # else:
-                # logging.info("'Get started' window is present")
-                # open_windows += 1
-                # get_started.find_element_by_name("Get started").click()
-                # time.sleep(3)
+            try:
+                logging.info("Checking for 'Get started' pop up")
+                get_started = self.desktop.find_element_by_name("Get started")
+            except:
+                pass
+            else:
+                logging.info("'Get started' window is present")
+                open_windows += 1
+                get_started.find_element_by_name("Get started").click()
+                time.sleep(3)
 
-            # if self.fast_mode != '0':
-                # break
+            if self.fast_mode != '0':
+                break
 
-            # try:
-                # logging.info("Checking if we need to setup the account")
-                # self.desktop.find_element_by_name("Outlook")
-                # self.desktop.find_element_by_name("Advanced options collapsed")
-                # self.desktop.find_element_by_name("Connect")
-            # except:
-                # pass
-            # else:
-                # logging.info("Account setup window is present")
-                # open_windows += 1
-                # ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+            try:
+                logging.info("Checking if we need to setup the account")
+                self.desktop.find_element_by_name("Outlook")
+                self.desktop.find_element_by_name("Advanced options collapsed")
+                self.desktop.find_element_by_name("Connect")
+            except:
+                pass
+            else:
+                logging.info("Account setup window is present")
+                open_windows += 1
+                ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
                 # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
-                # self.desktop.find_element_by_name("Connect").click()
-                # time.sleep(10)
-                # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
-                # time.sleep(5)
-                # ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
-                # time.sleep(10)
+                self.desktop.find_element_by_name("Connect").click()
+                time.sleep(10)
+                ActionChains(self.desktop).send_keys(self.email_password).send_keys(Keys.ENTER).perform()
+                time.sleep(5)
+                ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                time.sleep(10)
             
-            # try:
-                # logging.info("Checking problem with account")
-                # self.desktop.find_element_by_name("Retry").click()
-                # logging.info("Problem with account is present")
-                # time.sleep(10)
-            # except:
-                # pass
+            try:
+                logging.info("Checking problem with account")
+                self.desktop.find_element_by_name("Retry").click()
+                logging.info("Problem with account is present")
+                time.sleep(10)
+            except:
+                pass
 
-            # try:
+            try:
                 # If Retry, probably need to enter email again
-                # logging.info("Checking Sign in")
-                # self.desktop.find_element_by_name("Sign in")
-            # except:
-                # pass
-            # else:
-                # logging.info("Sign in window is present")
-                # open_windows += 1
-                # ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+                logging.info("Checking Sign in")
+                self.desktop.find_element_by_name("Sign in")
+            except:
+                pass
+            else:
+                logging.info("Sign in window is present")
+                open_windows += 1
+                ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
                 # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
-                # self.desktop.find_element_by_name("Next").click()
-                # time.sleep(7)
-                # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
-                # time.sleep(5)
-                # ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
-                # time.sleep(10)
+                self.desktop.find_element_by_name("Next").click()
+                time.sleep(7)
+                ActionChains(self.desktop).send_keys(self.email_password).send_keys(Keys.ENTER).perform()
+                time.sleep(5)
+                ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                time.sleep(10)
 
-            # try:
-                # logging.info("Checking for Windows Security")
-                # self.desktop.find_element_by_name('Windows Security')
-            # except:
-                # pass
-            # else:
-                # logging.info("Security window is present")
-                # open_windows += 1
-                # password_field = self.desktop.find_element_by_name("Password")
-                # password_field.click()
-                # password_field.send_keys(self.email_password)
-                # time.sleep(1)
-                # self.desktop.find_element_by_name("Remember my credentials").click()
-                # time.sleep(1)
-                # self.desktop.find_element_by_name("OK").click()
-                # time.sleep(1)
+            try:
+                logging.info("Checking for Windows Security")
+                self.desktop.find_element_by_name('Windows Security')
+            except:
+                pass
+            else:
+                logging.info("Security window is present")
+                open_windows += 1
+                password_field = self.desktop.find_element_by_name("Password")
+                password_field.click()
+                password_field.send_keys(self.email_password)
+                time.sleep(1)
+                self.desktop.find_element_by_name("Remember my credentials").click()
+                time.sleep(1)
+                self.desktop.find_element_by_name("OK").click()
+                time.sleep(1)
 
-            # try:
-                # logging.info("Checking for Enter Password")
-                # self.desktop.find_element_by_name('Enter Password')
-            # except:
-                # pass
-            # else:
-                # logging.info("Password window is present")
-                # open_windows += 1
-                # password_field = self.desktop.find_element_by_name("Password")
-                # password_field.click()
-                # password_field.send_keys(self.email_password)
-                # time.sleep(1)
-                # self.desktop.find_element_by_name("Remember my credentials").click()
-                # time.sleep(1)
-                # self.desktop.find_element_by_name("OK").click()
-                # time.sleep(1)
+            try:
+                logging.info("Checking for Enter Password")
+                self.desktop.find_element_by_name('Enter Password')
+            except:
+                pass
+            else:
+                logging.info("Password window is present")
+                open_windows += 1
+                password_field = self.desktop.find_element_by_name("Password")
+                password_field.click()
+                password_field.send_keys(self.email_password)
+                time.sleep(1)
+                self.desktop.find_element_by_name("Remember my credentials").click()
+                time.sleep(1)
+                self.desktop.find_element_by_name("OK").click()
+                time.sleep(1)
 
-            # try:
-                # logging.info("Checking for Advanced Setup")
-                # WebDriverWait(self.desktop, 20).until(EC.presence_of_element_located((By.NAME,'Advanced setup')))
-            # except:
-                # pass
-            # else:
-                # logging.info("Advanced setup is present")
-                # open_windows += 1
-                # self.desktop.find_element_by_name("Microsoft 365").click()
-                # time.sleep(5)
+            try:
+                logging.info("Checking for Advanced Setup")
+                WebDriverWait(self.desktop, 20).until(EC.presence_of_element_located((By.NAME,'Advanced setup')))
+            except:
+                pass
+            else:
+                logging.info("Advanced setup is present")
+                open_windows += 1
+                self.desktop.find_element_by_name("Microsoft 365").click()
+                time.sleep(5)
 
-            # try:
-                # logging.info("Checking for Account is added window")
+            try:
+                logging.info("Checking for Account is added window")
                 # Uncheck setup outlook mobile
-                # phone_elem = WebDriverWait(self.desktop, 20).until(EC.presence_of_element_located((By.NAME,"Set up Outlook Mobile on my phone, too")))
-                # if phone_elem.is_selected():
-                    # phone_elem.click()
-                    # time.sleep(1)
-                # else:
-                    # logging.info("Set up Outlook Mobile is already unchecked")
-            # except:
-                # pass
-            # else:
-                # logging.info("Account is added window is present")
-                # open_windows += 1
-                # self.desktop.find_element_by_name("Done").click()
-                # time.sleep(20) # Wait for outlook to fully launch
+                phone_elem = WebDriverWait(self.desktop, 20).until(EC.presence_of_element_located((By.NAME,"Set up Outlook Mobile on my phone, too")))
+                if phone_elem.is_selected():
+                    phone_elem.click()
+                    time.sleep(1)
+                else:
+                    logging.info("Set up Outlook Mobile is already unchecked")
+            except:
+                pass
+            else:
+                logging.info("Account is added window is present")
+                open_windows += 1
+                self.desktop.find_element_by_name("Done").click()
+                time.sleep(20) # Wait for outlook to fully launch
 
             # Check for copilot popup
-            # try:
-                # logging.info("Checking for Copilot popup")
-                # self.desktop.find_element_by_xpath('//*[contains(@Name, "Copilot included")]')
-                # try:
-                    # self.desktop.find_element_by_name('Got it').click()
-                    # logging.info("Clicked 'Got it' on Copilot popup.")
-                    # time.sleep(3)
-                # except:
-                    # self.desktop.find_element_by_name('Close').click()
-                    # logging.info("Clicked 'Close' on Copilot popup.")
-                    # time.sleep(3)
-            # except:
-                # pass
+            try:
+                logging.info("Checking for Copilot popup")
+                self.desktop.find_element_by_xpath('//*[contains(@Name, "Copilot included")]')
+                try:
+                    self.desktop.find_element_by_name('Got it').click()
+                    logging.info("Clicked 'Got it' on Copilot popup.")
+                    time.sleep(3)
+                except:
+                    self.desktop.find_element_by_name('Close').click()
+                    logging.info("Clicked 'Close' on Copilot popup.")
+                    time.sleep(3)
+            except:
+                pass
             
             # Check for Theme popup
-            # try:
-                # logging.info("Checking for Theme popup")
-                # self.desktop.find_element_by_xpath('//*[contains(@Name, "Choose a theme")]')
-                # self.desktop.find_element_by_name('OK').click()
-                # logging.info("Clicked OK on Theme popup.")
-                # time.sleep(3)
-            # except:
-                # pass
-            # else:
-                # open_windows += 1
+            try:
+                logging.info("Checking for Theme popup")
+                self.desktop.find_element_by_xpath('//*[contains(@Name, "Choose a theme")]')
+                self.desktop.find_element_by_name('OK').click()
+                logging.info("Clicked OK on Theme popup.")
+                time.sleep(3)
+            except:
+                pass
+            else:
+                open_windows += 1
 
-            # if open_windows == 0:
-                # break
+            if open_windows == 0:
+                break
 
         # fail the test if it gets to the end of the last iteration without meeting the conditions to break out
-        # if x >= max_loops-1:
-            # logging.error(f"Unable to dismiss all popups in {max_loops} iterations.  Check video or failedscreen.png for something that needs to be manually dismissed.")
-            # self.fail()
+        if x >= max_loops-1:
+            logging.error(f"Unable to dismiss all popups in {max_loops} iterations.  Check video or failedscreen.png for something that needs to be manually dismissed.")
+            self.fail()
 
-        # if self.fast_mode == '0':
-            # win = WebDriverWait(self.desktop, 120).until(EC.presence_of_element_located((By.CLASS_NAME,'rctrl_renwnd32')))
-            # self.outlook_driver = self.getDriverFromWin(win)
+        if self.fast_mode == '0':
+            win = WebDriverWait(self.desktop, 120).until(EC.presence_of_element_located((By.CLASS_NAME,'rctrl_renwnd32')))
+            self.outlook_driver = self.getDriverFromWin(win)
             # self.outlook_driver.maximize_window()
             # Restore window first to handle the case we accidentally went into Zen mode
-            # ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" r").key_up(Keys.ALT).perform()
-            # time.sleep(1)
+            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" r").key_up(Keys.ALT).perform()
+            time.sleep(1)
             # Maximize window
-            # ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
-            # time.sleep(2)
+            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            time.sleep(2)
 
-            # try:
+            try:
                 # Dismiss metered connection warning
-                # warning = self.outlook_driver.find_element_by_name("Connect Anyway")
-                # warning.click()
-                # time.sleep(1)
-            # except:
-                # pass
+                warning = self.outlook_driver.find_element_by_name("Connect Anyway")
+                warning.click()
+                time.sleep(1)
+            except:
+                pass
 
-            # try:
-                # self.outlook_driver.find_element_by_name("Got it").click()
-            # except:
-                # pass
+            try:
+                self.outlook_driver.find_element_by_name("Got it").click()
+            except:
+                pass
 
-            # try:
+            try:
                 # Pin ribbon
-                # ribbon = self.outlook_driver.find_element_by_name("Ribbon")
-                # try:
-                    # ribbon.find_element_by_name("Archive...")
+                ribbon = self.outlook_driver.find_element_by_name("Ribbon")
+                try:
+                    ribbon.find_element_by_name("Archive...")
                     # If successful, then ribbon already pinned.
-                # except:
+                except:
                     # Do ctrl-F1 to pin ribbon
-                    # ActionChains(self.outlook_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
-                    # time.sleep(2)
+                    ActionChains(self.outlook_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
+                    time.sleep(2)
 
-            # except Exception as e :
-                # self._page_source(self.outlook_driver)
-                # raise e
+            except Exception as e :
+                self._page_source(self.outlook_driver)
+                raise e
 
             # Set ribbon to Simplified
-            # ActionChains(self.outlook_driver).key_down(Keys.ALT).perform()
-            # time.sleep(0.5)
-            # ActionChains(self.outlook_driver).key_up(Keys.ALT).perform()
-            # time.sleep(0.5)
-            # ActionChains(self.outlook_driver).send_keys("z").perform()
-            # time.sleep(0.5)
-            # ActionChains(self.outlook_driver).send_keys("r").perform()
-            # time.sleep(0.5)
-            # ActionChains(self.outlook_driver).send_keys("i").perform()
-            # time.sleep(3)
+            ActionChains(self.outlook_driver).key_down(Keys.ALT).perform()
+            time.sleep(0.5)
+            ActionChains(self.outlook_driver).key_up(Keys.ALT).perform()
+            time.sleep(0.5)
+            ActionChains(self.outlook_driver).send_keys("z").perform()
+            time.sleep(0.5)
+            ActionChains(self.outlook_driver).send_keys("r").perform()
+            time.sleep(0.5)
+            ActionChains(self.outlook_driver).send_keys("i").perform()
+            time.sleep(3)
 
-            # ribbon = self.outlook_driver.find_element_by_name("Ribbon")
-            # ribbon.find_element_by_name("New Email").click()
-            # time.sleep(3)
+            ribbon = self.outlook_driver.find_element_by_name("Ribbon")
+            ribbon.find_element_by_name("New Email").click()
+            time.sleep(3)
 
             # Maximize new email window
-            # ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
-            # time.sleep(2)
+            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            time.sleep(2)
 
             # Discard instead of send
-            # reply_win = self.desktop.find_element_by_name('Untitled - Message (HTML) ')
-            # reply_win.find_element_by_name("Ribbon").find_element_by_name("Close").click()
-            # time.sleep(1)
-            # reply_win.find_element_by_name("No").click()
-            # time.sleep(3)
+            reply_win = self.desktop.find_element_by_name('Untitled - Message (HTML) ')
+            reply_win.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+            time.sleep(1)
+            reply_win.find_element_by_name("No").click()
+            time.sleep(3)
         ##############################
         # OneNote
         ##############################
@@ -1704,33 +1588,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 By.XPATH, "//Group[@AutomationId='app']/Button[@AutomationId='windowIconClose']")))
         self._page_source(self.outlook_new_driver, name="outlook_new_return")
 
-        # self.launchOrSwitchApp(self.desktop, "Outlook")
-        # time.sleep(10)
-
-        # # Switch back to inbox.  This helps update the status, which sometimes gets stuck.
-        # logging.info("Switching to inbox.")
-        # time.sleep(2)
-        # ActionChains(self.outlook_driver).key_down(Keys.CONTROL).send_keys("y").key_up(Keys.CONTROL).perform()        
-        # time.sleep(2)
-        # ActionChains(self.outlook_driver).send_keys("inbox").perform()
-        # time.sleep(2)
-        # ActionChains(self.outlook_driver).send_keys(Keys.ENTER).perform()
-        # time.sleep(5)
-
-        # try:
-        #     logging.info("Outlook - Checking for online mode")
-        #     self.outlook_driver.find_element_by_name("Connectivity to your server. Online with: Microsoft Exchange")
-        #     logging.info("All folders are up to date")
-        # except:
-        #     try:
-        #         logging.info("Outlook - Waiting for all folders to be up to date...")
-        #         #self.outlook_driver.implicitly_wait(0)
-        #         WebDriverWait(self.outlook_driver, 1200).until(EC.presence_of_element_located((By.NAME, 'Progress All folders are up to date.')))
-        #         logging.info("All folders are up to date")
-        #     except Exception as e :
-        #         self._page_source(self.outlook_driver)
-        #         raise e
-        
         self.success = True
 
     def tearDown(self):
@@ -1784,24 +1641,24 @@ class ProductivityPrep(core.app_scenario.Scenario):
             logging.error("Unable to close OneNote.")
             pass
 
-        # try:
-            # if self.outlook_driver:
-                # time.sleep(2)
-                # self.outlook_driver.implicitly_wait(5)
-                # self.launchOrSwitchApp(self.desktop, "Outlook")
-                # try:
-                    # self.outlook_driver.find_element_by_name("Got it").click()
-                # except:
-                    # pass
-                # try:
-                    # self._page_source(self.desktop)
-                # except:
-                    # pass
-                # self.outlook_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
-                # time.sleep(2)
-        # except:
-            # logging.error("Unable to close Outlook.")
-            # pass
+        try:
+            if self.outlook_driver:
+                time.sleep(2)
+                self.outlook_driver.implicitly_wait(5)
+                self.launchOrSwitchApp(self.desktop, "Outlook (classic)")
+                try:
+                    self.outlook_driver.find_element_by_name("Got it").click()
+                except:
+                    pass
+                try:
+                    self._page_source(self.desktop)
+                except:
+                    pass
+                self.outlook_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+                time.sleep(2)
+        except Exception:
+            self.success = False
+            logging.exception("Unable to close Outlook (classic); prep will not be marked complete.")
 
         try:
             if self.outlook_new_driver:
@@ -1947,12 +1804,70 @@ class ProductivityPrep(core.app_scenario.Scenario):
         except:
             pass
 
+    def _pin_apps(self):
+        for app in ["Outlook (classic)", "Outlook (new)", "Word", "OneNote", "PowerPoint", "Excel"]:
+            if app == "Outlook (new)":
+                app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
+                app_cmd = f'explorer.exe "shell:AppsFolder\\{app_id}"'
+            else:
+                app_cmd = {
+                    "Outlook (classic)": "OUTLOOK",
+                    "Word": "WINWORD",
+                    "PowerPoint": "POWERPNT",
+                }.get(app, app.upper()) + ".EXE"
+                app_id = "Microsoft.Office." + app_cmd + ".15"
+
+            def find_icon():
+                if app not in ("Outlook (classic)", "Outlook (new)"):
+                    try:
+                        return self._get_app_tray(self.desktop).find_element_by_name(app)
+                    except NoSuchElementException:
+                        pass
+                for accessibility_id in ("Appid: " + app_id, app_id):
+                    try:
+                        return self.desktop.find_element_by_accessibility_id(accessibility_id)
+                    except NoSuchElementException:
+                        continue
+                return None
+
+            logging.info("Checking taskbar pin for %s.", app)
+            icon = find_icon()
+            if icon is None:
+                self._call(["cmd.exe", '/C start "" ' + app_cmd], blocking=False)
+                icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
+
+            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            time.sleep(3)
+            if self.desktop.find_elements_by_name("Unpin from taskbar"):
+                ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+                logging.info("%s already pinned.", app)
+                continue
+
+            self.desktop.find_element_by_name("Pin to taskbar").click()
+            # Unpin and repin newly pinned apps to avoid blank Windows taskbar icons.
+            for command in ("Unpin from taskbar", "Pin to taskbar"):
+                time.sleep(3)
+                icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
+                ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+                WebDriverWait(self.desktop, 10).until(
+                    EC.element_to_be_clickable((By.NAME, command))).click()
+            time.sleep(3)
+            icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
+            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            WebDriverWait(self.desktop, 10).until(
+                EC.presence_of_element_located((By.NAME, "Unpin from taskbar")))
+            ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+            logging.info("%s pinned to taskbar.", app)
+
     def launchOrSwitchApp(self, driver, app):
-        # app argument should be one of: Outlook (new), Word, Excel, PowerPoint, OneNote
+        # app argument should be one of: Outlook (classic), Outlook (new), Word, Excel, PowerPoint, OneNote
         logging.info("Launching " + app)
         if app == "Outlook (new)":
             app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
             self._call(["cmd.exe", f'/C start "" explorer.exe "shell:AppsFolder\\{app_id}"'], blocking=False)
+            return
+        if app == "Outlook (classic)":
+            self._call(["cmd.exe", '/C start "" OUTLOOK.EXE'], blocking=False)
             return
         self._get_start_button(driver).click()
         time.sleep(1.5)
@@ -1970,8 +1885,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 app_cmd = "WINWORD"
             elif app == "PowerPoint":
                 app_cmd = "POWERPNT"
-            # elif app == "Outlook":
-            #     app_cmd = "OUTLOOK"
             app_cmd += ".EXE"
             # Try both known accessibility ID formats
             try:
@@ -2008,14 +1921,14 @@ class ProductivityPrep(core.app_scenario.Scenario):
         desired_caps["app"] = "Root"
         desktop_driver = self._launchApp(desired_caps)
 
-        # result = self._call(["tasklist.exe", '/fi "imagename eq outlook.exe"'])
-        # if "No tasks are running" not in result:
-            # try:
-                # self.outlook_driver = self.getDriverFromWin(WebDriverWait(desktop_driver, 5).until(EC.presence_of_element_located((By.CLASS_NAME,'rctrl_renwnd32'))))
-                # self.outlook_driver.maximize_window()
-                # self.outlook_driver.find_element_by_name("Close").click()
-            # except:
-                # pass
+        result = self._call(["tasklist.exe", '/fi "imagename eq outlook.exe"'])
+        if "No tasks are running" not in result:
+            try:
+                self.outlook_driver = self.getDriverFromWin(WebDriverWait(desktop_driver, 5).until(EC.presence_of_element_located((By.CLASS_NAME,'rctrl_renwnd32'))))
+                self.outlook_driver.maximize_window()
+                self.outlook_driver.find_element_by_name("Close").click()
+            except:
+                pass
 
         result = self._call(["tasklist.exe", '/fi "imagename eq onenote.exe"'])
         if "No tasks are running" not in result:
@@ -2066,9 +1979,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 pass
 
         try:
-            # logging.debug("Killing Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            # self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            logging.debug("Killing olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            self._kill("olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            logging.debug("Killing Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
         except:
             pass
