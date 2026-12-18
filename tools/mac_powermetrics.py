@@ -3,6 +3,8 @@
 
 from core.parameters import Params
 from core.app_scenario import Scenario
+from utilities.open_source.parse_mac_powermetrics import MacPowermetricsParser
+import pandas as pd
 import logging
 import os
 
@@ -15,7 +17,7 @@ class Tool(Scenario):
     PID_PARAM_KEY = 'powertool_pid'
 
     Params.setDefault(module, 'interval_ms', '1000', desc="powermetrics sample interval in ms.")
-    Params.setDefault(module, 'samplers', 'battery,cpu_power,gpu_power,ane_power', desc="powermetrics -s sampler list.")
+    Params.setDefault(module, 'samplers', 'battery,cpu_power,gpu_power,ane_power', desc="powermetrics -s sampler list. Specify 'all' to get all samplers.")
     Params.setDefault(module, 'output_file', 'powertrace.plist', desc="Output filename written in dut_data_path.")
 
     stopped = False
@@ -27,13 +29,9 @@ class Tool(Scenario):
             self.fail(msg)
 
     def _stop_powermetrics_process(self):
-        saved_pid = str(Params.get(self.module, self.PID_PARAM_KEY) or '').strip()
-        if saved_pid.isdigit():
-            logging.info(f"Stopping powermetrics PID: {saved_pid}")
-            self._call(["bash", f"-c \"kill -9 {saved_pid}\""], expected_exit_code="", fail_on_exception=False)
-        else:
-            logging.warning("powermetrics PID was not set; using fallback kill")
-            self._call(["bash", "-c \"pkill -x powermetrics\""], expected_exit_code="", fail_on_exception=False)
+        logging.info(f"Stopping powermetrics")
+        cmd = "killall -q powermetrics"
+        self._sudo_bash(cmd)
 
     def _prepare_temp_powermetrics_for_copyback(self):
         if not hasattr(self, 'remote_plist') or not hasattr(self, 'remote_temp_plist'):
@@ -93,11 +91,13 @@ class Tool(Scenario):
 
         interval_ms = Params.get(self.module, 'interval_ms')
         samplers = Params.get(self.module, 'samplers')
+        self.all_samplers = (samplers.lower() == 'all')
 
-        cmd = (
-            f"powermetrics -f plist -i {interval_ms} "
-            f"-s {samplers} -o '{self.remote_plist}'"
-        )
+        cmd = f"powermetrics -f plist -i {interval_ms} -o '{self.remote_plist}' "
+        if(self.all_samplers):
+            cmd += "-A"
+        else:
+            cmd += f"-s {samplers}"
 
         logging.info(f"Starting powermetrics on DUT: {cmd}")
         launch_cmd = f"{cmd} > /tmp/powermetrics.log 2>&1 & echo $!"
@@ -142,6 +142,27 @@ class Tool(Scenario):
             expected_exit_code="",
             fail_on_exception=False,
         )
+
+        if not os.path.exists(host_final_path):
+            return
+
+        try:
+        
+            power_data = MacPowermetricsParser(host_final_path).get_power_data()
+            
+            results = {
+                "CPU Power (W)": power_data["cpu"],
+                "GPU Power (W)": power_data["gpu"],
+                "ANE Power (W)": power_data["ane"],
+            }
+            
+            base_name = os.path.join(self.scenario.result_dir, self.scenario.testname)
+            outfile = base_name + "_powermetrics_power.csv"
+            
+            pd.DataFrame.from_dict(results, orient='index').to_csv(outfile, float_format='%0.3f', header=False)
+                        
+        except:
+            logging.error(f"Could not parse powermetrics from: {host_final_path}")
 
     def testTimeoutCallback(self):
         self._stop_powermetrics_process()
