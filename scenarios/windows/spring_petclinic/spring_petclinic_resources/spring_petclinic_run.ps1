@@ -4,9 +4,7 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [ValidatePattern('^$|^[A-Za-z]$')][string]$workspaceDrive = "",
-    [string]$expectedVolumeId = "",
-    [ValidateSet('','NTFS','ReFS')][string]$expectedFileSystem = ""
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -96,21 +94,11 @@ Write-RunPhaseMarker "phase.run_prep.start"
 
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-$workspace = "$scriptDrive\spring-petclinic"
-$repo = "$scriptDrive\temp\m2-spring-petclinic"
-
-if ($workspaceDrive) {
-    . "$PSScriptRoot\spring_petclinic_volume.ps1"
-    $root = Set-PetClinicVolume $workspaceDrive -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
-    $javaHome = "$root\jdk"
-    $workspace = "$root\spring-petclinic"
-    $repo = "$root\m2\repository"
-    foreach ($path in "$javaHome\bin\java.exe", "$workspace\mvnw.cmd", $repo, $env:TEMP, $env:USERPROFILE) {
-        if (!(Test-Path -LiteralPath $path)) { throw " ERROR - Missing $path; re-prep the selected volume" }
-    }
-    $Env:JAVA_HOME = $javaHome
-    $Env:Path = "$javaHome\bin;" + $Env:Path
-    "Set JAVA_HOME to: $javaHome" | log
+$workload = & "$PSScriptRoot\spring_petclinic_workload.ps1" -WorkloadDrive $WorkloadDrive
+if (-not $workload) { throw " ERROR - Could not initialize PetClinic workload paths." }
+$repo = $workload.Repository
+if ($WorkloadDrive) {
+    $javaHome = $workload.Runtime
 } else {
     # Find the Microsoft JDK 25 installation dynamically
     $microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
@@ -125,18 +113,17 @@ if ($workspaceDrive) {
         }
     }
 
-    if ($javaHome -and (Test-Path $javaHome)) {
-        $Env:JAVA_HOME = $javaHome
-        # Refresh PATH to include new Java
-        $Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
-        "Set JAVA_HOME to: $javaHome" | log
-    } else {
-        " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
-        Exit 1
-    }
 }
 
-Set-Location -LiteralPath $workspace -ErrorAction Stop
+if (-not $javaHome -or -not (Test-Path "$javaHome\bin\java.exe")) {
+    " ERROR - Could not find Java 25. Re-run PetClinic prep." | log
+    Exit 1
+}
+$Env:JAVA_HOME = $javaHome
+$Env:Path = "$javaHome\bin;" + $Env:Path
+"Set JAVA_HOME to: $javaHome" | log
+
+Set-Location -LiteralPath $workload.Checkout -ErrorAction Stop
 
 # ============================================================================
 # Clean phase (not timed)

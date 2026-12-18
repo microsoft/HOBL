@@ -6,6 +6,7 @@
 ##
 
 import logging
+import os
 import re
 import core.app_scenario
 from core.parameters import Params
@@ -20,66 +21,52 @@ class SpringPetClinic(core.app_scenario.Scenario):
 
     # Set default parameters
     Params.setDefault(module, 'loops', '5')
-    Params.setDefault(module, 'workspace_drive', '')
-    Params.setDefault(module, 'workspace_filesystem', '')
+    Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive letter (e.g. E:) or 'devdrive'.")
+
+    def _resolve_workload_drive(self):
+        drive = Params.get(self.module, 'workload_drive').strip()
+        if not drive:
+            return ""
+        if drive.lower() == 'devdrive':
+            found = self._call(["pwsh", f'-NoProfile -NonInteractive -File "{self.target}\\spring_petclinic_workload.ps1" -DiscoverDevDrive']).strip().splitlines()
+            if len(found) != 1 or not re.fullmatch(r'[A-Z]:', found[0]):
+                raise RuntimeError(f"{self.module}:workload_drive=devdrive requires one trusted Dev Drive on the DUT; found {', '.join(found) or 'none'}.")
+            logging.info("PetClinic selected Windows Dev Drive %s", found[0])
+            return found[0]
+        if re.fullmatch(r'[A-Za-z]:', drive):
+            return drive.upper()
+        raise ValueError(f"{self.module}:workload_drive must be 'devdrive' or a drive letter such as 'E:'.")
 
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
-        drive = Params.get(self.module, 'workspace_drive').strip()
-        filesystem = Params.get(self.module, 'workspace_filesystem').strip().upper()
-        if filesystem not in ('', 'REFS', 'NTFS'):
-            raise ValueError('workspace_filesystem must be empty, ReFS or NTFS')
-        if filesystem and not drive:
-            raise ValueError('workspace_filesystem requires workspace_drive')
-
-        self.drive_arg = ''
-        prep_suffix = self.prep_version
-        receipt = None
-        receipt_arg = ''
-        if drive:
-            if not re.fullmatch(r'[A-Za-z]:?', drive):
-                raise ValueError('workspace_drive must be a local drive letter, e.g. E')
-            drive = drive[:1].upper()
-            identity = self._call(['pwsh', f'-NoProfile -Command "(Get-Volume -DriveLetter {drive} -ErrorAction Stop).Path"']).strip()
-            match = re.fullmatch(r'\\\\\?\\Volume\{([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\}\\', identity, re.I)
-            if not match:
-                raise RuntimeError(f'Cannot identify PetClinic volume {drive}: {identity!r}')
-            volume_id = match[1].lower()
-            self.drive_arg = f' -workspaceDrive {drive} -expectedVolumeId {volume_id}'
-            if filesystem:
-                self.drive_arg += f' -expectedFileSystem {filesystem}'
-            prep_suffix = f'{self.prep_version}-volume-{drive}-{volume_id}'
-            receipt_name = f'{self.module}{prep_suffix}.ready'
-            receipt = fr'{drive}:\hobl-petclinic-volume\{receipt_name}'
-            receipt_arg = f' -prepReceipt {receipt_name}'
 
         self.target = f"{self.dut_exec_path}\\{self.resources}"
+        source = os.path.join("scenarios", "windows", self.module, self.resources)
+        self._remote_make_dir(self.target)
+        for name in ("spring_petclinic_workload.ps1", f"{self.module}_run.ps1"):
+            self._upload(os.path.join(source, name), self.target, check_modified=False)
 
-        # Test if already set up
-        needs_prep = self.checkPrepStatus([self.module + prep_suffix]) or (
-            receipt is not None and self.prep_status_enable and
-            not self._check_remote_file_exists(receipt, in_exec_path=False)
-        )
+        drive = self._resolve_workload_drive()
+        self.drive_arg = f" -WorkloadDrive {drive}" if drive else ""
+        prep_suffix = f"{self.prep_version}_drive_{drive[0]}" if drive else self.prep_version
+        needs_prep = bool(self.checkPrepStatus([self.module + prep_suffix]))
+        if drive and not needs_prep and self.prep_status_enable:
+            needs_prep = not self._check_remote_file_exists(
+                fr"{drive}\hobl_workloads\spring_petclinic\jdk\bin\java.exe", in_exec_path=False
+            )
         if needs_prep:
             logging.info("Preparing for first use.")
-
-            # Copy over resources to DUT
-            logging.info(f"Uploading test files to {self.target}")
-            self._upload(f"scenarios\\windows\\{self.module}\\{self.resources}", self.dut_exec_path)
+            self._upload(os.path.join(source, f"{self.module}_prep.ps1"), self.target, check_modified=False)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
             try:
-                # Passing CrashController tests print an expected Java exception.
-                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg}{receipt_arg}"],
-                           fail_on_exception=False, expected_exit_code="0", timeout=3600)
+                self._call(["pwsh", f"{self.target}\\{self.module}_prep.ps1{self.drive_arg}"], fail_on_exception=False, timeout=3600)
             finally:
                 self._copy_data_from_remote(self.result_dir)
-            if receipt is not None and not self._check_remote_file_exists(receipt, in_exec_path=False):
-                raise RuntimeError(f'Missing PetClinic prep receipt: {receipt}')
             self.createPrepStatusControlFile(prep_suffix)
 
         # Call base class setUp() to dump config, call tool callbacks, and start measurment

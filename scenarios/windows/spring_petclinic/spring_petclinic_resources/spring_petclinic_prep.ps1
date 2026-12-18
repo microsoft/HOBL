@@ -3,10 +3,7 @@
 
 param(
     [string]$logFile = "",
-    [ValidatePattern('^$|^[A-Za-z]$')][string]$workspaceDrive = "",
-    [string]$expectedVolumeId = "",
-    [ValidateSet('','NTFS','ReFS')][string]$expectedFileSystem = "",
-    [ValidatePattern('^$|^[A-Za-z0-9_-]+\.ready$')][string]$prepReceipt = ""
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -51,9 +48,6 @@ function checkCmd {
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- spring_petclinic prep started"
-if ($workspaceDrive) {
-    . "$PSScriptRoot\spring_petclinic_volume.ps1"
-}
 
 # --- Remove the msstore source before any winget install so a broken pinned
 # certificate on that source cannot fail the command (winget 0x8a15005e /
@@ -88,23 +82,17 @@ if (Test-Path $microsoftJdkBase) {
     }
 }
 
-$workspace = "$scriptDrive\spring-petclinic"
-$repo = "$scriptDrive\temp\m2-spring-petclinic"
-$receiptPath = $null
+$workload = & "$PSScriptRoot\spring_petclinic_workload.ps1" -WorkloadDrive $WorkloadDrive
+if (-not $workload) { throw " ERROR - Could not initialize PetClinic workload paths." }
+$workspace = $workload.Checkout
+$repo = $workload.Repository
 
 if ($javaHome -and (Test-Path $javaHome)) {
-    if ($workspaceDrive) {
-        $root = Set-PetClinicVolume $workspaceDrive -Prep -ExpectedVolumeId $expectedVolumeId -ExpectedFileSystem $expectedFileSystem
-        if ($prepReceipt) {
-            $receiptPath = Join-Path $root $prepReceipt
-            if (Test-Path -LiteralPath $receiptPath) { Remove-Item -LiteralPath $receiptPath -ErrorAction Stop }
-        }
-        $workspace = "$root\spring-petclinic"
-        $repo = "$root\m2\repository"
-        "Staging JDK from $javaHome to $root\jdk" | log
-        robocopy $javaHome "$root\jdk" /E /XJ /R:1 /W:1 /NFL /NDL /NP | Out-Null
+    if ($WorkloadDrive) {
+        "Staging JDK from $javaHome to $($workload.Runtime)" | log
+        robocopy $javaHome $workload.Runtime /E /XJ /R:1 /W:1 /NFL /NDL /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw " ERROR - JDK staging failed: $LASTEXITCODE" }
-        $javaHome = "$root\jdk"
+        $javaHome = $workload.Runtime
     }
     $Env:JAVA_HOME = $javaHome
     "Set JAVA_HOME to: $javaHome" | log
@@ -125,8 +113,8 @@ java -version 2>&1 | log
 $javaExe = "$Env:JAVA_HOME\bin\java.exe"
 if (Test-Path $javaExe) {
     try {
-        if ($workspaceDrive) {
-            $rule = "HOBL PetClinic $workspaceDrive OpenJDK"
+        if ($WorkloadDrive) {
+            $rule = "HOBL PetClinic $WorkloadDrive OpenJDK"
             Get-NetFirewallRule -DisplayName "$rule (Inbound *)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
             New-NetFirewallRule -DisplayName "$rule (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
             New-NetFirewallRule -DisplayName "$rule (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
@@ -158,10 +146,7 @@ git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
 check($LASTEXITCODE)
 
 "-- Setting up Maven local repository" | log
-if ($workspaceDrive) {
-    New-Item -ItemType Directory -Force -Path $repo -ErrorAction Stop | Out-Null
-    "Using Maven repository: $repo" | log
-} else {
+if (-not $WorkloadDrive) {
     if (Test-Path $repo) {
         Remove-Item -Path $repo -Recurse -Force
         "Removed existing Maven repository" | log
@@ -180,5 +165,4 @@ check($LASTEXITCODE)
 check($LASTEXITCODE)
 
 "-- spring_petclinic prep completed" | log
-if ($receiptPath) { New-Item -ItemType File -Path $receiptPath -ErrorAction Stop | Out-Null }
 Exit 0
