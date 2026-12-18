@@ -29,7 +29,7 @@
     {
         "children": [],
         "delay": "8",
-        "description": "Open the attachment file picker for the PowerPoint presentation (Alt+N, A, F, B)",
+        "description": "Open the attachment file picker for the PowerPoint presentation Alt+NAFB",
         "enabled": true,
         "id": "1TX8HXX",
         "text": "\ue00a\ue00anafb",
@@ -57,7 +57,7 @@
     {
         "children": [],
         "delay": "8",
-        "description": "Open the attachment file picker for the Word document (Alt+N, A, F, B)",
+        "description": "Open the attachment file picker for the Word document Alt+NAFB",
         "enabled": true,
         "id": "1TX8J1E",
         "text": "\ue00a\ue00anafb",

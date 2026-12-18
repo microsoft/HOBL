@@ -155,7 +155,7 @@
     },
     {
         "children": [],
-        "delay": "0.5",
+        "delay": "1",
         "description": "YTV33V",
         "enabled": true,
         "file_name": [
@@ -265,7 +265,7 @@
     },
     {
         "children": [],
-        "delay": "0.5",
+        "delay": "1",
         "description": "YTV3WC",
         "enabled": true,
         "file_name": [
@@ -441,7 +441,7 @@
     },
     {
         "children": [],
-        "delay": "0.5",
+        "delay": "1.5",
         "description": "YTV40W",
         "enabled": true,
         "file_name": [
@@ -489,7 +489,7 @@
                     {
                         "capture_id": "YTV40W",
                         "children": [],
-                        "delay": "2",
+                        "delay": "3",
                         "description": "Verify that Camera is On",
                         "enabled": true,
                         "exception_on": "No match",
@@ -621,7 +621,7 @@
     },
     {
         "children": [],
-        "delay": "0.5",
+        "delay": "1",
         "description": "",
         "enabled": true,
         "file_name": [
