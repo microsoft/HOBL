@@ -12,13 +12,14 @@ import builtins
 import logging
 import os
 import time
-import appium.common.exceptions as exceptions
+# import appium.common.exceptions as exceptions
 import core.app_scenario
-import selenium.common.exceptions as exceptions
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+# import selenium.common.exceptions as exceptions
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.webdriver.common.by import By
 from core.parameters import Params
-from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+from core.inputinject_uia import EC, By, TimeoutException, NoSuchElementException
 
 
 class CsGroove(core.app_scenario.Scenario):
@@ -46,11 +47,13 @@ class CsGroove(core.app_scenario.Scenario):
 
 
     def setUp(self):
-        logging.info("Launching WinappDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
+        # logging.info("Launching WinappDriver.exe on DUT.")
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
+        # TODO: verify window name on DUT.
+        desired_caps["uiaWindow"] = "/Window[@Name='Media Player' or @Name='Groove Music']"
         self.groove_driver = self._launchApp(desired_caps)
         time.sleep(2)    
         logging.info("Select My music")
@@ -117,7 +120,7 @@ class CsGroove(core.app_scenario.Scenario):
         core.app_scenario.Scenario.tearDown(self, callback_test_end="")
         
         time.sleep(2)
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
 
     def kill(self):
         try:

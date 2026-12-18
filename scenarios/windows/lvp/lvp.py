@@ -14,10 +14,11 @@ import os
 import core.app_scenario
 from core.parameters import Params
 import time
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
-import selenium.common.exceptions as exceptions
-from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+# from selenium.webdriver.common.action_chains import ActionChains
+# from selenium.webdriver.common.keys import Keys
+# import selenium.common.exceptions as exceptions
+# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+from core.inputinject_uia import Keys, TimeoutException, NoSuchElementException
 
 class LVP(core.app_scenario.Scenario):
     """
@@ -56,9 +57,9 @@ class LVP(core.app_scenario.Scenario):
         # Call tool early callbacks, particularly to get video recording of the setup
         self.toolCallBacks("testBeginEarlyCallback")
 
-        logging.info("Launching WinAppDriver.exe on DUT.")
+        # logging.info("Launching WinAppDriver.exe on DUT.")
 
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
 
         logging.info("Starting App")
@@ -110,6 +111,8 @@ class LVP(core.app_scenario.Scenario):
         try:
             # Try to launch new Media Player
             desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
+            # TODO: verify window name on DUT.
+            desired_caps["uiaWindow"] = "/Window[@Name='Media Player']"
             driver = self._launchApp(desired_caps)
             time.sleep(5)
             driver.find_element_by_name("Video library")
@@ -128,6 +131,8 @@ class LVP(core.app_scenario.Scenario):
 
             # Launch Movies and TV
             desired_caps["app"] = "Microsoft.ZuneVideo_8wekyb3d8bbwe!microsoft.ZuneVideo"
+            # TODO: verify window name on DUT.
+            desired_caps["uiaWindow"] = "/Window[@Name='Movies & TV']"
             driver = self._launchApp(desired_caps)
 
             if self.training_mode == "1":
@@ -162,7 +167,8 @@ class LVP(core.app_scenario.Scenario):
             time.sleep(2)
 
             # Inject space to pause video using ActionChains
-            ActionChains(self.driver).send_keys(Keys.SPACE).perform()
+            # ActionChains(self.driver).send_keys(Keys.SPACE).perform()
+            self._send_text(Keys.SPACE)
             
             # ActionChains(self.driver).move_to_element(
             #     self.driver.find_element_by_class_name("LandmarkTarget")
@@ -189,9 +195,11 @@ class LVP(core.app_scenario.Scenario):
             ).click()
 
             # Inject space to resume
-            ActionChains(self.driver).send_keys(Keys.SPACE).perform()
+            # ActionChains(self.driver).send_keys(Keys.SPACE).perform()
+            self._send_text(Keys.SPACE)
 
-            ActionChains(self.driver).move_by_offset(-200, -200).perform()
+            # ActionChains(self.driver).move_by_offset(-200, -200).perform()
+            self.driver.move_by_offset(-200, -200)
         except:
             # Navigate to Personal menu
             self.driver.find_element_by_name("Personal").click()
@@ -220,7 +228,8 @@ class LVP(core.app_scenario.Scenario):
 
             # Move mouse away from the menu
             time.sleep(5)
-            ActionChains(self.driver).move_by_offset(150, -150).perform()
+            # ActionChains(self.driver).move_by_offset(150, -150).perform()
+            self.driver.move_by_offset(150, -150)
 
     def tearDown(self):
         logging.info("Performing teardown.")
@@ -249,7 +258,7 @@ class LVP(core.app_scenario.Scenario):
         time.sleep(30)
         core.app_scenario.Scenario.tearDown(self, callback_test_end="")
 
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
 
 
     def kill(self):

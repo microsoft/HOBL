@@ -17,11 +17,11 @@ class Test(core.app_scenario.Scenario):
         pass
 
     def runTest(self):
-        self._call([
-            (self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-            (self.dut_resolved_ip + " " + self.app_port)],
-            blocking=False
-        )
+        # self._call([
+        #     (self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
+        #     (self.dut_resolved_ip + " " + self.app_port)],
+        #     blocking=False
+        # )
         desired_caps = {}
         desired_caps["app"] = "Root"
         self.driver = self._launchApp(desired_caps)
@@ -30,7 +30,9 @@ class Test(core.app_scenario.Scenario):
         self.driver.close()
 
     def tearDown(self):
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
+        pass
 
     def kill(self):
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
+        pass

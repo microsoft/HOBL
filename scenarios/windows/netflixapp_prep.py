@@ -11,19 +11,20 @@ import builtins
 import logging
 import os
 import time
-import appium.common.exceptions as exceptions
-from appium import webdriver
+# import appium.common.exceptions as exceptions
+# from appium import webdriver
 import core.app_scenario
-import selenium.common.exceptions as exceptions
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+# import selenium.common.exceptions as exceptions
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.webdriver.common.by import By
 from core.parameters import Params
-from selenium import webdriver
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+# from selenium import webdriver
+# from selenium.webdriver.support.ui import WebDriverWait
+# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+# from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.common.action_chains import ActionChains
+# from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+from core.inputinject_uia import EC, By, WebDriverWait, TimeoutException, NoSuchElementException, Keys
 
 
 class Netflixapp_Prep(core.app_scenario.Scenario):
@@ -42,8 +43,8 @@ class Netflixapp_Prep(core.app_scenario.Scenario):
     is_prep = True
 
     def runTest(self):
-        logging.info("Launching WinappDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
+        # logging.info("Launching WinappDriver.exe on DUT.")
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -51,7 +52,9 @@ class Netflixapp_Prep(core.app_scenario.Scenario):
         start_elem = self._get_search_button(driver)
         start_elem.click()
         time.sleep(5)
-        start_elem.send_keys("app:Netflix")
+        # UiaElement.send_keys clicks first, which would close Start; type into the focused search box instead.
+        # start_elem.send_keys("app:Netflix")
+        self._send_text("app:Netflix")
         time.sleep(3)
 
         # Install Netflix app from store
@@ -103,7 +106,8 @@ class Netflixapp_Prep(core.app_scenario.Scenario):
             time.sleep(2)
             password = driver.find_element_by_name("Password")
             password.click()
-            password.send_keys(self.netflix_password + Keys.RETURN)
+            # password.send_keys(self.netflix_password + Keys.RETURN)
+            password.send_keys(self.netflix_password + Keys.ENTER)
             time.sleep(5)
             logging.info("Logging in.")
         except:
@@ -131,7 +135,8 @@ class Netflixapp_Prep(core.app_scenario.Scenario):
         # Close Store
         try:
             store_driver = self.getDriverFromWin(driver.find_element_by_name("Microsoft Store"))
-            store_driver.close()
+            # store_driver.close()
+            store_driver.close("WinStore.App.exe")
             time.sleep(5)
         except:
             logging.info("Microsoft Store not found")
@@ -151,7 +156,8 @@ class Netflixapp_Prep(core.app_scenario.Scenario):
         driver = self._launchApp(desired_caps, track_driver = False)
         logging.info("Connected to window.")
         time.sleep(1)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         driver.maximize_window()
         return driver
 
@@ -159,5 +165,5 @@ class Netflixapp_Prep(core.app_scenario.Scenario):
         logging.info("Performing teardown.")
         core.app_scenario.Scenario.tearDown(self)
         time.sleep(2)
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
         self.createPrepStatusControlFile()    

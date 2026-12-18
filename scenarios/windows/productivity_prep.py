@@ -12,12 +12,13 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 import os
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.common.action_chains import ActionChains
+# from selenium.webdriver.common.keys import Keys
 import time
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+# from selenium.webdriver.support.ui import WebDriverWait
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.webdriver.common.by import By
+from core.inputinject_uia import Keys, WebDriverWait, EC, By
 
 class ProductivityPrep(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]
@@ -140,8 +141,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
         self._call(["cmd.exe", f'/C reg add "{key}" /v "VersionHistoryRenameCalloutWord" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "Word_Paste_MergeFormatByDefault" /t REG_DWORD /d 2 /f > null 2>&1'])
 
-        logging.info("Launching WinAppDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
+        # logging.info("Launching WinAppDriver.exe on DUT.")
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -202,7 +203,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
             error = "Can't find Windows PowerShell - 1 running window"
             app_elem = self._get_app_tray(self.desktop).find_element_by_name("Windows PowerShell - 1 running window")
             error = "Can't context click Powershell"
-            ActionChains(self.desktop).context_click(app_elem).perform()
+            # ActionChains(self.desktop).context_click(app_elem).perform()
+            app_elem.context_click()
             time.sleep(1)
             error = "Can't find Pin to taskbar"
             pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
@@ -217,7 +219,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
             error = "Can't find SimpleRemoteConsole_Admin - 1 running window"
             app_elem = self._get_app_tray(self.desktop).find_element_by_name("SimpleRemoteConsole_Admin - 1 running window")
             error = "Can't context click SRC"
-            ActionChains(self.desktop).context_click(app_elem).perform()
+            # ActionChains(self.desktop).context_click(app_elem).perform()
+            app_elem.context_click()
             time.sleep(1)
             error = "Can't find Pin to taskbar"
             pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
@@ -228,7 +231,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
             logging.info(error)
 
         # Dismiss context menu with ESCAPE (needed for early Win11 bug)
-        ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+        # ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+        self._send_text(Keys.ESCAPE)
         time.sleep(2)
 
         # Unpin the new Outlook, if it exists
@@ -245,7 +249,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
         if icon:
             try:
                 time.sleep(3)
-                ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+                icon.context_click()
                 time.sleep(3)
                 logging.info("Unpinning Outlook.")
                 self.desktop.find_element_by_name("Unpin from taskbar").click()
@@ -289,17 +294,20 @@ class ProductivityPrep(core.app_scenario.Scenario):
             except:
                 icon = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
 
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            icon.context_click()
             time.sleep(3)
             self.desktop.find_element_by_name("Pin to taskbar").click()
 
             # Unpin and repin to work around Windows bug
             time.sleep(3)
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            icon.context_click()
             time.sleep(3)
             self.desktop.find_element_by_name("Unpin from taskbar").click()
             time.sleep(3)
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            icon.context_click()
             time.sleep(3)
             self.desktop.find_element_by_name("Pin to taskbar").click()
 
@@ -494,13 +502,16 @@ class ProductivityPrep(core.app_scenario.Scenario):
             else:
                 logging.info("Account setup window is present")
                 open_windows += 1
-                ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+                # ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+                self._send_text(Keys.CONTROL + "a" + Keys.CONTROL + self.email_account)
                 # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
                 self.desktop.find_element_by_name("Connect").click()
                 time.sleep(10)
-                ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
+                # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
+                self._send_text(self.password + Keys.ENTER)
                 time.sleep(5)
-                ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                # ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                self._send_text(Keys.ENTER)
                 time.sleep(10)
             
             try:
@@ -520,13 +531,16 @@ class ProductivityPrep(core.app_scenario.Scenario):
             else:
                 logging.info("Sign in window is present")
                 open_windows += 1
-                ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+                # ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+                self._send_text(Keys.CONTROL + "a" + Keys.CONTROL + self.email_account)
                 # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
                 self.desktop.find_element_by_name("Next").click()
                 time.sleep(7)
-                ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
+                # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
+                self._send_text(self.password + Keys.ENTER)
                 time.sleep(5)
-                ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                # ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                self._send_text(Keys.ENTER)
                 time.sleep(10)
 
             try:
@@ -631,10 +645,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
             self.outlook_driver = self.getDriverFromWin(win)
             # self.outlook_driver.maximize_window()
             # Restore window first to handle the case we accidentally went into Zen mode
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" r").key_up(Keys.ALT).perform()
+            # ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" r").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " r" + Keys.ALT)
             time.sleep(1)
             # Maximize window
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            # ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " x" + Keys.ALT)
             time.sleep(2)
 
             try:
@@ -658,7 +674,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     # If successful, then ribbon already pinned.
                 except:
                     # Do ctrl-F1 to pin ribbon
-                    ActionChains(self.outlook_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
+                    # ActionChains(self.outlook_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
+                    self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
                     time.sleep(2)
 
             except Exception as e :
@@ -666,15 +683,20 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 raise e
 
             # Set ribbon to Simplified
-            ActionChains(self.outlook_driver).key_down(Keys.ALT).perform()
+            # ActionChains(self.outlook_driver).key_down(Keys.ALT).perform()
+            # time.sleep(0.5)
+            # ActionChains(self.outlook_driver).key_up(Keys.ALT).perform()
+            # time.sleep(0.5)
+            # Type holds a lone modifier for delay/2, releases it, then waits delay/2.
+            self._send_text(Keys.ALT, typing_delay=1000)
+            # ActionChains(self.outlook_driver).send_keys("z").perform()
+            self._send_text("z")
             time.sleep(0.5)
-            ActionChains(self.outlook_driver).key_up(Keys.ALT).perform()
+            # ActionChains(self.outlook_driver).send_keys("r").perform()
+            self._send_text("r")
             time.sleep(0.5)
-            ActionChains(self.outlook_driver).send_keys("z").perform()
-            time.sleep(0.5)
-            ActionChains(self.outlook_driver).send_keys("r").perform()
-            time.sleep(0.5)
-            ActionChains(self.outlook_driver).send_keys("i").perform()
+            # ActionChains(self.outlook_driver).send_keys("i").perform()
+            self._send_text("i")
             time.sleep(3)
 
             ribbon = self.outlook_driver.find_element_by_name("Ribbon")
@@ -682,7 +704,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
             time.sleep(3)
 
             # Maximize new email window
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            # ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " x" + Keys.ALT)
             time.sleep(2)
 
             # Discard instead of send
@@ -731,11 +754,13 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(5)
                 # Check for email prompt
                 self.desktop.find_element_by_xpath("//*[contains(@Name, 'Email, phone')]")
-                ActionChains(self.desktop).send_keys(self.email_account).send_keys(Keys.ENTER).perform()
+                # ActionChains(self.desktop).send_keys(self.email_account).send_keys(Keys.ENTER).perform()
+                self._send_text(self.email_account + Keys.ENTER)
                 time.sleep(10)
                 # check for password prompt
                 self.desktop.find_element_by_xpath("//*[contains(@Name, 'assword')]")
-                ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
+                # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
+                self._send_text(self.password + Keys.ENTER)
                 time.sleep(10)
             except:
                 pass
@@ -792,9 +817,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 pass
 
             # Maximize window
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            # ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " x" + Keys.ALT)
             time.sleep(2)
-            ActionChains(self.onenote_driver).send_keys(Keys.ESCAPE).perform()
+            # ActionChains(self.onenote_driver).send_keys(Keys.ESCAPE).perform()
+            self._send_text(Keys.ESCAPE)
 
             # Pin ribbon
             ribbon = self.onenote_driver.find_element_by_name("Ribbon")
@@ -804,19 +831,25 @@ class ProductivityPrep(core.app_scenario.Scenario):
             except:
                 # Do ctrl-F1 to pin ribbon
                 logging.info("Pin ribbon")
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
+                # ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
+                self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
                 time.sleep(1)
 
             # Set ribbon to Simplified
-            ActionChains(self.onenote_driver).key_down(Keys.ALT).perform()
+            # ActionChains(self.onenote_driver).key_down(Keys.ALT).perform()
+            # time.sleep(0.5)
+            # ActionChains(self.onenote_driver).key_up(Keys.ALT).perform()
+            # time.sleep(0.5)
+            # Type holds a lone modifier for delay/2, releases it, then waits delay/2.
+            self._send_text(Keys.ALT, typing_delay=1000)
+            # ActionChains(self.onenote_driver).send_keys("z").perform()
+            self._send_text("z")
             time.sleep(0.5)
-            ActionChains(self.onenote_driver).key_up(Keys.ALT).perform()
+            # ActionChains(self.onenote_driver).send_keys("r").perform()
+            self._send_text("r")
             time.sleep(0.5)
-            ActionChains(self.onenote_driver).send_keys("z").perform()
-            time.sleep(0.5)
-            ActionChains(self.onenote_driver).send_keys("r").perform()
-            time.sleep(0.5)
-            ActionChains(self.onenote_driver).send_keys("i").perform()
+            # ActionChains(self.onenote_driver).send_keys("i").perform()
+            self._send_text("i")
 
             try:
                 logging.info("Checking if sidebar is collapsed")
@@ -867,7 +900,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     time.sleep(4)
                     logging.info("Opening notebook.")
                     # down - Open
-                    ActionChains(self.onenote_driver).send_keys(Keys.DOWN).perform()
+                    # ActionChains(self.onenote_driver).send_keys(Keys.DOWN).perform()
+                    self._send_text(Keys.DOWN)
                     # pause 5s for list of notebooks to populate
                     time.sleep(5)
                     # # right, down, down - select top notebook
@@ -887,23 +921,32 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     except:
                         # Go to new notebook section and select edit box for notebook name
                         logging.info("Didn't detect a notebook opened, will create new notebook.")
-                        ActionChains(self.onenote_driver).key_down(Keys.ALT).perform()
+                        # ActionChains(self.onenote_driver).key_down(Keys.ALT).perform()
+                        # time.sleep(0.5)
+                        # ActionChains(self.onenote_driver).key_up(Keys.ALT).perform()
+                        # time.sleep(0.5)
+                        # Type holds a lone modifier for delay/2, releases it, then waits delay/2.
+                        self._send_text(Keys.ALT, typing_delay=1000)
+                        # ActionChains(self.onenote_driver).send_keys("n").perform()
+                        self._send_text("n")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).key_up(Keys.ALT).perform()
+                        # ActionChains(self.onenote_driver).send_keys("k").perform()
+                        self._send_text("k")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("n").perform()
+                        # ActionChains(self.onenote_driver).send_keys("y").perform()
+                        self._send_text("y")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("k").perform()
+                        # ActionChains(self.onenote_driver).send_keys("2").perform()
+                        self._send_text("2")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("y").perform()
+                        # ActionChains(self.onenote_driver).send_keys("HoblTest").perform()
+                        self._send_text("HoblTest")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("2").perform()
-                        time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("HoblTest").perform()
-                        time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys(Keys.ENTER).perform()
+                        # ActionChains(self.onenote_driver).send_keys(Keys.ENTER).perform()
+                        self._send_text(Keys.ENTER)
                         time.sleep(5)
-                        ActionChains(self.onenote_driver).send_keys(Keys.ESCAPE).perform()
+                        # ActionChains(self.onenote_driver).send_keys(Keys.ESCAPE).perform()
+                        self._send_text(Keys.ESCAPE)
                         time.sleep(15)
 
                     logging.info("Checking if notebook opened.")
@@ -913,7 +956,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
             logging.info("Notebook is open")
 
             # Force sync
-            ActionChains(self.onenote_driver).key_down(Keys.SHIFT).send_keys(Keys.F9).key_up(Keys.SHIFT).perform()
+            # ActionChains(self.onenote_driver).key_down(Keys.SHIFT).send_keys(Keys.F9).key_up(Keys.SHIFT).perform()
+            self._send_text(Keys.SHIFT + Keys.F9 + Keys.SHIFT)
             logging.info("Waiting 10s for sync.")
             time.sleep(10)
             self.onenote_driver.implicitly_wait(5)
@@ -939,9 +983,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     logging.info("Deleting page " + name)
                     page.click()
                     time.sleep(1)
-                    ActionChains(self.onenote_driver).key_down(Keys.CONTROL).key_down(Keys.SHIFT).send_keys("a").key_up(Keys.SHIFT).key_up(Keys.CONTROL).perform()
+                    # ActionChains(self.onenote_driver).key_down(Keys.CONTROL).key_down(Keys.SHIFT).send_keys("a").key_up(Keys.SHIFT).key_up(Keys.CONTROL).perform()
+                    self._send_text(Keys.CONTROL + Keys.SHIFT + "a" + Keys.SHIFT + Keys.CONTROL)
                     time.sleep(1)
-                    ActionChains(self.onenote_driver).send_keys(Keys.DELETE).perform()
+                    # ActionChains(self.onenote_driver).send_keys(Keys.DELETE).perform()
+                    self._send_text(Keys.DELETE)
                     # page.send_keys(Keys.DELETE)
                     time.sleep(2)
                     try:
@@ -959,8 +1005,10 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(1)
                 page.click()
 
-                ActionChains(self.onenote_driver).send_keys("Default Page" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.ALT).send_keys("npf").key_up(Keys.ALT).perform()
+                # ActionChains(self.onenote_driver).send_keys("Default Page" + Keys.ENTER).perform()
+                self._send_text("Default Page" + Keys.ENTER)
+                # ActionChains(self.onenote_driver).key_down(Keys.ALT).send_keys("npf").key_up(Keys.ALT).perform()
+                self._send_text(Keys.ALT + "npf" + Keys.ALT)
                 time.sleep(2)
 
                 # file_elem = self.onenote_driver.find_element_by_xpath('//Edit[@Name="File name:"]')  # This is not being found reliably even thought he tag is in the source.
@@ -968,9 +1016,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(3)
                 file_elem.click()
                 time.sleep(0.5)
-                ActionChains(self.onenote_driver).send_keys(self.onedrive_path).perform()
+                # ActionChains(self.onenote_driver).send_keys(self.onedrive_path).perform()
+                self._send_text(self.onedrive_path)
                 logging.info("Onedrive Path: " + self.onedrive_path)
-                ActionChains(self.onenote_driver).send_keys("Manarola1.png" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Manarola1.png" + Keys.ENTER).perform()
+                self._send_text("Manarola1.png" + Keys.ENTER)
                 time.sleep(10)
 
                 try:
@@ -979,31 +1029,56 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 except:
                     pass
 
-                ActionChains(self.onenote_driver).send_keys(Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("b").key_up(Keys.CONTROL).perform()
-                ActionChains(self.onenote_driver).send_keys("Packing List" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("b").key_up(Keys.CONTROL).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("1").key_up(Keys.CONTROL).perform()
-                ActionChains(self.onenote_driver).send_keys(Keys.TAB).perform()
-                ActionChains(self.onenote_driver).send_keys("D5 2x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Spare charger" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("50 Prime" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Passport" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Light Box" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Transmitter & receiver" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Gaffer tape" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Lens hood" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Headphones" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Batteries" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Lighting rig" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Models" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Location reservations" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Motorcycles 6x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Trail jacket 4x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Radios 10x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("MB Jeep 2x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Boat 2x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys(Keys.PAGE_UP).perform()
+                # ActionChains(self.onenote_driver).send_keys(Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("b").key_up(Keys.CONTROL).perform()
+                # ActionChains(self.onenote_driver).send_keys("Packing List" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("b").key_up(Keys.CONTROL).perform()
+                # ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("1").key_up(Keys.CONTROL).perform()
+                # ActionChains(self.onenote_driver).send_keys(Keys.TAB).perform()
+                # ActionChains(self.onenote_driver).send_keys("D5 2x" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Spare charger" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("50 Prime" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Passport" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Light Box" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Transmitter & receiver" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Gaffer tape" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Lens hood" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Headphones" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Batteries" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Lighting rig" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Models" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Location reservations" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Motorcycles 6x" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Trail jacket 4x" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Radios 10x" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("MB Jeep 2x" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys("Boat 2x" + Keys.ENTER).perform()
+                # ActionChains(self.onenote_driver).send_keys(Keys.PAGE_UP).perform()
+                self._send_text(Keys.ENTER)
+                self._send_text(Keys.CONTROL + "b" + Keys.CONTROL)
+                self._send_text("Packing List" + Keys.ENTER)
+                self._send_text(Keys.CONTROL + "b" + Keys.CONTROL)
+                self._send_text(Keys.CONTROL + "1" + Keys.CONTROL)
+                self._send_text(Keys.TAB)
+                self._send_text("D5 2x" + Keys.ENTER)
+                self._send_text("Spare charger" + Keys.ENTER)
+                self._send_text("50 Prime" + Keys.ENTER)
+                self._send_text("Passport" + Keys.ENTER)
+                self._send_text("Light Box" + Keys.ENTER)
+                self._send_text("Transmitter & receiver" + Keys.ENTER)
+                self._send_text("Gaffer tape" + Keys.ENTER)
+                self._send_text("Lens hood" + Keys.ENTER)
+                self._send_text("Headphones" + Keys.ENTER)
+                self._send_text("Batteries" + Keys.ENTER)
+                self._send_text("Lighting rig" + Keys.ENTER)
+                self._send_text("Models" + Keys.ENTER)
+                self._send_text("Location reservations" + Keys.ENTER)
+                self._send_text("Motorcycles 6x" + Keys.ENTER)
+                self._send_text("Trail jacket 4x" + Keys.ENTER)
+                self._send_text("Radios 10x" + Keys.ENTER)
+                self._send_text("MB Jeep 2x" + Keys.ENTER)
+                self._send_text("Boat 2x" + Keys.ENTER)
+                self._send_text(Keys.PAGE_UP)
 
                 logging.info("Syncing for 10s.")
                 time.sleep(10)
@@ -1072,12 +1147,16 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 self.word_driver.find_element_by_name("Open").click()
             time.sleep(0.5)
             self.word_driver.find_element_by_name("Browse").click()
-            time.sleep(0.5)
+            # time.sleep(0.5)
+            time.sleep(3.0)
             file_elem = self.word_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
             time.sleep(0.5)
-            file_elem.send_keys(self.onedrive_path)
-            file_elem.send_keys(self.word_long_doc)
+            # UiaElement.send_keys clicks first, which would move the caret between the two parts.
+            # file_elem.send_keys(self.onedrive_path)
+            # file_elem.send_keys(self.word_long_doc)
+            self._send_text(self.onedrive_path)
+            self._send_text(self.word_long_doc)
             time.sleep(0.5)
             self.word_driver.find_element_by_xpath('//SplitButton[@Name="Open"]').click()
             # time.sleep(5)
@@ -1093,7 +1172,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
             ribbon.find_element_by_name("Ribbon Display Options")
         except:
             # If not, send ctrl-F1 to pin it.
-            ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            # UiaElement.send_keys would click the ribbon first.
+            # ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
             time.sleep(2)
 
 
@@ -1140,12 +1221,16 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 self.excel_driver.find_element_by_name("File").find_element_by_name("Open").click()
             time.sleep(0.5)
             self.excel_driver.find_element_by_name("Browse").click()
-            time.sleep(0.5)
+            # time.sleep(0.5)
+            time.sleep(3.0)
             file_elem = self.excel_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
             time.sleep(0.5)
-            file_elem.send_keys(self.onedrive_path)
-            file_elem.send_keys(self.excel_doc)
+            # UiaElement.send_keys clicks first, which would move the caret between the two parts.
+            # file_elem.send_keys(self.onedrive_path)
+            # file_elem.send_keys(self.excel_doc)
+            self._send_text(self.onedrive_path)
+            self._send_text(self.excel_doc)
             time.sleep(0.5)
             self.excel_driver.find_element_by_xpath('//SplitButton[@Name="Open"]').click()
             # time.sleep(5)
@@ -1161,7 +1246,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
             ribbon.find_element_by_name("Ribbon Display Options")
         except:
             # If not, send ctrl-F1 to pin it.
-            ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            # UiaElement.send_keys would click the ribbon first.
+            # ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
             time.sleep(2)
 
         try:
@@ -1209,12 +1296,16 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 self.ppt_driver.find_element_by_name("Open").click()
             time.sleep(0.5)
             self.ppt_driver.find_element_by_name("Browse").click()
-            time.sleep(0.5)
+            # time.sleep(0.5)
+            time.sleep(3.0)
             file_elem = self.ppt_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
             time.sleep(0.5)
-            file_elem.send_keys(self.onedrive_path)
-            file_elem.send_keys(self.ppt_doc)
+            # UiaElement.send_keys clicks first, which would move the caret between the two parts.
+            # file_elem.send_keys(self.onedrive_path)
+            # file_elem.send_keys(self.ppt_doc)
+            self._send_text(self.onedrive_path)
+            self._send_text(self.ppt_doc)
             time.sleep(0.5)
             self.ppt_driver.find_element_by_xpath('//SplitButton[@Name="Open"]').click()
             # time.sleep(5)
@@ -1230,7 +1321,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
             ribbon.find_element_by_name("Ribbon Display Options")
         except:
             # If not, send ctrl-F1 to pin it.
-            ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            # UiaElement.send_keys would click the ribbon first.
+            # ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
             time.sleep(2)
 
 
@@ -1334,7 +1427,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
             pass
 
         core.app_scenario.Scenario.tearDown(self)
-        self._call(["taskkill.exe", "/F /IM WinAppDriver.exe"])
+        # self._call(["taskkill.exe", "/F /IM WinAppDriver.exe"])
 
         # try:
         #     # Upload outlook_rule for deleting new emails.
@@ -1352,7 +1445,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
 
     def slow_send_keys(self, keys):
         for key in keys:
-            ActionChains(self.desktop).send_keys(key).perform()
+            # ActionChains(self.desktop).send_keys(key).perform()
+            self._send_text(key)
 
     def launchWord(self, desktop_driver):
         self.launchOrSwitchApp(desktop_driver, "Word")
@@ -1500,12 +1594,13 @@ class ProductivityPrep(core.app_scenario.Scenario):
         desired_caps["appTopLevelWindow"] = win_handle
         driver = self._launchApp(desired_caps, track_driver = False)
         time.sleep(2)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         # driver.maximize_window()
         return driver
 
     def kill(self):
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -1570,7 +1665,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 pass
 
         try:
-            logging.debug("Killing Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            # logging.debug("Killing Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            # self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            logging.debug("Killing Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
+            self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
         except:
             pass

@@ -20,10 +20,11 @@ import builtins
 import logging
 import core.app_scenario
 from core.parameters import Params
-from selenium.common.exceptions import NoSuchElementException
-from selenium.webdriver.common.keys import Keys
-import selenium.common.exceptions as exceptions
-from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+# from selenium.common.exceptions import NoSuchElementException
+# from selenium.webdriver.common.keys import Keys
+# import selenium.common.exceptions as exceptions
+# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+from core.inputinject_uia import Keys, TimeoutException, NoSuchElementException
 
 
 class Tool(core.app_scenario.Scenario):
@@ -75,7 +76,9 @@ class Tool(core.app_scenario.Scenario):
     def setAIFeatures(self, id, effect_state):
         # Find the "Toggle Switch" element and check its state
         toggle_switch = self.driver.find_element_by_accessibility_id(id)
-        toggle_state = toggle_switch.get_attribute("Toggle.ToggleState")
+        # toggle_state = toggle_switch.get_attribute("Toggle.ToggleState")
+        # InputInject UIA reports ToggleState as "On"/"Off"; map to WinAppDriver's "1"/"0".
+        toggle_state = "1" if toggle_switch.get_attribute("ToggleState") == "On" else "0"
 
         # Output the state of the "Toggle Switch"
         if toggle_state != effect_state:
@@ -100,8 +103,8 @@ class Tool(core.app_scenario.Scenario):
         if self.already_started:
             return
         # Set up driver
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)        
-        time.sleep(1)
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)        
+        # time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Root" 
         self.driver = self._launchApp(desired_caps)
@@ -141,7 +144,7 @@ class Tool(core.app_scenario.Scenario):
             logging.error("Autoframing Camera toggle tag has changed")
             self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
             time.sleep(1)
-            self._kill("WinAppDriver.exe")
+            # self._kill("WinAppDriver.exe")
             self.fail("Framing Tag")
         
         if self.is_standardframing == '1':
@@ -164,7 +167,7 @@ class Tool(core.app_scenario.Scenario):
                 logging.error("Eye Gaze Camera toggle tag has changed")
                 self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
                 time.sleep(1)
-                self._kill("WinAppDriver.exe")
+                # self._kill("WinAppDriver.exe")
                 self.fail("Eye Gaze Tag")
 
         if self.is_standardeye == '1':
@@ -219,7 +222,7 @@ class Tool(core.app_scenario.Scenario):
             logging.error("Blur Camera toggle tag has changed")
             self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
             time.sleep(1)
-            self._kill("WinAppDriver.exe")
+            # self._kill("WinAppDriver.exe")
             self.fail("Blur Tag")
 
         if self.is_portraitblur == '1':
@@ -238,7 +241,7 @@ class Tool(core.app_scenario.Scenario):
         self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
         logging.info("AI Features toggled")
         time.sleep(10)
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
 
     def testEndCallback(self):
         return

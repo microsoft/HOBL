@@ -18,6 +18,7 @@ from datetime import datetime
 from appium.webdriver.common.touch_action import TouchAction
 from core.parameters import Params
 from core.app_scenario import Scenario
+from core.inputinject_uia import UiaElement
 import core.call_rpc as rpc
 
 class ActionList(object):
@@ -112,7 +113,10 @@ class ActionList(object):
         self.delay_accumulation += delay
 
         if click_now:
-            if int(delay) > 1000:
+            if isinstance(elem, UiaElement) and (int(delay) > 1000 or x_offset != 0 or y_offset != 0 or not primary):
+                # ActionChains/TouchAction need a WebDriver; inject the recorded tap at the computed screen point.
+                self.scenario._call([os.path.join(self.dut_exec_path, "InputInject", "InputInject.exe"), r"""[{'cmd':'tap','x':['""" + str(int(x)) + r"""'],'y':['""" + str(int(y)) + r"""'],'delay':['""" + str(delay) + r"""'],'primary':""" + str(bool(primary)).lower() + r"""}]"""])
+            elif int(delay) > 1000:
                 TouchAction(driver).press(elem).wait(ms=int(delay)).release().perform()
             else:
                 if x_offset == 0 and y_offset == 0:

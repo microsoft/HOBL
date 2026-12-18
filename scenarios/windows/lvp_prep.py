@@ -14,8 +14,9 @@ import sys
 import core.app_scenario
 from core.parameters import Params
 import time
-from appium import webdriver
-from selenium.common.exceptions import NoSuchElementException
+# from appium import webdriver
+# from selenium.common.exceptions import NoSuchElementException
+from core.inputinject_uia import NoSuchElementException
 
 
 class LvpPrep(core.app_scenario.Scenario):
@@ -62,9 +63,9 @@ class LvpPrep(core.app_scenario.Scenario):
 
         # Code added to launch video player software in order to give it time to populate its video library.
         # Avoids an issue experienced by some devices where LVP will fail to find the video file before failing the test
-        logging.info("Launching WinAppDriver.exe on DUT.")
+        # logging.info("Launching WinAppDriver.exe on DUT.")
 
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
 
         logging.info("Launching LVP")
@@ -72,6 +73,8 @@ class LvpPrep(core.app_scenario.Scenario):
 
         # try:
         desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
+        # TODO: verify window name on DUT.
+        desired_caps["uiaWindow"] = "/Window[@Name='Media Player']"
         driver = self._launchApp(desired_caps)
 
         # Waiting for a specified period of time to allow the software to update their video library
@@ -108,7 +111,8 @@ class LvpPrep(core.app_scenario.Scenario):
     def tearDown(self):
         core.app_scenario.Scenario.tearDown(self)
 
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
+        pass
 
 
     def kill(self):

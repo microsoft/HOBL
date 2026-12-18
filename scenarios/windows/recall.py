@@ -6,13 +6,14 @@ from core.parameters import Params
 import logging
 import time
 import os
-from selenium.common.exceptions import NoSuchElementException
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+# from selenium.common.exceptions import NoSuchElementException
+# from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.common.action_chains import ActionChains
+# from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+# from selenium.webdriver.support.ui import WebDriverWait
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.webdriver.common.by import By
+from core.inputinject_uia import NoSuchElementException, Keys, WebDriverWait, EC, By
 import core.action_list
 
 class recall(core.app_scenario.Scenario):
@@ -42,8 +43,8 @@ class recall(core.app_scenario.Scenario):
             self._upload_json(local_training, self.dut_exec_path)
         else:
             logging.info("Training mode enabled")
-            # Start WinAppDriver server
-            self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], expected_exit_code="", blocking=False)
+            # # Start WinAppDriver server
+            # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], expected_exit_code="", blocking=False)
             time.sleep(1)
 
             # Connect to desktop to be able to launch apps with Start menu
@@ -188,12 +189,12 @@ class recall(core.app_scenario.Scenario):
             # Test data ready callback
             # Tool report callback
 
-        # Kill WinAppDriver to make sure it is not running for next scenario
-        try:
-            logging.debug("killing winappdriver")
-            self._kill("WinAppDriver.exe")
-        except:
-            pass
+        # # Kill WinAppDriver to make sure it is not running for next scenario
+        # try:
+        #     logging.debug("killing winappdriver")
+        #     self._kill("WinAppDriver.exe")
+        # except:
+        #     pass
         
         try:
             logging.debug("killing recall")

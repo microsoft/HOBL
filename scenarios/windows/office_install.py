@@ -13,12 +13,13 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 import os
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.common.action_chains import ActionChains
+# from selenium.webdriver.common.keys import Keys
 import time
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+# from selenium.webdriver.support.ui import WebDriverWait
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.webdriver.common.by import By
+from core.inputinject_uia import Keys, WebDriverWait, EC, By
 import utilities.call_rpc as rpc
 
 
@@ -121,8 +122,8 @@ class OfficeInstall(core.app_scenario.Scenario):
             self._call(["cmd.exe", "/C " + self.post_install_call])
             self.createPrepStatusControlFile()
 
-        logging.debug("Launching WinAppDriver.exe on DUT.")
-        self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
+        # logging.debug("Launching WinAppDriver.exe on DUT.")
+        # self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -146,14 +147,16 @@ class OfficeInstall(core.app_scenario.Scenario):
             # desktop.implicitly_wait(30)
 
             # Inject ESCAPE just in case Start menu was left open
-            ActionChains(desktop).send_keys(Keys.ESCAPE).perform()
+            # ActionChains(desktop).send_keys(Keys.ESCAPE).perform()
+            self._send_text(Keys.ESCAPE)
             # Open Word
             app = "Word"
             self._get_search_button(desktop).click()
             time.sleep(5)        
             # Type slowly in Start menu, send 1 character at a time, otherwise Windows drops characters
             for key in "app:" + app:
-                ActionChains(desktop).send_keys(key).perform()
+                # ActionChains(desktop).send_keys(key).perform()
+                self._send_text(key)
                 time.sleep(0.5)        
             time.sleep(10)
             app_item = desktop.find_element_by_name("Results").find_element_by_xpath('//*[contains(@Name,"' + app + ',' + '")]')
@@ -306,7 +309,8 @@ class OfficeInstall(core.app_scenario.Scenario):
         logging.info("Rebooting after Office installation.")
         self._dut_reboot()
 
-        self._kill("Winword.exe WinAppDriver.exe")
+        # self._kill("Winword.exe WinAppDriver.exe")
+        self._kill("Winword.exe")
 
 
     def getWindowHandle(self, win):
@@ -323,7 +327,8 @@ class OfficeInstall(core.app_scenario.Scenario):
         driver = self._launchApp(desired_caps, track_driver = False)
         logging.info("Connected to window.")
         time.sleep(2)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         # driver.maximize_window()
         return driver
 
@@ -331,7 +336,8 @@ class OfficeInstall(core.app_scenario.Scenario):
     def kill(self):
         try:
             logging.debug("Killing open drivers")
-            self._kill("Winword.exe WinAppDriver.exe officec2rclient.exe OfficeC2RClient")
+            # self._kill("Winword.exe WinAppDriver.exe officec2rclient.exe OfficeC2RClient")
+            self._kill("Winword.exe officec2rclient.exe OfficeC2RClient")
         except:
             pass
         

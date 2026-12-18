@@ -12,8 +12,9 @@ import sys
 import os
 import decimal
 import time
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.common.action_chains import ActionChains
+# from selenium.webdriver.common.keys import Keys
+from core.inputinject_uia import Keys
 
 class Tool(Scenario):
 
@@ -22,8 +23,8 @@ class Tool(Scenario):
     def initCallback(self, scenario):
 
         self.scenario = scenario
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], expected_exit_code="", blocking=False)
-        time.sleep(1)
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], expected_exit_code="", blocking=False)
+        # time.sleep(1)
 
         # Connect to desktop to be able to launch apps with Start menu
         desired_caps = {}
@@ -33,7 +34,8 @@ class Tool(Scenario):
 
         logging.info("Starting Live Translation Ribbon")
 
-        ActionChains(self.desktop).key_down(Keys.CONTROL).key_down(Keys.META).send_keys("l").key_up(Keys.META).key_up(Keys.CONTROL).perform()
+        # ActionChains(self.desktop).key_down(Keys.CONTROL).key_down(Keys.META).send_keys("l").key_up(Keys.META).key_up(Keys.CONTROL).perform()
+        self._send_text(Keys.CONTROL + Keys.META + "l" + Keys.META + Keys.CONTROL)
         time.sleep(3)
         # Try to look for downloading of model
         try:
@@ -60,8 +62,8 @@ class Tool(Scenario):
         self.desktop.find_element_by_name("Above screen").click()
         time.sleep(3)
 
-        if scenario.training_mode == "0":
-            self._kill("WinAppDriver.exe")
+        # if scenario.training_mode == "0":
+        #     self._kill("WinAppDriver.exe")
         return
 
     def testBeginCallback(self):

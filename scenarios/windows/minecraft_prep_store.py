@@ -11,18 +11,19 @@ import builtins
 import logging
 import os
 import time
-import appium.common.exceptions as exceptions
-from appium import webdriver
+# import appium.common.exceptions as exceptions
+# from appium import webdriver
 import core.app_scenario
-import selenium.common.exceptions as exceptions
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+# import selenium.common.exceptions as exceptions
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.webdriver.common.by import By
 from core.parameters import Params
-from selenium import webdriver
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.common.action_chains import ActionChains
+# from selenium import webdriver
+# from selenium.webdriver.support.ui import WebDriverWait
+# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
+# from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.common.action_chains import ActionChains
+from core.inputinject_uia import EC, By, WebDriverWait, TimeoutException, NoSuchElementException, Keys
 
 
 class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
@@ -31,8 +32,8 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
     is_prep = True
 
     def runTest(self):
-        logging.info("Launching WinappDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
+        # logging.info("Launching WinappDriver.exe on DUT.")
+        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
 
         # Launch store
@@ -75,7 +76,8 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
         #     time.sleep(10)
         try:
             # If already isntalled, try to play
-            ActionChains(driver).move_by_offset(-10, 10).perform()
+            # ActionChains(driver).move_by_offset(-10, 10).perform()
+            driver.move_by_offset(-10, 10)
             time.sleep(2)
             try:
                 driver.find_element_by_name("Play").click()
@@ -145,7 +147,8 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
                 WebDriverWait(driver, 50).until(EC.presence_of_element_located((By.XPATH, '//Button[@Name="Install"]'))).click()
                 try:
                     time.sleep(5)
-                    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+                    # ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+                    self._send_text(Keys.ESCAPE)
                     #WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, '//Button[@Name="Cancel"]'))).click()
                 except:
                     pass
@@ -207,24 +210,30 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
             mc_driver = self.getDriverFromWin(WebDriverWait(driver, 60).until(EC.presence_of_element_located((By.NAME,'Minecraft'))))
             mc_driver.maximize_window()
             time.sleep(5)
-            mc_driver.find_element_by_name("Minecraft").send_keys(Keys.ARROW_DOWN)
+            # UiaElement.send_keys clicks the element first; type to the maximized foreground window instead.
+            # mc_driver.find_element_by_name("Minecraft").send_keys(Keys.ARROW_DOWN)
+            self._send_text(Keys.ARROW_DOWN)
             time.sleep(1)
-            mc_driver.find_element_by_name("Minecraft").send_keys(Keys.ENTER)
+            # mc_driver.find_element_by_name("Minecraft").send_keys(Keys.ENTER)
+            self._send_text(Keys.ENTER)
             time.sleep(3)
-            mc_driver.find_element_by_name("Minecraft").send_keys(Keys.ESCAPE)
+            # mc_driver.find_element_by_name("Minecraft").send_keys(Keys.ESCAPE)
+            self._send_text(Keys.ESCAPE)
             time.sleep(3)
             mc_driver.close()
         except:
             logging.info("Minecraft not found, searching for Minecraft for Windows 10")
             mcwin_driver = self.getDrivesrFromWin(driver.find_element_by_name("Minecraft for Windows 10"))
-            mcwin_driver.find_element_by_name("Minecraft for Windows 10").send_keys(Keys.ESCAPE)
+            # mcwin_driver.find_element_by_name("Minecraft for Windows 10").send_keys(Keys.ESCAPE)
+            self._send_text(Keys.ESCAPE)
             time.sleep(3)
             mcwin_driver.close()
 
         # Close Store, keep here so installation is not closed
         try:
             store_driver = self.getDriverFromWin(driver.find_element_by_name("Microsoft Store"))
-            store_driver.close()
+            # store_driver.close()
+            store_driver.close("WinStore.App.exe")
             time.sleep(5)
         except:
             logging.info("Microsoft Store not found")
@@ -268,7 +277,8 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
         desired_caps["appTopLevelWindow"] = win_handle
         driver = self._launchApp(desired_caps, track_driver = False)
         time.sleep(2)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         # driver.maximize_window()
         return driver
 
@@ -276,7 +286,7 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
         logging.info("Performing teardown.")
         core.app_scenario.Scenario.tearDown(self)
         time.sleep(2)
-        self._kill("WinAppDriver.exe")
+        # self._kill("WinAppDriver.exe")
         self.createPrepStatusControlFile()    
 
     def kill(self):

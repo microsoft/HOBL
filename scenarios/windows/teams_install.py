@@ -10,11 +10,12 @@ import core.app_scenario
 from core.parameters import Params
 import os
 import time
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+# from selenium.webdriver.common.action_chains import ActionChains
+# from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.support.ui import WebDriverWait
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.webdriver.common.by import By
+from core.inputinject_uia import Keys, WebDriverWait, EC, By
 
 
 class TeamsInstall(core.app_scenario.Scenario):
@@ -77,8 +78,8 @@ class TeamsInstall(core.app_scenario.Scenario):
             self._upload(source, dest)
 
         # Get desktop driver
-        logging.debug("Launching WinAppDriver.exe on DUT.")
-        self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
+        # logging.debug("Launching WinAppDriver.exe on DUT.")
+        # self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
         logging.info("Creating Desktop Driver")
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -162,24 +163,29 @@ class TeamsInstall(core.app_scenario.Scenario):
                     finish_setup_btn.click()
                     logging.info("Clicked 'Finish setup'.")
                     time.sleep(420)
-                    ActionChains(desktop).send_keys(Keys.ENTER).perform() # Incase canera permissions pop up need to dismiss it.
+                    # ActionChains(desktop).send_keys(Keys.ENTER).perform() # Incase canera permissions pop up need to dismiss it.
+                    self._send_text(Keys.ENTER) # Incase canera permissions pop up need to dismiss it.
                 except:
                     logging.info("Teams not found in taskbar, trying to launch via start menu search.")
                     try:
                         # Press Windows key, type "Microsoft Teams", and hit Enter to launch.
                         # Safe to do here because we've already confirmed the package is installed,
                         # so search will surface the app rather than a Bing/Store web suggestion.
-                        ActionChains(desktop).key_down(Keys.META).key_up(Keys.META).perform()
+                        # ActionChains(desktop).key_down(Keys.META).key_up(Keys.META).perform()
+                        self._send_text(Keys.META + Keys.META)
                         time.sleep(2)
-                        ActionChains(desktop).send_keys("Microsoft Teams").perform()
+                        # ActionChains(desktop).send_keys("Microsoft Teams").perform()
+                        self._send_text("Microsoft Teams")
                         time.sleep(2)
-                        ActionChains(desktop).send_keys(Keys.ENTER).perform()
+                        # ActionChains(desktop).send_keys(Keys.ENTER).perform()
+                        self._send_text(Keys.ENTER)
                         logging.info("Waiting for 'Finish setup' button...")
                         finish_setup_btn = WebDriverWait(desktop, 60).until(EC.presence_of_element_located((By.XPATH, "//Button[contains(@Name, 'Finish setup')]")))
                         finish_setup_btn.click()
                         logging.info("Clicked 'Finish setup'.")
                         time.sleep(420)
-                        ActionChains(desktop).send_keys(Keys.ENTER).perform() # Incase canera permissions pop up need to dismiss it.
+                        # ActionChains(desktop).send_keys(Keys.ENTER).perform() # Incase canera permissions pop up need to dismiss it.
+                        self._send_text(Keys.ENTER) # Incase canera permissions pop up need to dismiss it.
                     except:
                         try:
                             logging.debug("Killing msedge in case it was launched because teams isn't installed.")
@@ -201,7 +207,8 @@ class TeamsInstall(core.app_scenario.Scenario):
             if not microsoft_teams.is_selected():
                 microsoft_teams.click()
             time.sleep(3)
-        settings_driver.close()
+        # settings_driver.close()
+        settings_driver.close("SystemSettings.exe")
 
 
         # Launch Teams
@@ -288,7 +295,8 @@ class TeamsInstall(core.app_scenario.Scenario):
             # Log out if already logged in
             try:
                 # Close pop up for "help others connect with you" if there
-                ActionChains(desktop).send_keys(Keys.ESCAPE).perform()
+                # ActionChains(desktop).send_keys(Keys.ESCAPE).perform()
+                self._send_text(Keys.ESCAPE)
                 time.sleep(2)
                 teams_driver.find_element_by_xpath("//*[contains(@Name, 'Your profile') or contains(@Name, 'get you started') or contains(@Name, 'Account Manager for')]").click()
                 logging.info("Found profile, logging out.")
@@ -346,7 +354,8 @@ class TeamsInstall(core.app_scenario.Scenario):
                 logging.info("Clicked Use another account or sign up.")
                 #Attempts to enter credentials
                 time.sleep(20)
-                ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+                # ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+                self._send_text(self.msa_account + Keys.ENTER)
                 logging.info("Signing in.")
                 time.sleep(10)
 
@@ -362,7 +371,8 @@ class TeamsInstall(core.app_scenario.Scenario):
                 time.sleep(1)
                 email_box.click()
                 time.sleep(1)
-                ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+                # ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+                self._send_text(self.msa_account + Keys.ENTER)
                 logging.info("Signing in.")
                 time.sleep(15)
             except:
@@ -377,7 +387,8 @@ class TeamsInstall(core.app_scenario.Scenario):
                 try:
                     desktop.find_element_by_xpath("//*[contains(@Name, 'Password') or contains(@Name, 'the password for')]").click()
                     time.sleep(5)
-                    ActionChains(desktop).send_keys(self.msa_password + Keys.RETURN).perform()
+                    # ActionChains(desktop).send_keys(self.msa_password + Keys.RETURN).perform()
+                    self._send_text(self.msa_password + Keys.ENTER)
                     time.sleep(5)
 
                     # Look for the prompt to Sign in Everywhere with this account
@@ -452,7 +463,8 @@ class TeamsInstall(core.app_scenario.Scenario):
                 time.sleep(1)
                 email_box.click()
                 time.sleep(1)
-                ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+                # ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+                self._send_text(self.msa_account + Keys.ENTER)
                 logging.info("Signing in.")
                 time.sleep(5)
             except:
@@ -466,7 +478,8 @@ class TeamsInstall(core.app_scenario.Scenario):
                 try:
                     desktop.find_element_by_xpath("//*[contains(@Name, 'Enter the password')  or contains(@Name, 'the password for')]").click()
                     time.sleep(2)
-                    ActionChains(desktop).send_keys(self.msa_password + Keys.RETURN).perform()
+                    # ActionChains(desktop).send_keys(self.msa_password + Keys.RETURN).perform()
+                    self._send_text(self.msa_password + Keys.ENTER)
                     time.sleep(5)
                 except:
                     logging.info("Password field not found, previously logged in?")
@@ -510,7 +523,8 @@ class TeamsInstall(core.app_scenario.Scenario):
                 desktop.find_element_by_xpath("//*[contains(@Name, 'Enter the password for ')  or contains(@Name, 'the password for')]").click()
                 time.sleep(2)
                 # ActionChains(desktop).send_keys(self.password + Keys.RETURN).perform()
-                ActionChains(desktop).send_keys(self.msa_password + Keys.RETURN).perform()
+                # ActionChains(desktop).send_keys(self.msa_password + Keys.RETURN).perform()
+                self._send_text(self.msa_password + Keys.ENTER)
                 time.sleep(5)
             except:
                 logging.info("Password field not found, previously logged in?")
@@ -559,9 +573,11 @@ class TeamsInstall(core.app_scenario.Scenario):
         # Maximize the window
         try:
             logging.info("Maximizing window")
-            ActionChains(teams_driver).key_down(Keys.LEFT_ALT).key_down(Keys.SPACE).key_up(Keys.SPACE).key_up(Keys.LEFT_ALT).perform()
+            # ActionChains(teams_driver).key_down(Keys.LEFT_ALT).key_down(Keys.SPACE).key_up(Keys.SPACE).key_up(Keys.LEFT_ALT).perform()
+            self._send_text(Keys.LEFT_ALT + Keys.SPACE + Keys.LEFT_ALT)
             time.sleep(3)
-            ActionChains(teams_driver).key_down("x").key_up("x").perform()
+            # ActionChains(teams_driver).key_down("x").key_up("x").perform()
+            self._send_text("x")
             time.sleep(3)
         except:
             pass
@@ -605,10 +621,12 @@ class TeamsInstall(core.app_scenario.Scenario):
             logging.info("'Got it' button not found.")
 
         # Escape out of any other popups
-        ActionChains(desktop).send_keys(Keys.ESCAPE).perform()
+        # ActionChains(desktop).send_keys(Keys.ESCAPE).perform()
+        self._send_text(Keys.ESCAPE)
 
         # Close the "Get the Teams mobile app" popup
-        ActionChains(desktop).send_keys(Keys.ENTER).perform()
+        # ActionChains(desktop).send_keys(Keys.ENTER).perform()
+        self._send_text(Keys.ENTER)
 
         # Set Teams Settings
         if self.set_teams_settings == "1":
@@ -636,6 +654,7 @@ class TeamsInstall(core.app_scenario.Scenario):
 
 
                 # General settings (Default)
+                time.sleep(5)
                 teams_driver.find_element_by_name("General").click()
                 time.sleep(2)
                 # Uncheck settings to auto-start and keep running on close.
@@ -647,11 +666,13 @@ class TeamsInstall(core.app_scenario.Scenario):
 
                 for setting in settings:
                     setting_num += 1
-                    ActionChains(teams_driver).send_keys(Keys.TAB).perform()
+                    # ActionChains(teams_driver).send_keys(Keys.TAB).perform()
+                    self._send_text(Keys.TAB)
                     time.sleep(2)
 
                     while setting_num in settings_to_skip:
-                        ActionChains(teams_driver).send_keys(Keys.TAB).perform()
+                        # ActionChains(teams_driver).send_keys(Keys.TAB).perform()
+                        self._send_text(Keys.TAB)
                         time.sleep(2)
                         setting_num += 1
 
@@ -664,12 +685,14 @@ class TeamsInstall(core.app_scenario.Scenario):
                     # Turn off everything
                     if setting_num in settings_to_check and setting_state == False:
                         logging.debug("Setting " + setting_name + " is unchecked, checking it.")
-                        ActionChains(teams_driver).send_keys(Keys.SPACE).perform()
+                        # ActionChains(teams_driver).send_keys(Keys.SPACE).perform()
+                        self._send_text(Keys.SPACE)
                         time.sleep(2)
 
                     elif setting_num not in settings_to_check and setting_state == True:
                         logging.debug("Setting " + setting_name + " is checked, unchecking it.")
-                        ActionChains(teams_driver).send_keys(Keys.SPACE).perform()
+                        # ActionChains(teams_driver).send_keys(Keys.SPACE).perform()
+                        self._send_text(Keys.SPACE)
                         time.sleep(2)
 
                     if setting_num >= 10:
@@ -723,7 +746,8 @@ class TeamsInstall(core.app_scenario.Scenario):
                 except:
                     app_elem = self._get_app_tray(desktop).find_element_by_name("Microsoft Teams - 1 running window")
                 error = "Can't context click Microsoft Teams icon"
-                ActionChains(desktop).context_click(app_elem).perform()
+                # ActionChains(desktop).context_click(app_elem).perform()
+                app_elem.context_click()
                 time.sleep(1)
                 error = "Can't find Pin to taskbar"
 
@@ -840,7 +864,8 @@ class TeamsInstall(core.app_scenario.Scenario):
             time.sleep(1)
             email_box.click()
             time.sleep(1)
-            ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+            # ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
+            self._send_text(self.msa_account + Keys.ENTER)
             logging.info("Signing in.")
             time.sleep(15)
         except:
@@ -883,9 +908,12 @@ class TeamsInstall(core.app_scenario.Scenario):
         desired_caps = {}
         desired_caps["appTopLevelWindow"] = win_handle
         driver = self._launchApp(desired_caps, track_driver = False)
+        # Touch the web Document; Chromium builds web-content UIA only after a client queries into it.
+        driver.find_elements_by_tag_name("Document")
         logging.info("Connected to window.")
         time.sleep(2)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         return driver
 
 
@@ -896,7 +924,8 @@ class TeamsInstall(core.app_scenario.Scenario):
         # y = elem_coords["y"] + (elem_size["height"] / 2)
         # logging.debug("COORDS: x={0}, y={1}, w={2}, h={3}, cx={4}, cy={5}".format(elem_coords['x'], elem_coords['y'], elem_size['width'], elem_size['height'], x, y))
         # ActionChains(driver).move_by_offset(x, y).click().perform()
-        ActionChains(driver).move_to_element(elem).click().perform()
+        # ActionChains(driver).move_to_element(elem).click().perform()
+        elem.click()
 
 
     def kill(self):
