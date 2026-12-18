@@ -1,0 +1,330 @@
+[
+    {
+        "author": "ojhavarun",
+        "capture_device": "Surface Laptop 7 15in, light theme, 150% scaling",
+        "children": [],
+        "create_date": "2026-12-07",
+        "description": "Compose a new email in classic Outlook, optionally attach up to two files from c:\\abl_docs, then discard the draft",
+        "enabled": true,
+        "id": "3EOC00",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "File name in abl_docs to attach, or none",
+        "enabled": true,
+        "id": "3EOC01",
+        "name": "[attachment1]",
+        "type": "Set Default",
+        "val_options": "",
+        "value": "none"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Second file name in abl_docs to attach, or none",
+        "enabled": true,
+        "id": "3EOC02",
+        "name": "[attachment2]",
+        "type": "Set Default",
+        "val_options": "",
+        "value": "none"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "ETW tag sent when composing starts",
+        "enabled": true,
+        "id": "3EOC03",
+        "name": "[event_tag]",
+        "type": "Set Default",
+        "val_options": "",
+        "value": "OutlookCompose"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "Begin recording the Outlook compose phase",
+        "enabled": true,
+        "id": "3EOC04",
+        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "1",
+        "description": "Switch to the open classic Outlook window",
+        "enabled": true,
+        "id": "3EOC05",
+        "include_path": "scenarios\\windows\\_library\\productivity\\prod_outlook_switchto",
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "3EOC06",
+        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+        "params": [
+            {
+                "name": "[event_tag]",
+                "val_options": "",
+                "value": "[event_tag]"
+            }
+        ],
+        "type": "Include"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Compose a new mail",
+        "enabled": true,
+        "id": "3EOC07",
+        "type": "Comment"
+    },
+    {
+        "children": [],
+        "delay": "1",
+        "description": "New Email",
+        "enabled": true,
+        "file_name": [
+            "image_3EOC08.png"
+        ],
+        "h": "0.168",
+        "id": "3EOC08",
+        "recapture": true,
+        "type": "Capture",
+        "w": "0.165",
+        "x": "0.000",
+        "y": "0.000"
+    },
+    {
+        "capture_id": "3EOC08",
+        "children": [],
+        "delay": "2",
+        "description": "New Email",
+        "enabled": true,
+        "exception_on": "No match",
+        "file_name": [
+            "image_3EOC09.png",
+            "image_3EOC0A.png"
+        ],
+        "id": "3EOC09",
+        "primary": true,
+        "type": "Click",
+        "x": "0.500",
+        "y": "0.500"
+    },
+    {
+        "children": [],
+        "delay": "4",
+        "description": "Recipient",
+        "enabled": true,
+        "id": "3EOC0B",
+        "text": "bogus@outlook.com",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "1.5",
+        "description": "TAB-TAB-TAB to the subject",
+        "enabled": true,
+        "id": "3EOC0C",
+        "text": "\ue004\ue004\ue004",
+        "type": "Type",
+        "typing_delay": "400"
+    },
+    {
+        "children": [],
+        "delay": "4",
+        "description": "Subject",
+        "enabled": true,
+        "id": "3EOC0D",
+        "text": "Weekly\ue00dstatus\ue00dupdate\n",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [],
+        "delay": "10",
+        "description": "Body",
+        "enabled": true,
+        "id": "3EOC0E",
+        "text": "Hi\ue00dteam,\n\nPlease\ue00dreview\ue00dthe\ue00dattached\ue00dfiles\ue00dbefore\ue00dour\ue00dsync.\n\nThanks!\n",
+        "type": "Type",
+        "typing_delay": "[typing_delay]"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "6",
+                "description": "ALT-nafb to attach a file from this PC",
+                "enabled": true,
+                "id": "3EOC0G",
+                "text": "\ue00a\ue00anafb",
+                "type": "Type",
+                "typing_delay": "400"
+            },
+            {
+                "children": [],
+                "delay": "8",
+                "description": "First attachment",
+                "enabled": true,
+                "id": "3EOC0H",
+                "text": "c:\\abl_docs\\[attachment1]\ue007",
+                "type": "Type",
+                "typing_delay": "[typing_delay]"
+            }
+        ],
+        "description": "Attach the first file?",
+        "enabled": true,
+        "eval_method": "!=",
+        "id": "3EOC0F",
+        "left_term": "[attachment1]",
+        "right_term": "none",
+        "type": "If"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "3EOC0I",
+        "type": "End If"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "6",
+                "description": "ALT-nafb to attach a file from this PC",
+                "enabled": true,
+                "id": "3EOC0K",
+                "text": "\ue00a\ue00anafb",
+                "type": "Type",
+                "typing_delay": "400"
+            },
+            {
+                "children": [],
+                "delay": "8",
+                "description": "Second attachment",
+                "enabled": true,
+                "id": "3EOC0L",
+                "text": "c:\\abl_docs\\[attachment2]\ue007",
+                "type": "Type",
+                "typing_delay": "[typing_delay]"
+            }
+        ],
+        "description": "Attach the second file?",
+        "enabled": true,
+        "eval_method": "!=",
+        "id": "3EOC0J",
+        "left_term": "[attachment2]",
+        "right_term": "none",
+        "type": "If"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "3EOC0M",
+        "type": "End If"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Discard the draft",
+        "enabled": true,
+        "id": "3EOC0N",
+        "type": "Comment"
+    },
+    {
+        "children": [],
+        "delay": "1",
+        "description": "Close message",
+        "enabled": true,
+        "file_name": [
+            "image_3EOC0P.png"
+        ],
+        "h": "0.051",
+        "id": "3EOC0P",
+        "recapture": true,
+        "type": "Capture",
+        "w": "0.094",
+        "x": "0.900",
+        "y": "0.000"
+    },
+    {
+        "capture_id": "3EOC0P",
+        "children": [],
+        "delay": "2",
+        "description": "Close message",
+        "enabled": true,
+        "exception_on": "No match",
+        "file_name": [
+            "image_3EOC0Q.png"
+        ],
+        "id": "3EOC0Q",
+        "primary": true,
+        "type": "Click",
+        "x": "0.500",
+        "y": "0.500"
+    },
+    {
+        "children": [],
+        "delay": "1",
+        "description": "Save changes prompt",
+        "enabled": true,
+        "file_name": [
+            "image_3EOC0R.png"
+        ],
+        "h": "0.192",
+        "id": "3EOC0R",
+        "recapture": true,
+        "type": "Capture",
+        "w": "0.246",
+        "x": "0.381",
+        "y": "0.420"
+    },
+    {
+        "capture_id": "3EOC0R",
+        "children": [],
+        "delay": "2",
+        "description": "No - discard the draft",
+        "enabled": true,
+        "exception_on": "No match",
+        "file_name": [
+            "image_3EOC0S.png",
+            "image_3EOC0T.png"
+        ],
+        "id": "3EOC0S",
+        "primary": true,
+        "type": "Click",
+        "x": "0.500",
+        "y": "0.500"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "End recording the Outlook compose phase",
+        "enabled": true,
+        "id": "3EOC0U",
+        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+        "params": [
+            {
+                "name": "[phase_category]",
+                "val_options": "",
+                "value": "prod"
+            },
+            {
+                "name": "[phase_name]",
+                "val_options": "",
+                "value": "run_outlook"
+            }
+        ],
+        "type": "Include"
+    }
+]
