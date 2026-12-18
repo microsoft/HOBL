@@ -24,9 +24,28 @@
 ## Account Setup
 The following accounts need to be created for the DUT:
 
-1. <a href="https://outlook.live.com/owa/" target="_blank">MSA (Microsoft Account)</a> for logging into Windows, Teams, OneDrive, Office, and the Store.  Each DUT needs its own account, otherwise files syncing across devices will not only cause variability but can break tests.  It is critical to set security for the account, otherwise it will require a phone number from you in about a week.  To secure the account, go to <a href="https://account.microsoft.com" target="_blank">https://account.microsoft.com</a> and sign in with the newly created MSA.  Then select the "Security" menu item at the top.  Then click "Get Started" on the "Advanced Security Options" card.  Select to add a verification email account (so that you don't have to use a phone number), then you will be prompted to send verification codes twice.  You can use the same verification account for all MSA's that you create.  Log into the verification account using a different web browser or computer (so you don't log out of your MSA), to retrieve the codes.  Be sure to NOT set 2FA (MFA) in order to get full automation.
+1. <a href="https://signup.live.com/signup" target="_blank">MSA (Microsoft Account)</a> for logging into Windows, Teams, OneDrive, Office, and the Store.  Each DUT needs its own account, otherwise files syncing across devices will cause variability and can functionally break tests.
+    1. Enter an available email address with an outlook.com extension.  <u>Enter this in your profile to the global "msa_account" parameter</u>.
+    1. Enter a password.  You'll need to <u>enter this in your profile for the global "dut_password" parameter</u>.
+    1. Enter a birth date more than 18 yrs ago, so that the account isn't age-restricted.
+    1. Enter a First and Last name for the account.  This can be the same for all accounts and can just be something simple, like "Test Account".
+    1. Uncheck the box for tips and offers.  We don't the device getting spammed.
+    1. Click the button to add an existing email account to be used for verification.  It's helpful for this to be the same email for all your test accounts.
+    1. Retrieve the code from your verification email account and enter it where prompted.
+    1. When prompted to create a passkey, click "Not now" or "Cancel".
+    1. You should now be at the account.microsoft.com main page for your account, and now we need to retrieve the secret key for One-Time Passcodes (OTP)...
+    1. Click the "Security" menu item.
+    1. Click "Manage how I sign in".
+    1. Keep "Passwordless account" and "Two-step verification" disabled.
+    1. Click "Add another way to sign into your account".
+    1. Click "Use an app".
+    1. Click the link for "Set up a different Authenticator app".
+    1. Click the link for "I can't scan the barcode", which will replace it with a 16-character secret key.  Copy that key (spaces are OK) and <u>enter into the profile for the global "msa_otp_secret" parameter</u>.
+    1. Go to [2FA Auth Code](https://2fa.co.com/) and enter the secret key to get a generated OTP code.  (We'll add this functionality into HOBL in the future).
+    1. Enter the generated code into the field and click Next, which takes you back to the main page.  You can log out now.
 
-1. Office - To run scenarios that involve Microsoft OFfice (i.e. productivity, abl_active) you will need to purchase a subscription to Microsoft 365 Personal or Family (not Business), otherwise you will only have a 5-day grace period for testing after install.  The subscription needs to be tied to the MSA.  There is a limit to how many devices can use a single m365 subscription, so you may need to release the subscription on devices no longer used.  This can be managed at
+
+1. Office - To run scenarios that involve Microsoft Office (i.e. productivity, abl_active) you will need to purchase a subscription to Microsoft 365 Personal or Family (not Business), otherwise you will only have a 5-day grace period for testing after install.  The subscription needs to be tied to the MSA.  There is a limit to how many devices can use a single m365 subscription, so you may need to release the subscription on devices no longer used.  This can be managed at
 <a href="https://account.microsoft.com/services/office/install" target="_blank">https://account.microsoft.com/services/office/install</a>.  Click "Sign out of Office" on devices no longer being used.  You may also have to do this for prior OS images on an active DUT, since new OS images may be considered a different "device".
 
 1. Teams - The MSA account needs to be one-time associated with a Teams Organization set up for testing.  Also make sure it's only associated with one organization, otherwise the DUT will prompt for which Org to execute with, which will break the automation.  The Teams org can be shared across any number of MSA's, so generally only one Teams org needs to be set up per test house.  Once the org is set up, you associate the MSA by clicking the provided URL and entering the MSA email.

@@ -14,20 +14,28 @@ import time
 class MacNetAspire(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "11"
+    prep_version = "12"
     resources = module + "_resources"
 
 
     # Set default parameters
     Params.setDefault(module, 'loops', '4')
+    Params.setDefault(module, 'binlog', '0', desc="Collect an MSBuild binary log for each build (adds overhead).", valOptions=['0', '1'])
 
 
     def setUp(self):
         # Get parameters
         self.platform = Params.get('global', 'platform')
         self.loops = Params.get(self.module, 'loops')
+        self.binlog = Params.get(self.module, 'binlog') == '1'
 
         self.target = f"{self.dut_exec_path}/{self.resources}"
+
+        # Upload resources on every run, not only before prep. Prep is skipped when its marker
+        # already exists on the DUT, which would leave the run scripts from whichever branch
+        # uploaded last.
+        logging.info(f"Uploading test files to {self.target}")
+        self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
 
         # Test if already set up
         if self.checkPrepStatus([self.module + self.prep_version]):
@@ -36,10 +44,6 @@ class MacNetAspire(core.app_scenario.Scenario):
             # Create SUDO_ASKPASS helper script to automate sudo password entry
             self._call(["zsh", f"-c \"echo '#!/bin/sh\necho {self.password}' > {self.dut_exec_path}/get_password.sh\""])
             self._call(["zsh", f"-c \"chmod 700 {self.dut_exec_path}/get_password.sh\""])
-
-            # Copy over resources to DUT
-            logging.info(f"Uploading test files to {self.target}")
-            self._upload(f"scenarios\\MacOS\\{self.module}\\{self.resources}", self.dut_exec_path)
 
             # Excute prep script
             logging.info("Executing prep, this make take 10-15 minutes...")
@@ -60,9 +64,10 @@ class MacNetAspire(core.app_scenario.Scenario):
 
 
     def runTest(self):
+        run_args = " --binlog" if self.binlog else ""
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
-            self._call(["zsh", f"{self.target}/{self.module}_run.sh"])
+            self._call(["zsh", f"{self.target}/{self.module}_run.sh{run_args}"])
 
             # TODO: Do we need to call teardown script between each loop to clear cache?
 

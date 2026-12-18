@@ -9,7 +9,7 @@ param(
 )
 
 # HOBL UI and Dut Setup versions
-$hobl_ui_version = "1.8"
+$hobl_ui_version = "1.9"
 # Set $dut_setup_version to value at top of setup_src\src_dut_win\dut_setup.cmd
 $dut_setup_cmd = "$PSScriptRoot\..\src_dut_win\dut_setup.cmd"
 if (Test-Path $dut_setup_cmd) {
@@ -141,7 +141,7 @@ if ($ui) {
 if ($framework) {
     # Download and install .NET runtimes
     downloadAndInstallDotNet -runtimeVersion "8.0.29" -architecture "x86"
-    downloadAndInstallDotNet -runtimeVersion "10.0.11" -architecture "x64"
+    downloadAndInstallDotNet -runtimeVersion "10.0.15" -architecture "x64"
 
     # Download Visual C++ Redistributable
     $vcRedistUrl = "https://aka.ms/vs/17/release/vc_redist.x86.exe"

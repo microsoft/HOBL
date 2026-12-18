@@ -109,6 +109,20 @@ class Tool(Scenario):
             out, err = p.communicate()
             actual_exit_code = p.returncode
             batt_level = str(out.decode('utf-8').rstrip())
+
+        elif self.platform.lower() == "macos":
+            # Get AppleRawCurrentCapacity level via ioreg
+            raw_current_capacity_result = self._call(["bash", '-c "ioreg -r -c AppleSmartBattery -a | plutil -extract 0.AppleRawCurrentCapacity raw -"'], blocking=True)
+            raw_current_capacity_level = raw_current_capacity_result.strip()
+
+            # Get AppleRawMaxCapacity level via ioreg
+            raw_max_capacity_result = self._call(["bash", '-c "ioreg -r -c AppleSmartBattery -a | plutil -extract 0.AppleRawMaxCapacity raw -"'], blocking=True)
+            raw_max_capacity_level = raw_max_capacity_result.strip()
+
+            # Calculate Battery level to 2 decimal places
+            level = round(float(raw_current_capacity_level) / float(raw_max_capacity_level) * 100, 2)
+            batt_level = str(int(level))
+
         else:
             batt_level = self._call(["powershell.exe", "Add-Type -Assembly System.Windows.Forms; [Math]::round(([System.Windows.Forms.SystemInformation]::PowerStatus.BatteryLifePercent) * 100, 2)"])
         return batt_level

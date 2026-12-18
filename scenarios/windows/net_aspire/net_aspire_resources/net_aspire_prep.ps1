@@ -16,6 +16,13 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
 }
 if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_prep.log" }
 
+# Pin Aspire to the merge commit of microsoft/aspire#22815 on main. That PR stops local Windows
+# builds from installing Playwright browsers after compiling the test projects, which adds build
+# time and a network download to every timed build; macOS and Linux already skip this step.
+# No release tag contains it yet. Switch to a release tag once one includes this change.
+$aspireCommit = "23127cfd3d0233fb92c258e9cbbb441d6fa00364"
+$dotnetSdkVersion = "11.0.100"
+
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Determine processor architecture and set appropriate variables
@@ -128,16 +135,16 @@ try {
     "Could not remove msstore source (continuing): $($_.Exception.Message)" | log
 }
 
-"-- Installing .NET SDK 10.0 - 10.0.100-preview.5.25277.114 same version that's in restore.cmd" | log
-winget install --id Microsoft.DotNet.SDK.Preview --source winget --version 10.0.100-preview.5.25277.114 --accept-source-agreements --accept-package-agreements
+"-- Installing .NET SDK $dotnetSdkVersion - same version that's in Aspire $aspireCommit global.json" | log
+winget install --id Microsoft.DotNet.SDK.11 --source winget --version $dotnetSdkVersion --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 # -------------------------------------------------------------------
-# Install .NET 8.0 SDK
+# Install .NET 10.0 SDK (provides the net10.0 runtimes Aspire also targets)
 # -------------------------------------------------------------------
-"-- Installing .NET 8.0 SDK" | log
-winget install --id Microsoft.DotNet.SDK.8 --source winget --accept-source-agreements --accept-package-agreements
+"-- Installing .NET 10.0 SDK" | log
+winget install --id Microsoft.DotNet.SDK.10 --source winget --accept-source-agreements --accept-package-agreements
 checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
@@ -185,9 +192,9 @@ Set-Location $scriptDrive\
 git clone https://github.com/dotnet/aspire.git
 checkGitClone $lastexitcode "$scriptDrive\aspire"
 
-"-- Checking out tag v9.4.2" | log
+"-- Checking out commit $aspireCommit (microsoft/aspire#22815)" | log
 checkSetLocation "$scriptDrive\aspire"
-git checkout v9.4.2
+git checkout $aspireCommit
 check($lastexitcode)
 
 # -------------------------------------------------------------------
