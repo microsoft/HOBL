@@ -175,7 +175,11 @@ def receive_daq_run(target_host, target_port, result_dir, timeout):
         raise ValueError("invalid DAQ run name in manifest")
 
     result_root = os.path.abspath(result_dir)
+    metadata_path = os.path.join(result_root, "daq_recordings.json")
+    if os.path.exists(metadata_path):
+        os.remove(metadata_path)
     destinations = set()
+    recording_outputs = []
     for entry in files:
         relative_path = entry.get("path") if isinstance(entry, dict) else None
         destination = entry.get("destination") if isinstance(entry, dict) else None
@@ -197,6 +201,8 @@ def receive_daq_run(target_host, target_port, result_dir, timeout):
         dest_path = os.path.abspath(os.path.join(result_root, destination_os_path))
         if os.path.commonpath((result_root, dest_path)) != result_root:
             raise ValueError("manifest file path escapes the HOBL result directory")
+        if os.path.normcase(dest_path) == os.path.normcase(metadata_path):
+            raise ValueError("manifest destination conflicts with DAQ timing metadata")
         if dest_path in destinations:
             raise ValueError("multiple manifest files map to the same destination: {}".format(destination))
         destinations.add(dest_path)
@@ -210,6 +216,12 @@ def receive_daq_run(target_host, target_port, result_dir, timeout):
             expected_size,
             timeout,
         )
+        if os.path.splitext(dest_path)[1].lower() in (".daq", ".trace", ".mp4"):
+            recording_outputs.append(os.path.relpath(dest_path, result_root).replace("\\", "/"))
+
+    recording_inventory = dict(version=1, outputs=recording_outputs)
+    with open(metadata_path, "w", encoding="utf-8") as stream:
+        json.dump(recording_inventory, stream)
 
     return "ok"
 

@@ -207,6 +207,7 @@ class ThermalRecordThread(threading.Thread):
 
     def run(self):
         start_time = time.time()
+        self.tool.scenario._write_recording_event('trace', 'start', self.tool.output_filename, start_time)
         while not self.stop_event.is_set():
             try:
                 data = self.get_latest_data(self.tool.channels)
@@ -226,8 +227,10 @@ class ThermalRecordThread(threading.Thread):
                 if not self.client.connect():
                     logging.error("Reconnection failed. Stopping Thermal DAQ recording.")
                     break # Optionally break the loop on error if we want to stop recording
+        end_time = time.time()
         self.data_log_file.close()
         self.client.close()
+        self.tool.scenario._write_recording_event('trace', 'end', self.tool.output_filename, end_time)
 
     def get_channel_names(self, channels):
         data_names = None

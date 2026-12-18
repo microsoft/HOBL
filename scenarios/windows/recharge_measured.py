@@ -60,6 +60,7 @@ class RechargeMeasured(core.app_scenario.Scenario):
 
         # Get the starting time as the referene point. Loop every minute to read the battery level to see if it reached the threshold. 
         test_start_time = time.time()
+        self._write_recording_event('trace', 'start', 'battery_level.trace', test_start_time)
         while True:
             try:
                 batt_level = self._call(["powershell.exe", "Add-Type -Assembly System.Windows.Forms; [Math]::round(([System.Windows.Forms.SystemInformation]::PowerStatus.BatteryLifePercent) * 100, 2)"])
@@ -83,6 +84,7 @@ class RechargeMeasured(core.app_scenario.Scenario):
                         logging.warning("No charge_off_call specified. Charger may not be turned off.")
                 break
             time.sleep(60)
+        self._write_recording_event('trace', 'end', 'battery_level.trace', time.time())
 
 
     def tearDown(self):
