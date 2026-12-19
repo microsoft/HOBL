@@ -1,26 +1,26 @@
 # Spring PetClinic Build & Test Workload
 
 Builds and tests the [Spring PetClinic](https://github.com/spring-projects/spring-petclinic)
-Spring Boot sample app with Maven (`mvnw`), pinned to commit `6feeae0f…` for reproducibility.
+Spring Boot sample app with Maven (`mvnw`), pinned to commit `1a87d298…` for reproducibility.
 It runs an offline `package` then `test` and reports build time and test time — a Java /
 Maven developer inner-loop benchmark.
 
 ## What HOBL sets up (from `spring_petclinic_resources/spring_petclinic_prep.ps1`)
 
-- winget: Microsoft OpenJDK 25, Git
+- winget: Microsoft OpenJDK 25.0.5.1-1 (package version `25.0.5.103`), Git
 - Clones `spring-projects/spring-petclinic` @ commit
-  `6feeae0f13e0e258eedc99832416b42bb13779b1` to `<drive>\spring-petclinic`
+  `1a87d2987d2cb7bd4247859db286b068cad1c40c` to `<drive>\spring-petclinic`
 - Pre-populates a local Maven cache so builds run fully offline
 
 ## Run it standalone (Windows)
 
 ```powershell
-winget install --id Microsoft.OpenJDK.25 --source winget
+winget install --id Microsoft.OpenJDK.25 --source winget --version 25.0.5.103
 winget install --id git.git --source winget
 
 git clone https://github.com/spring-projects/spring-petclinic.git
 cd spring-petclinic
-git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
+git checkout 1a87d2987d2cb7bd4247859db286b068cad1c40c
 
 # Populate the Maven cache once (online)
 .\mvnw.cmd -Dmaven.repo.local=..\m2-cache dependency:go-offline

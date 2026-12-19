@@ -61,31 +61,21 @@ try {
 }
 
 "-- Installing OpenJDK 25" | log
-winget install --id Microsoft.OpenJDK.25 --source winget --version 25.0.0.36 --accept-source-agreements --accept-package-agreements
+$jdkVersion = "25.0.5.103"  # WinGet version of Microsoft OpenJDK 25.0.5.1-1
+winget install --id Microsoft.OpenJDK.25 --source winget --version $jdkVersion --accept-source-agreements --accept-package-agreements
 
 "-- Installing git" | log
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 "-- Setting up Java 25 environment" | log
-# Find the Microsoft JDK installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
+$javaHome = Get-ItemPropertyValue -Path "HKLM:\SOFTWARE\Microsoft\JDK\$jdkVersion\hotspot\MSI" -Name Path -ErrorAction SilentlyContinue
 
-if (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
-    }
-}
-
-if ($javaHome -and (Test-Path $javaHome)) {
+if ($javaHome -and (Test-Path "$javaHome\bin\java.exe")) {
     $Env:JAVA_HOME = $javaHome
     "Set JAVA_HOME to: $javaHome" | log
 } else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
+    " ERROR - Could not find Microsoft OpenJDK $jdkVersion after installation" | log
     Exit 1
 }
 
@@ -116,11 +106,17 @@ if (Test-Path $javaExe) {
     "Warning: Java executable not found at $javaExe" | log
 }
 
-"-- Cloning git repo" | log
-Set-Location "$scriptDrive\"
-git clone https://github.com/spring-projects/spring-petclinic.git
-"-- Checking out a specific version of spring pet clinic to ensure consistent version" | log
-git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
+$commit = "1a87d2987d2cb7bd4247859db286b068cad1c40c"
+"-- Checking out Spring PetClinic $commit" | log
+$repo = "$scriptDrive\spring-petclinic"
+if (Test-Path -LiteralPath "$repo\.git") {
+    git -C $repo fetch origin $commit
+} else {
+    git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git $repo
+}
+check($LASTEXITCODE)
+git -C $repo checkout --detach $commit
+check($LASTEXITCODE)
 
 "-- Setting up Maven local repository" | log
 if (Test-Path "$scriptDrive\temp\m2-spring-petclinic") {
@@ -131,7 +127,7 @@ mkdir "$scriptDrive\temp\m2-spring-petclinic"
 "Created fresh Maven repository directory" | log
 
 "-- Verify repo" | log
-Set-Location "$scriptDrive\spring-petclinic"
+Set-Location -LiteralPath $repo -ErrorAction Stop
 "-- Warming Maven cache online" | log
 .\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" "-DskipTests" dependency:go-offline
 check($LASTEXITCODE)

@@ -93,26 +93,16 @@ Write-RunPhaseMarker "phase.run_prep.start"
 
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-# Find the Microsoft JDK 25 installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
+$jdkVersion = "25.0.5.103"
+$javaHome = Get-ItemPropertyValue -Path "HKLM:\SOFTWARE\Microsoft\JDK\$jdkVersion\hotspot\MSI" -Name Path -ErrorAction SilentlyContinue
 
-if (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
-    }
-}
-
-if ($javaHome -and (Test-Path $javaHome)) {
+if ($javaHome -and (Test-Path "$javaHome\bin\java.exe")) {
     $Env:JAVA_HOME = $javaHome
     # Refresh PATH to include new Java
     $Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
     "Set JAVA_HOME to: $javaHome" | log
 } else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
+    " ERROR - Could not find Microsoft OpenJDK $jdkVersion. Re-run prep." | log
     Exit 1
 }
 

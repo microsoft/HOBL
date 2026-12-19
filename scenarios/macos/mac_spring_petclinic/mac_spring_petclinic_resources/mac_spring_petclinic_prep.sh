@@ -4,7 +4,7 @@
 
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
-export SUDO_ASKPASS=$BIN_DIR/get_password.sh
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_spring_petclinic_prep.log"
 mkdir -p "$LOG_DIR"
@@ -79,55 +79,36 @@ cd $BIN_DIR || {
 }
 
 # Clone repo (or verify it exists)
+COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
 log "-- Cloning repo"
-if [ -d "$BIN_DIR/spring-petclinic" ]; then
+if [ -d "$BIN_DIR/spring-petclinic/.git" ]; then
     log "✓ Spring Petclinic repo already exists"
-    cd $BIN_DIR/spring-petclinic
-    git pull origin main 2>/dev/null || true
+    git -C "$BIN_DIR/spring-petclinic" fetch origin "$COMMIT"
+    check_status "Git fetch"
 else
     git clone https://github.com/spring-projects/spring-petclinic.git
     check_status "Git clone"
-    cd $BIN_DIR/spring-petclinic
 fi
-
-# Install Brew (or verify it exists at default location)
-log "-- Installing Brew"
-if [ -x /opt/homebrew/bin/brew ]; then
-    log "✓ Brew already installed at /opt/homebrew/bin/brew"
-else
-    export NONINTERACTIVE=1
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    check_status "Brew installation"
-fi
-
-# Verify brew is installed at expected location
-if [ ! -x /opt/homebrew/bin/brew ]; then
-    log " ERROR - Homebrew not found at /opt/homebrew/bin/brew"
-    exit 1
-fi
-log "✓ Homebrew verified at /opt/homebrew/bin/brew"
-eval "$(/opt/homebrew/bin/brew shellenv)"
-
-# Verify brew command is available
-check_command "brew" || exit 1
+cd "$BIN_DIR/spring-petclinic" || exit 1
+git checkout --detach "$COMMIT"
+check_status "Checking out Spring PetClinic"
 
 log "-- Installing Microsoft OpenJDK 25"
-if brew list --cask microsoft-openjdk@25 >/dev/null 2>&1; then
-    log "✓ Microsoft OpenJDK 25 already installed"
-else
-    brew install --cask microsoft-openjdk@25
-    if [ $? -ne 0 ]; then
-        log " ERROR - Failed to install Microsoft OpenJDK 25"
-        log "You may need to manually run this script to enter password for sudo commands"
-        exit 1
-    fi
-    log "✓ Microsoft OpenJDK 25 installed"
-fi
+case "$(uname -m)" in
+    arm64) arch=aarch64 ;;
+    x86_64) arch=x64 ;;
+    *) log " ERROR - Unsupported architecture: $(uname -m)"; exit 1 ;;
+esac
+url="https://aka.ms/download-jdk/microsoft-jdk-25.0.5.1-1-macos-$arch.tar.gz"
+mkdir -p "$RESOURCES/jdk" || exit 1
+# The macOS archive starts with ./jdk-<version>/Contents/Home.
+(set -o pipefail; curl -fsSL "$url" | tar -xzf - -C "$RESOURCES/jdk" --strip-components 2)
+check_status "Installing Microsoft OpenJDK"
 
 # Verify Java is available
 log "-- Verifying Java installation"
-if [ -x /Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home/bin/java ]; then
-    JAVA_HOME="/Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home"
+JAVA_HOME="$RESOURCES/jdk/Contents/Home"
+if [ -x "$JAVA_HOME/bin/java" ]; then
     export JAVA_HOME
     export PATH="$JAVA_HOME/bin:$PATH"
     log "✓ Java found at $JAVA_HOME"
@@ -179,7 +160,6 @@ check_status "Maven clean verify"
 log ""
 log "-- Running final verification checks --"
 check_command "git" || exit 1
-check_command "brew" || exit 1
 check_command "java" || exit 1
 
 # Verify target directory was created

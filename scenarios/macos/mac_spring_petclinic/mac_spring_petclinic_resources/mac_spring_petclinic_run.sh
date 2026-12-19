@@ -94,10 +94,11 @@ log "-- spring_petclinic run started"
 if [ -f ~/.zprofile ]; then
     source ~/.zprofile
     check_status "Loading profile"
-else
-    echo " ERROR - ~/.zprofile not found"
-    exit 1
 fi
+
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
+export JAVA_HOME="$RESOURCES/jdk/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
 
 # Verify required commands are available
 log "-- Verifying required commands"
