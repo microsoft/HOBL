@@ -34,5 +34,6 @@ git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
 
 ## Notes
 
+- In `[spring_petclinic]`, set `workload_drive = devdrive` to select the only trusted fixed Dev Drive with a drive letter, use `E:` for a specific volume, or omit it to keep the default paths.
 - The `package`/`test` phases run offline (`-o`) against the pre-populated cache.
 - Default: 5 loops (build + test each loop). Works on x64 and ARM64.
