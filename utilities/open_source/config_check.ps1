@@ -1127,6 +1127,10 @@ elseif ($PostRun) {
 # Static system configuration
 else { 
     # Specified in profile
+    # Owner
+    Write-KeyVal "Owner" ""
+    # Comments
+    Write-KeyVal "Comments" ""
     # Study Type
     Write-KeyVal "Study Type" ""
     # Accessories

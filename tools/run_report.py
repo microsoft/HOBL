@@ -60,6 +60,19 @@ class Tool(Scenario):
                 val = Params.get("study_vars", key)
                 writer.writerow(["VAR_" + key, val])
 
+        # Write owner and comments to README.txt in the run folder
+        readme_name = self.scenario.result_dir + os.sep + "README.txt"
+        logging.debug("Writing README file: " + readme_name)
+        owner = Params.get('global', 'owner')
+        if owner == "" or owner == None:
+            owner = "<specify with 'global:owner' parameter>"
+        comments = Params.get('global', 'comments')
+        if comments == "" or comments == None:
+            comments = "<specify with 'global:comments' parameter>"
+        with open(readme_name, 'w') as readme_file:
+            readme_file.write("Owner: " + owner + "\n\n")
+            readme_file.write("Comments:\n" + comments + "\n")
+
         if (self.fail_on == "") or (self.goals == ""):
             return
 
