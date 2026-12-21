@@ -95,14 +95,32 @@ check_status "Checking out Spring PetClinic"
 
 log "-- Installing Microsoft OpenJDK 25"
 case "$(uname -m)" in
-    arm64) arch=aarch64 ;;
-    x86_64) arch=x64 ;;
+    arm64)
+        arch=aarch64
+        jdk_sha256=30a242c5235b7c2a864c3a37ccc0418cc040232db283a175a8908f727678c25a
+        ;;
+    x86_64)
+        arch=x64
+        jdk_sha256=76b22f67a81801b9ea3d2d3f4805a26dd49dd97ac213e838593d492a3fe6ec70
+        ;;
     *) log " ERROR - Unsupported architecture: $(uname -m)"; exit 1 ;;
 esac
 url="https://aka.ms/download-jdk/microsoft-jdk-25.0.5.1-1-macos-$arch.tar.gz"
-mkdir -p "$RESOURCES/jdk" || exit 1
-# The macOS archive starts with ./jdk-<version>/Contents/Home.
-(set -o pipefail; curl -fsSL "$url" | tar -xzf - -C "$RESOURCES/jdk" --strip-components 2)
+(
+    archive=$(mktemp "$RESOURCES/jdk.tar.gz.XXXXXX") || exit 1
+    trap 'rm -f "$archive"' EXIT
+    log "-- Downloading $url"
+    curl -fsSL -o "$archive" "$url" || { log " ERROR - JDK download failed: $url"; exit 1; }
+    actual=$(shasum -a 256 < "$archive") || { log " ERROR - Cannot hash $archive"; exit 1; }
+    actual=${actual%% *}
+    if [ "$actual" != "$jdk_sha256" ]; then
+        log " ERROR - JDK SHA-256 mismatch for $url: expected $jdk_sha256, got $actual"
+        exit 1
+    fi
+    # The macOS archive starts with ./jdk-<version>/Contents/Home.
+    rm -rf "$RESOURCES/jdk" && mkdir -p "$RESOURCES/jdk" &&
+        tar -xzf "$archive" -C "$RESOURCES/jdk" --strip-components 2
+)
 check_status "Installing Microsoft OpenJDK"
 
 # Verify Java is available
@@ -120,12 +138,14 @@ fi
 check_command "java" || exit 1
 
 # Verify Java version
-JAVA_VERSION=$(java -version 2>&1 | head -n 1 | awk -F '"' '{print $2}' | awk -F '.' '{print $1}')
-if [ "$JAVA_VERSION" = "25" ]; then
-    log "✓ Java version confirmed: 25"
-else
-    log " ERROR - Java version is $JAVA_VERSION, expected 25"
-    java -version
+java_output=$("$JAVA_HOME/bin/java" -version 2>&1) || {
+    log " ERROR - Failed to run $JAVA_HOME/bin/java -version: $java_output"
+    exit 1
+}
+log "$java_output"
+JAVA_VERSION=$(printf '%s\n' "$java_output" | awk -F '"' '/^openjdk version / {print $2; exit}')
+if [ "$JAVA_VERSION" != "25.0.5.1" ]; then
+    log " ERROR - Java version is $JAVA_VERSION, expected 25.0.5.1"
     exit 1
 fi
 
