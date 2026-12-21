@@ -1,0 +1,47 @@
+[
+    {
+        "author": "",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-12-21",
+        "description": "",
+        "enabled": true,
+        "id": "20UKA0A",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "",
+        "enabled": true,
+        "id": "20UKA54",
+        "include_path": "scenarios\\windows\\_library\\misc\\capture_taskbar",
+        "type": "Include"
+    },
+    {
+        "capture_id": "TYH95X",
+        "children": [],
+        "delay": "2",
+        "description": "Windows Media Player",
+        "enabled": true,
+        "exception_on": "No match",
+        "file_name": [
+            "image_20UKN03.png"
+        ],
+        "id": "20UKN03",
+        "match_threshold": "",
+        "primary": true,
+        "scale": "",
+        "type": "Click",
+        "x": "0.500",
+        "y": "0.500"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "20UKNJ1",
+        "type": "Window Maximize"
+    }
+]
