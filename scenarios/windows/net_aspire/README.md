@@ -29,6 +29,31 @@ dotnet clean Aspire.slnx
 dotnet build Aspire.slnx --no-restore
 ```
 
+## Windows Roslyn comparison
+
+Use `net_aspire:roslyn_variant=A`, `B` or `C`. All three run the same `net_aspire_run.ps1`
+and use the installed .NET SDK 11.0.100. Only the selected variant's payload is uploaded.
+
+| Variant | Compiler | Required file under `downloads\net_aspire` on the HOBL host |
+|---|---|---|
+| A (default) | Stock SDK, normal MSBuild nodes | None |
+| B | Stock SDK with only `VBCSCompiler.dll` temporarily replaced; normal MSBuild nodes | `VBCSCompiler.dll` |
+| C | Roslyn `643def47` with the fix, private toolset and separate MSBuild node reuse | `roslyn-main.zip` |
+
+The payloads are lab artifacts, not part of Git. B uses the SDK `297acf93` server rebuilt
+with the merged [request-read change](https://github.com/dotnet/roslyn/pull/86827).
+C uses the Release `tasks\netcore` contents from the same Roslyn main revision as
+[Plan 22409](https://powerlab2/plan/Scenarios?PlanID=22409), not a second SDK installation.
+The wrapper checks the exact artifact hashes. A vs. B measures the single-DLL change
+including the rebuild; C also changes the compiler version and loading paths.
+
+**Use B only on an exclusively reserved DUT with SDK write access.** The wrapper stops
+the SDK compiler server, backs up the DLL beside it, and restores it after the loop
+block, including on build failure. If the process is forcibly interrupted, run
+`net_aspire_roslyn.ps1 -Variant Recover` on the DUT before releasing it. Teardown
+and the next setup also check for a pending recovery. Do not remove the backup or
+the `net_aspire_roslyn.pending` marker manually.
+
 ## Notes
 
 - On ARM64, HOBL points `DOTNET_INSTALL_DIR` at the system dotnet to avoid pulling an
