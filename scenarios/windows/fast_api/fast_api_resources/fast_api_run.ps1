@@ -5,7 +5,9 @@ param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
     [string]$Workers = "0",
-    [string]$WorkloadDrive = ""
+    [string]$WorkloadDrive = "",
+    [string]$PrepMarker = "",
+    [switch]$RequireDevDrive
 )
 # Require PowerShell > 7
 $required = [version]"7.0"
@@ -296,10 +298,13 @@ if (-not $WorkloadDrive) {
     }
 }
 
-$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive -PythonVersion $pythonVersion
+$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive -RequireDevDrive:$RequireDevDrive -MinFreeBytes 512MB
 if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
+$effectiveMarker = if ($PrepMarker) { $PrepMarker } elseif ($WorkloadDrive) { "fast_api11_drive_$($workload.Drive[0])" } else { "fast_api11" }
+$reprepHint = "delete $scriptDrive\hobl_bin\prep_status\$effectiveMarker on the DUT and re-run."
 if (-not (Test-Path -LiteralPath $workload.Checkout -PathType Container)) {
     " ERROR - FastAPI checkout missing at $($workload.Checkout)." | log
+    " ERROR - Re-prep required: $reprepHint" | log
     Exit 1
 }
 Set-Location $workload.Checkout
@@ -314,34 +319,25 @@ $venvPython = Join-Path $workload.Venv "Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
     " ERROR - fast_api venv missing at $venvPython" | log
     " ERROR - Prep state is corrupt. Re-prep required:" | log
-    " ERROR -   delete $scriptDrive\hobl_bin\prep_status\fast_api<version> on the DUT and re-run." | log
+    " ERROR -   $reprepHint" | log
     Exit 1
 }
 "Using venv python: $venvPython" | log
 
 $venvUv = Join-Path (Split-Path -Parent $venvPython) "uv.exe"
 if (-not (Test-Path -LiteralPath $venvUv -PathType Leaf)) {
-    " ERROR - uv missing at $venvUv. Re-run FastAPI prep." | log
+    " ERROR - uv missing at $venvUv." | log
+    " ERROR - Re-prep required: $reprepHint" | log
     Exit 1
 }
 "Using uv: $venvUv" | log
 
-if ($WorkloadDrive) {
-    $env:VIRTUAL_ENV = $workload.Venv
-    $env:PATH = "$($workload.Venv)\Scripts;$($workload.Runtime);$env:PATH"
-    & $venvPython -I -B -c "import pathlib, sys; assert pathlib.Path(sys.base_prefix).resolve() == pathlib.Path(sys.argv[1]).resolve(), sys.base_prefix; print('FastAPI base_prefix:', sys.base_prefix)" $workload.Runtime 2>&1 | log
-    if ($LASTEXITCODE -ne 0) {
-        " ERROR - Python is not using the prepared workload runtime." | log
-        Exit 1
-    }
-}
-
 "Validating venv has required packages..." | log
-& $venvPython -c "import coverage, pytest; print('coverage', coverage.__version__, '| pytest', pytest.__version__)" 2>&1 | log
+& $venvPython -c "import coverage, pytest, sys; print('base_prefix:', sys.base_prefix, '| coverage', coverage.__version__, '| pytest', pytest.__version__)" 2>&1 | log
 if ($LASTEXITCODE -ne 0) {
     " ERROR - venv has missing/broken Python packages (coverage, pytest expected)." | log
     " ERROR - Possible causes: Defender quarantine, disk cleanup, or external tampering." | log
-    " ERROR - Re-prep required: delete $scriptDrive\hobl_bin\prep_status\fast_api<version> on the DUT and re-run." | log
+    " ERROR - Re-prep required: $reprepHint" | log
     Exit 1
 }
 
@@ -360,8 +356,9 @@ Write-RunPhaseMarker "phase.run_build.start"
 # so file redirection is the only way to capture build/test output.
 $buildLog = "$LOG_DIR\fast_api_build.log"
 "Build output: $buildLog" | log
+$uvCacheArgs = if ($workload.Cache) { @('--cache-dir', $workload.Cache) } else { @() }
 $buildTime = (Measure-Command {
-    & $venvUv build --python $venvPython --no-python-downloads --no-config --default-index $env:PIP_INDEX_URL --system-certs *> $buildLog
+    & $venvUv build @uvCacheArgs --python $venvPython --no-python-downloads --no-config --default-index $env:PIP_INDEX_URL --system-certs *> $buildLog
 }).TotalSeconds
 $buildExitCode = $LASTEXITCODE
 Write-RunPhaseMarker "phase.run_build.end"
@@ -409,6 +406,7 @@ $scenarioRuntime = [math]::Round($buildTime + $testTime, 2)
 "Build Time:  ${buildTime}s" | log
 "Test Time:   ${testTime}s" | log
 "scenario_runtime (total): ${scenarioRuntime}s" | log
+"Workload Drive: $($workload.Drive) ($($workload.FileSystem), devdrive=$($workload.DevDrive))" | log
 "========================================" | log
 
 # Write metrics CSV file (key,value format)
@@ -416,9 +414,17 @@ $metricsContent = @"
 scenario_runtime,$scenarioRuntime
 build_time,$buildTime
 test_time,$testTime
+workload_drive,$($workload.Drive)
+workload_filesystem,$($workload.FileSystem)
+workload_devdrive,$($workload.DevDrive)
 "@
 
-Set-Content -Path $METRICS_FILE -Value $metricsContent -NoNewline
+try {
+    Set-Content -Path $METRICS_FILE -Value $metricsContent -NoNewline -ErrorAction Stop
+} catch {
+    " ERROR - Failed to write metrics CSV '$METRICS_FILE': $($_.Exception.Message)" | log
+    Exit 1
+}
 "Metrics saved to: $METRICS_FILE" | log
 
 $elapsedTime = ((Get-Date) - [DateTime]$startTime).TotalSeconds
