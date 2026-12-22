@@ -80,9 +80,18 @@ cd $BIN_DIR || {
 
 # Clone repo (or verify it exists)
 COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
-log "-- Cloning repo"
+log "-- Checking out Spring PetClinic $COMMIT"
 if [ -d "$BIN_DIR/spring-petclinic/.git" ]; then
-    log "✓ Spring Petclinic repo already exists"
+    changes=$(git -C "$BIN_DIR/spring-petclinic" status --porcelain --untracked-files=all) || {
+        log " ERROR - Cannot check Spring PetClinic working tree at $BIN_DIR/spring-petclinic."
+        exit 1
+    }
+    if [ -n "$changes" ]; then
+        log " ERROR - Spring PetClinic checkout contains local changes at $BIN_DIR/spring-petclinic. Resolve them before re-running prep:"
+        log "$changes"
+        exit 1
+    fi
+    log "-- Spring PetClinic working tree is clean"
     git -C "$BIN_DIR/spring-petclinic" fetch origin "$COMMIT"
     check_status "Git fetch"
 else
@@ -92,6 +101,11 @@ fi
 cd "$BIN_DIR/spring-petclinic" || exit 1
 git checkout --detach "$COMMIT"
 check_status "Checking out Spring PetClinic"
+rev=$(git rev-parse HEAD) && [ "$rev" = "$COMMIT" ] || {
+    log " ERROR - PetClinic revision is '$rev', expected $COMMIT."
+    exit 1
+}
+log "PetClinic revision: $rev"
 
 log "-- Installing Microsoft OpenJDK 25"
 case "$(uname -m)" in

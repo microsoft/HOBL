@@ -110,6 +110,17 @@ $commit = "1a87d2987d2cb7bd4247859db286b068cad1c40c"
 "-- Checking out Spring PetClinic $commit" | log
 $repo = "$scriptDrive\spring-petclinic"
 if (Test-Path -LiteralPath "$repo\.git") {
+    $changes = git -C $repo status --porcelain --untracked-files=all
+    if ($LASTEXITCODE -ne 0) {
+        " ERROR - Cannot check Spring PetClinic working tree at $repo." | log
+        Exit 1
+    }
+    if ($changes) {
+        " ERROR - Spring PetClinic checkout contains local changes at $repo. Resolve them before re-running prep:" | log
+        $changes | log
+        Exit 1
+    }
+    "-- Spring PetClinic working tree is clean" | log
     git -C $repo fetch origin $commit
 } else {
     git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git $repo
@@ -117,6 +128,12 @@ if (Test-Path -LiteralPath "$repo\.git") {
 check($LASTEXITCODE)
 git -C $repo checkout --detach $commit
 check($LASTEXITCODE)
+$rev = git -C $repo rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or $rev -ne $commit) {
+    " ERROR - PetClinic revision is '$rev', expected $commit." | log
+    Exit 1
+}
+"PetClinic revision: $rev" | log
 
 "-- Setting up Maven local repository" | log
 if (Test-Path "$scriptDrive\temp\m2-spring-petclinic") {
