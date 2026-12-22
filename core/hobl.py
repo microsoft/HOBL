@@ -914,6 +914,13 @@ if __name__ == '__main__':
                         write_desktop_ini(run_dir, "pass")
                         success = True
 
+                        after_pass = getattr(scenario_instance, 'after_pass', None)
+                        if after_pass is not None:
+                            # Report housekeeping failures separately from the already archived result.
+                            housekeeping = unittest.FunctionTestCase(after_pass).run()
+                            for _, detail in housekeeping.errors + housekeeping.failures:
+                                logging.error("Post-pass housekeeping did not finish:\n%s", detail)
+
                         try:
                             close_log()
                         except:

@@ -10,6 +10,7 @@ import pandas as pd
 import numpy as np
 import json
 from datetime import datetime
+from utilities.open_source.report_series import mixed_opencv_series
 
 
 # CURRENT REPORT VERSION
@@ -116,6 +117,7 @@ def main():
     goals_targets = {}
     all_runs = []
     goals_sub_system_names = []
+    scorecard_series = {}
 
     # Variable/data structures for the final result for study report
     study_report = {}
@@ -219,6 +221,7 @@ def main():
                     if timestamp != -1 and (latest_timestamp == -1 or timestamp > latest_timestamp):
                         latest_timestamp = timestamp
                     if run_type.lower() == "power" and scenario in scorecard_builder.keys():
+                        scorecard_series.setdefault(scenario, set()).add((data.get("Metrics") or {}).get("opencv_report_series"))
                         scorecard_builder[scenario]["runs"] += 1
                         # Add DAQ rails
                         for subsystem, power in data["DAQ"]["Summary"].items():
@@ -255,6 +258,7 @@ def main():
                         scenario = data["Test Name"]
                         phase_name = scenario.split(".")[-1]
                         if scenario in scorecard_builder.keys() and run_info["Run Type"].lower() == "power":
+                            scorecard_series.setdefault(scenario, set()).add((run_info.get("Metrics") or {}).get("opencv_report_series"))
                             scorecard_builder[scenario]["runs"] += 1
                             for subsystem, power in data.items():
                                 if subsystem in scorecard_builder[scenario]["sub_system"].keys():
@@ -276,9 +280,16 @@ def main():
     Creating the final score card which will be used for the study report.
     '''
     # Create the final score card result that will be used for study report
+    mixed_names = {name for name, ids in scorecard_series.items() if mixed_opencv_series(ids)}
+    for name in sorted(mixed_names):
+        print(f"WARNING: {name} has different or unidentified OpenCV configurations; keeping run values without an aggregate.")
+
     scenario_index = 0
     if template_data: # If blank template then no score card and hobl score
         for scenario_name in scorecard_builder.keys():
+            if scenario_name in mixed_names:
+                scenario_index += 2
+                continue
             subsys_index = 0
             runs = scorecard_builder[scenario_name]["runs"]
             for key, value in scorecard_builder[scenario_name]["sub_system"].items():
@@ -331,7 +342,7 @@ def main():
     '''
     hobl_summary = {}
     adders_values = {}
-    if template_data:
+    if template_data and not mixed_names.intersection(scenario_information.keys() | {"lvp", "abl_active", "abl_standby"}):
         if args.adders != None and os.path.exists(args.adders):
             # Parse through the adders csv file and collect the adder power datas
             with open(args.adders, mode='r') as file:
