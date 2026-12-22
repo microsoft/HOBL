@@ -1,0 +1,35 @@
+services:
+  bot:
+    build:
+      context: ..
+      dockerfile: container/Dockerfile
+    init: true
+    stop_grace_period: 30s
+    restart: "no"
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      ZOOM_LINUX_SDK_ROOT: /app/runtime
+      ZOOM_WEB_DOMAIN: ${ZOOM_WEB_DOMAIN:-https://zoom.us}
+      ZOOM_SDK_JWT: ${ZOOM_SDK_JWT:-}
+      ZOOM_MEETING_SDK_KEY: ${ZOOM_MEETING_SDK_KEY:-}
+      ZOOM_MEETING_SDK_SECRET: ${ZOOM_MEETING_SDK_SECRET:-}
+      ZOOM_MEETING_ROLE: ${ZOOM_MEETING_ROLE:-0}
+      ZOOM_JWT_EXP_SECONDS: ${ZOOM_JWT_EXP_SECONDS:-3600}
+      ZOOM_MEETING_NUMBER: ${ZOOM_MEETING_NUMBER:-}
+      ZOOM_MEETING_PASSWORD: ${ZOOM_MEETING_PASSWORD:-}
+      ZOOM_USE_TEST_MEDIA: "1"
+      ZOOM_TEST_AUDIO_WAV_FILE: /app/media/recorded_audio.wav
+      ZOOM_TEST_VIDEO_I420_FILE: /app/media/recorded_video.i420
+      ZOOM_TEST_VIDEO_WIDTH: 854
+      ZOOM_TEST_VIDEO_HEIGHT: 480
+      ZOOM_TEST_VIDEO_FPS: 15
+      ZOOM_TEST_AUDIO_FORCE_STEREO: "0"
+      ZOOM_JOIN_TIMEOUT_SECONDS: ${ZOOM_JOIN_TIMEOUT_SECONDS:-600}
+      ZOOM_CONNECTING_REJOIN_SECONDS: ${ZOOM_CONNECTING_REJOIN_SECONDS:-20}
+      ZOOM_CONNECTING_REJOIN_MAX_ATTEMPTS: ${ZOOM_CONNECTING_REJOIN_MAX_ATTEMPTS:-3}
+      ZOOM_VIDEO_OFF: "0"
+      ZOOM_AUDIO_OFF: "0"

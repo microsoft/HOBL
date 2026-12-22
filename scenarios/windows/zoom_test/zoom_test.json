@@ -1,0 +1,121 @@
+[
+    {
+        "author": "",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-12-15",
+        "description": "",
+        "enabled": true,
+        "id": "20HKTFL",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "20HL755",
+        "name": "[zoom:bot_count]",
+        "type": "Set",
+        "value": "4"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "20HKTHT",
+        "type": "Setup"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "20HL20F",
+                "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\zoom_switch_to",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "5",
+                "description": "",
+                "enabled": true,
+                "id": "20HL25W",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0.0",
+                "description": "",
+                "enabled": true,
+                "id": "20J5WP0",
+                "type": "Window Maximize"
+            },
+            {
+                "children": [],
+                "delay": "2",
+                "description": "",
+                "enabled": true,
+                "id": "20J5WVK",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "20HKTUU",
+                "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\zoom_join_meeting",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "20HKTYA",
+                "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\zoom_add_bots",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "300",
+                "description": "",
+                "enabled": true,
+                "id": "20HKU0K",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "20HKU4T",
+                "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\zoom_remove_bots",
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "20HKU76",
+                "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\zoom_leave_meeting",
+                "type": "Include"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "id": "20HKTJ5",
+        "type": "Run Test"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "20HKTJM",
+        "type": "Teardown"
+    }
+]

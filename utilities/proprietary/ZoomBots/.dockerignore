@@ -1,0 +1,9 @@
+**
+!container/
+!container/Dockerfile
+!container/entrypoint.sh
+!runtime/
+!runtime/**
+!media/
+!media/recorded_audio.wav
+!media/recorded_video.i420

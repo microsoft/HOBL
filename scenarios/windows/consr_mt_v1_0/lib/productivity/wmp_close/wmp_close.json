@@ -1,0 +1,46 @@
+[
+    {
+        "author": "",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-12-21",
+        "description": "",
+        "enabled": true,
+        "id": "20UMTN3",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.5",
+        "description": "Close Button Region",
+        "enabled": true,
+        "file_name": [
+            "image_20UMU0C.png"
+        ],
+        "h": "0.087",
+        "id": "20UMU0C",
+        "recapture": false,
+        "type": "Capture",
+        "w": "0.102",
+        "x": "0.897",
+        "y": "0.001"
+    },
+    {
+        "capture_id": "20UMU0C",
+        "children": [],
+        "delay": "2",
+        "description": "Close Button",
+        "enabled": true,
+        "exception_on": "No match",
+        "file_name": [
+            "image_20UMU8U.png"
+        ],
+        "id": "20UMU8U",
+        "match_threshold": "",
+        "primary": true,
+        "scale": "",
+        "type": "Click",
+        "x": "0.500",
+        "y": "0.500"
+    }
+]

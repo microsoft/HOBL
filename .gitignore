@@ -6,3 +6,5 @@
 __pycache__
 /downloads/**
 /scenarios/windows/enterprise_collab/resources/large/**
+/utilities/proprietary/ZoomBots/media/recorded_video.i420
+/utilities/proprietary/ZoomBots/runtime/libmeetingsdk.so
