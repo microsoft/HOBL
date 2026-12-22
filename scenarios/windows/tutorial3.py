@@ -20,9 +20,6 @@ class HelloWorld(core.app_scenario.Scenario):
 
 
     def setUp(self):
-        # Start WinAppDriver server
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
-        # time.sleep(1)
         self.desktop_driver = self._launchDesktop()
 
         # Call base class setUp() to start power measurment
@@ -73,12 +70,8 @@ class HelloWorld(core.app_scenario.Scenario):
             # Test data ready callback
             # Tool report callback
 
-        # Kill WinAppDriver to make sure it is not running for next scenario
-        # self._kill("WinAppDriver.exe")
-
     
     def kill(self):
         # In case of scenario failure or termination, kill any applications left open
         logging.info("Killing open applications")
-        # self._kill("WinAppDriver.exe")
         self._kill("notepad.exe")

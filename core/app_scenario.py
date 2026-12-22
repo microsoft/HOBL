@@ -764,11 +764,6 @@ class Scenario(unittest.TestCase):
                                 temp_driver.close()
 
                             else:
-                                # Start WinAppDriver
-                                # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-                                #            (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
-                                # time.sleep(1)
-
                                 # Create a temporary driver
                                 desired_caps = {}
                                 desired_caps["app"] = "Root"
@@ -1357,15 +1352,6 @@ class Scenario(unittest.TestCase):
                     output2 = self._host_call(fail_callback + " " + os.path.abspath(self.result_dir))
                 self.fail()           
 
-    # # Start Win App Driver on the DUT
-    # def _startWinAppDriver(self, winAppDriverPath=None):
-    #     # Windows UI automation now uses the InputInject UIA plugin; no server to start.
-    #     logging.debug("_startWinAppDriver: not needed with InputInject UIA; skipped.")
-    #     # if winAppDriverPath is None:
-    #     #     winAppDriverPath = self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"
-    #     # self._call([winAppDriverPath, self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
-    #     # time.sleep(1)
-
     # Create a new driver for the DUT
     def _launchApp(self, desired_caps, track_driver = True):
         # If desired_caps is a string, convert it to a dictionary with desired_caps["app"] = desired_caps
@@ -1387,8 +1373,6 @@ class Scenario(unittest.TestCase):
             return driver
         RemoteConnection.set_timeout(None)
         driver = webdriver.Remote(command_executor = dut_url, desired_capabilities = desired_caps)
-        # driver = selenium_wd.Remote(command_executor = RemoteConnection(dut_url, resolve_ip=False), desired_capabilities = desired_caps)
-        # driver = webdriver.Remote(command_executor = RemoteConnection(dut_url, resolve_ip=False), desired_capabilities = desired_caps)
         if track_driver == True:
             self.drivers.append(driver)
         return driver
@@ -2439,9 +2423,6 @@ class Scenario(unittest.TestCase):
             # save_path = os.path.join(str(self.result_dir), os.path.basename(str(filename)))
             # logging.debug("Saving screenshot: " + str(save_path))
             # Image.fromarray(img).save(save_path)
-        # # ADded for simple power testings for UIA3/inputinject vs winappdriver vs scenariomaker    
-        # if filename is not None:
-        #     self._save_screen(os.path.basename(str(filename)), rgb_image)
             
         return rgb_image
     

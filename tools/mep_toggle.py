@@ -101,8 +101,6 @@ class Tool(core.app_scenario.Scenario):
         if self.already_started:
             return
         # Set up driver
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)        
-        # time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Root" 
         self.driver = self._launchApp(desired_caps)
@@ -142,7 +140,6 @@ class Tool(core.app_scenario.Scenario):
             logging.error("Autoframing Camera toggle tag has changed")
             self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
             time.sleep(1)
-            # self._kill("WinAppDriver.exe")
             self.fail("Framing Tag")
         
         if self.is_standardframing == '1':
@@ -165,7 +162,6 @@ class Tool(core.app_scenario.Scenario):
                 logging.error("Eye Gaze Camera toggle tag has changed")
                 self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
                 time.sleep(1)
-                # self._kill("WinAppDriver.exe")
                 self.fail("Eye Gaze Tag")
 
         if self.is_standardeye == '1':
@@ -220,7 +216,6 @@ class Tool(core.app_scenario.Scenario):
             logging.error("Blur Camera toggle tag has changed")
             self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
             time.sleep(1)
-            # self._kill("WinAppDriver.exe")
             self.fail("Blur Tag")
 
         if self.is_portraitblur == '1':
@@ -239,7 +234,6 @@ class Tool(core.app_scenario.Scenario):
         self.driver.find_element_by_xpath('//*[contains(@Name, "Close")]').click()
         logging.info("AI Features toggled")
         time.sleep(10)
-        # self._kill("WinAppDriver.exe")
 
     def testEndCallback(self):
         return

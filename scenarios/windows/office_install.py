@@ -117,8 +117,6 @@ class OfficeInstall(core.app_scenario.Scenario):
             self._call(["cmd.exe", "/C " + self.post_install_call])
             self.createPrepStatusControlFile()
 
-        # logging.debug("Launching WinAppDriver.exe on DUT.")
-        # self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -132,9 +130,6 @@ class OfficeInstall(core.app_scenario.Scenario):
             self._call(["cmd.exe", "/C reg delete HKLM\\SOFTWARE\\Wow6432Node\\Microsoft\\Office\\16.0\\Common\\Licensing /v DisableActivationUI /f"], expected_exit_code="")
  
             logging.info("Activating Office")
-            # logging.debug("Launching WinAppDriver.exe on DUT.")
-            # self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_ip + " " + self.app_port + " /forcequit"], blocking=False)
-            # time.sleep(1)
 
             # desired_caps = {}
             # desired_caps["app"] = "Root"
@@ -302,7 +297,6 @@ class OfficeInstall(core.app_scenario.Scenario):
         logging.info("Rebooting after Office installation.")
         self._dut_reboot()
 
-        # self._kill("Winword.exe WinAppDriver.exe")
         self._kill("Winword.exe")
 
 
@@ -329,7 +323,6 @@ class OfficeInstall(core.app_scenario.Scenario):
     def kill(self):
         try:
             logging.debug("Killing open drivers")
-            # self._kill("Winword.exe WinAppDriver.exe officec2rclient.exe OfficeC2RClient")
             self._kill("Winword.exe officec2rclient.exe OfficeC2RClient")
         except:
             pass

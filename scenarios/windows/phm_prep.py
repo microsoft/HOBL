@@ -60,9 +60,6 @@ class PhmPrep(core.app_scenario.Scenario):
 
             time.sleep(5)
 
-            # logging.info("Launching WinAppDriver.exe on DUT.")
-            # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
-            # time.sleep(1)
             desired_caps = {}
             desired_caps["app"] = "Root"
             self.desktop = self._launchApp(desired_caps)

@@ -53,9 +53,6 @@ class LVP(core.app_scenario.Scenario):
         # Call tool early callbacks, particularly to get video recording of the setup
         self.toolCallBacks("testBeginEarlyCallback")
 
-        # logging.info("Launching WinAppDriver.exe on DUT.")
-
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
 
         logging.info("Starting App")
@@ -244,8 +241,6 @@ class LVP(core.app_scenario.Scenario):
         # Allow plenty of time for wifi to come back up
         time.sleep(30)
         core.app_scenario.Scenario.tearDown(self, callback_test_end="")
-
-        # self._kill("WinAppDriver.exe")
 
 
     def kill(self):

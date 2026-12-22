@@ -18,13 +18,6 @@ class AdaptiveColorDisable(core.app_scenario.Scenario):
 
     def runTest(self):
         self._status_window(f"Disabling Adaptive Color setting for testing consistency.\nClosing UI for this.")
-        # logging.info("Launching WinAppDriver.exe on DUT")
-
-        # self._call([
-        #     (self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-        #     (self.dut_resolved_ip + " " + self.app_port)],
-        #     blocking=False
-        # )
 
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -61,9 +54,6 @@ class AdaptiveColorDisable(core.app_scenario.Scenario):
         logging.debug("Killing SystemSettings.exe")
         self._kill("SystemSettings")
 
-        # logging.debug("Killing WinAppDriver.exe")
-        # self._kill("WinAppDriver")
-
 
     def kill(self):
         try:
@@ -71,9 +61,3 @@ class AdaptiveColorDisable(core.app_scenario.Scenario):
             self._kill("SystemSettings.exe")
         except:
             pass
-
-        # try:
-        #     logging.debug("Killing WinAppDriver.exe")
-        #     self._kill("WinAppDriver.exe")
-        # except:
-        #     pass

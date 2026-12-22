@@ -58,7 +58,6 @@ class Copilot(core.app_scenario.Scenario):
         else:
             logging.info("Training mode enabled")
             self.loops = '1'
-            # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
             time.sleep(1)
             # Connect to desktop to be able to launch apps with Start menu
             desired_caps = {}
@@ -821,7 +820,6 @@ class Copilot(core.app_scenario.Scenario):
 
         if self.training_mode == "1":
             time.sleep(2)
-            # self._kill("WinAppDriver.exe")
         else:
             self._kill("InputInject.exe")
 
@@ -916,9 +914,4 @@ class Copilot(core.app_scenario.Scenario):
             self._kill("GetHelp.exe")
         except:
             pass
-        # try:
-        #     logging.debug("Killing WinAppDriver.exe")
-        #     self._kill("WinAppDriver.exe")
-        # except:
-        #     pass
         

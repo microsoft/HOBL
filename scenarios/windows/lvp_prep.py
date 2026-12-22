@@ -61,9 +61,6 @@ class LvpPrep(core.app_scenario.Scenario):
 
         # Code added to launch video player software in order to give it time to populate its video library.
         # Avoids an issue experienced by some devices where LVP will fail to find the video file before failing the test
-        # logging.info("Launching WinAppDriver.exe on DUT.")
-
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
 
         logging.info("Launching LVP")
@@ -108,7 +105,6 @@ class LvpPrep(core.app_scenario.Scenario):
     def tearDown(self):
         core.app_scenario.Scenario.tearDown(self)
 
-        # self._kill("WinAppDriver.exe")
         pass
 
 

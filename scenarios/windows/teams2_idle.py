@@ -45,7 +45,6 @@ class Teams2Idle(core.app_scenario.Scenario):
             self._assert(assert_list)
 
     def setUp(self):
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -231,11 +230,6 @@ class Teams2Idle(core.app_scenario.Scenario):
             pass
 
         time.sleep(5)
-
-        # try:
-        #     self._kill("winappdriver.exe")
-        # except:
-        #     pass
 
         try:
             logging.debug("Killing " + "Teams.exe")

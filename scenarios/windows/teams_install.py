@@ -73,8 +73,6 @@ class TeamsInstall(core.app_scenario.Scenario):
             self._upload(source, dest)
 
         # Get desktop driver
-        # logging.debug("Launching WinAppDriver.exe on DUT.")
-        # self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
         logging.info("Creating Desktop Driver")
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -223,8 +221,6 @@ class TeamsInstall(core.app_scenario.Scenario):
             time.sleep(45)
 
         # # Get desktop driver
-        # logging.debug("Launching WinAppDriver.exe on DUT.")
-        # self._call([self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
         # logging.info("Creating Desktop Driver")
         # desired_caps = {}
         # desired_caps["app"] = "Root"

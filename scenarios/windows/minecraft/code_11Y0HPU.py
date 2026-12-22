@@ -13,7 +13,6 @@ def run(scenario):
     # scenario._call(["cmd.exe", "/c del /Q /S /F " + userprofile + "\\AppData\\Roaming\\.minecraft\\saves\\*.*"], expected_exit_code="")
     time.sleep(1)
     scenario._upload(os.path.join("scenarios", "windows", "minecraft", "Demo_World"), userprofile + "\\AppData\\Roaming\\.minecraft\\saves\\")
-    # scenario._call([scenario.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", scenario.dut_ip + " " + scenario.app_port + " /forcequit"], blocking=False)
     time.sleep(3)
     logging.info("Map Reset Finished")
     

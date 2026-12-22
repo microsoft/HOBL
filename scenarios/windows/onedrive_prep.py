@@ -27,8 +27,6 @@ class oneDrivePrep(core.app_scenario.Scenario):
     new_onedrive = True
 
     def setUp(self):
-        # logging.info("Launching WinAppDriver.exe on DUT.")
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -553,7 +551,6 @@ class oneDrivePrep(core.app_scenario.Scenario):
         
     
         core.app_scenario.Scenario.tearDown(self)
-        # self._kill("WinAppDriver.exe")
 
         # Reboot for improved robustness
         logging.info("Rebooting after Onedrive setup.")

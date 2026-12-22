@@ -48,8 +48,6 @@ class msaPrep(core.app_scenario.Scenario):
         self._call(["cmd.exe", '/C reg delete "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v DefaultUserName /f > null 2>&1'], expected_exit_code="")
         self._call(["cmd.exe", '/C reg delete "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v AutoAdminlogon /f > null 2>&1'], expected_exit_code="")
 
-        # logging.info("Launching WinAppDriver.exe on DUT.")
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         desired_caps = {}
         desired_caps["app"] = "Root"
         self.driver = self._launchApp(desired_caps)
@@ -171,7 +169,6 @@ class msaPrep(core.app_scenario.Scenario):
     def tearDown(self):
         core.app_scenario.Scenario.tearDown(self)
         self._kill("SystemSettings")
-        # self._kill("WinAppDriver")
 
 
     def kill(self):
@@ -180,12 +177,6 @@ class msaPrep(core.app_scenario.Scenario):
             self._kill("SystemSettings.exe")
         except:
             pass
-        
-        # try:
-        #     logging.debug("Killing WinAppDriver.exe")
-        #     self._kill("WinAppDriver.exe")
-        # except:
-        #     pass
 
     @staticmethod
     def get_totp(secret: str) -> str:

@@ -28,14 +28,6 @@ class RefreshRate(core.app_scenario.Scenario):
     is_prep = True
 
     def runTest(self):
-        # logging.info("Launching WinAppDriver.exe on DUT")
-
-        # self._call([
-        #     (self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-        #     (self.dut_ip + " " + self.app_port)],
-        #     blocking=False
-        # )
-
         desired_caps = {}
         desired_caps["app"] = "Root"
 
@@ -115,9 +107,6 @@ class RefreshRate(core.app_scenario.Scenario):
         logging.debug("Killing SystemSettings.exe")
         self._kill("SystemSettings")
 
-        # logging.debug("Killing WinAppDriver.exe")
-        # self._kill("WinAppDriver")
-
 
     def kill(self):
         try:
@@ -125,9 +114,3 @@ class RefreshRate(core.app_scenario.Scenario):
             self._kill("SystemSettings.exe")
         except:
             pass
-
-        # try:
-        #     logging.debug("Killing WinAppDriver.exe")
-        #     self._kill("WinAppDriver.exe")
-        # except:
-        #     pass

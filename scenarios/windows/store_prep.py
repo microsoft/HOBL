@@ -25,8 +25,6 @@ class StorePrep(core.app_scenario.Scenario):
     store_prep_enabled = Params.get(module, 'store_prep_enabled')
 
     def get_driver(self):
-        # logging.info("Launching WinAppDriver.exe on DUT.")
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         # desired_caps = {}
         # desired_caps["app"] = "Microsoft.WindowsStore_8wekyb3d8bbwe!App"
@@ -234,12 +232,10 @@ class StorePrep(core.app_scenario.Scenario):
         logging.info("Performing teardown.")
         core.app_scenario.Scenario.tearDown(self)
         time.sleep(2)
-        # self._kill("WinAppDriver.exe")
         self._kill("WinStore.App.exe")
 
     def kill(self):
         try:
-            # self._kill("WinAppDriver.exe")
             self._kill("WinStore.App.exe")
         except:
             pass

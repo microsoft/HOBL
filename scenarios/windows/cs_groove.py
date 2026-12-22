@@ -42,8 +42,6 @@ class CsGroove(core.app_scenario.Scenario):
 
 
     def setUp(self):
-        # logging.info("Launching WinappDriver.exe on DUT.")
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
@@ -115,7 +113,6 @@ class CsGroove(core.app_scenario.Scenario):
         core.app_scenario.Scenario.tearDown(self, callback_test_end="")
         
         time.sleep(2)
-        # self._kill("WinAppDriver.exe")
 
     def kill(self):
         try:

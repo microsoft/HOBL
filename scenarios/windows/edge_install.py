@@ -117,7 +117,6 @@ class EdgeInstall(core.app_scenario.Scenario):
 
 
         # Launch Edge to clear first run stuff
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
         time.sleep(1)
         # Connect to desktop to be able to launch apps with Start menu
         desired_caps = {}

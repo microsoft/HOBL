@@ -32,8 +32,6 @@ class Photos(core.app_scenario.Scenario):
 
 
     def setUp(self):
-        # logging.info("Performing setup: Launching WinAppDriver.exe on DUT.")
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
 
         # Copy images to DUT

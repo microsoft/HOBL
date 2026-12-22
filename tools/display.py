@@ -631,8 +631,6 @@ class Tool(Scenario):
 
     def _start_driver(self):
         """Start WinAppDriver and connect with Root desktop session."""
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
-        # time.sleep(2)
         driver = self._launchApp({"app": "Root"})
         driver.implicitly_wait(10)
         return driver
@@ -644,7 +642,6 @@ class Tool(Scenario):
         except Exception:
             pass
         self._kill("SystemSettings.exe")
-        # self._kill("WinAppDriver")
 
     def _navigate_to_advanced_display(self, driver):
         """Open Settings to Display page, then navigate to Advanced Display."""

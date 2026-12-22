@@ -136,8 +136,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
         self._call(["cmd.exe", f'/C reg add "{key}" /v "VersionHistoryRenameCalloutWord" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "Word_Paste_MergeFormatByDefault" /t REG_DWORD /d 2 /f > null 2>&1'])
 
-        # logging.info("Launching WinAppDriver.exe on DUT.")
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -1724,7 +1722,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 logging.warning("Could not save the Outlook (new) teardown XML.")
 
         core.app_scenario.Scenario.tearDown(self)
-        # self._call(["taskkill.exe", "/F /IM WinAppDriver.exe"])
 
         # try:
         #     # Upload outlook_rule for deleting new emails.
@@ -1967,7 +1964,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
         return driver
 
     def kill(self):
-        # self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -2032,8 +2028,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 pass
 
         try:
-            # logging.debug("Killing Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            # self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
             logging.debug("Killing Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
             self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
         except:
