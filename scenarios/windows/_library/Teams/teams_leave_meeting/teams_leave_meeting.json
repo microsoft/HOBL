@@ -54,6 +54,18 @@
         "value": "1"
     },
     {
+        "children": [],
+        "delay": "0.0",
+        "description": "Set to 0 to keep Teams running after leaving the meeting.",
+        "enabled": true,
+        "id": "1Y538F5",
+        "multiple": false,
+        "name": "[teams:close_teams_after_leave]",
+        "type": "Set User Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
         "children": [
             {
                 "children": [
@@ -250,15 +262,33 @@
     {
         "children": [
             {
-                "children": [],
-                "delay": "0.0",
-                "description": "Kill Teams Process",
-                "enabled": true,
-                "file_name": [
-                    "code_1A76NEH.py"
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Kill Teams Process",
+                        "enabled": true,
+                        "file_name": [
+                            "code_1A76NEH.py"
+                        ],
+                        "id": "1A76NEH",
+                        "type": "Code"
+                    }
                 ],
-                "id": "1A76NEH",
-                "type": "Code"
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "1Y538F6",
+                "left_term": "[teams:close_teams_after_leave]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "1Y538F7",
+                "type": "End If"
             }
         ],
         "description": "",

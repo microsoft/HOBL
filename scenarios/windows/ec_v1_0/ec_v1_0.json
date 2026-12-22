@@ -1,0 +1,1770 @@
+[
+    {
+        "author": "ojhavarun",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-12-04",
+        "description": "Enterprise Collaborator v1.0",
+        "enabled": true,
+        "id": "19K3NWN",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "19K5VMA",
+        "name": "[background_timers]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "19K5VX0",
+        "name": "[background_teams]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "19K5WA4",
+        "name": "[background_onedrive_copy]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "19MUEJ4",
+        "name": "[simple_office_launch]",
+        "type": "Set Default",
+        "val_options": "1,0",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "19K7X90",
+        "name": "[web_replay_run]",
+        "type": "Set",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "19K7XML",
+        "name": "[phase_reporting]",
+        "type": "Set",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "1EN17N6",
+        "name": "[perf_run]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "2D0001",
+        "name": "[file_explorer]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "2D0003",
+        "name": "[snipping_tool]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "2D0004",
+        "name": "[settings_app]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Run short in-app Office operations between opening and closing the Office apps (needs simple_office_launch=1, which perf_run=1 sets)",
+        "enabled": true,
+        "id": "3E0001",
+        "name": "[office_inapp]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Bring Teams to the foreground after the first web tab and keep it there until the call ends at [teams:duration] (needs background_teams=1)",
+        "enabled": true,
+        "id": "3F0020",
+        "name": "[teams_foreground]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Most seconds Teams stays in the foreground; if the call has longer left, Edge comes back and a later tab boundary ends the call",
+        "enabled": true,
+        "id": "3F0021",
+        "name": "[teams_foreground_max]",
+        "type": "Set Default",
+        "val_options": "",
+        "value": "180"
+    },
+    {
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1EUEJYP",
+                        "name": "[simple_office_launch]",
+                        "type": "Set",
+                        "value": "1"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Upload Perf Files",
+                        "enabled": true,
+                        "file_name": [
+                            "code_1EN194J.py"
+                        ],
+                        "id": "1EN194J",
+                        "type": "Code"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1EN18UV",
+                        "include_path": "scenarios\\windows\\ec_v1_0\\lib\\diagnostics_enable",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "command": "cmd /c net stop DiagTrack && net start DiagTrack",
+                        "delay": "2",
+                        "description": "Restart DiagTrack",
+                        "enabled": true,
+                        "id": "1EPL382",
+                        "type": "Command"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "1EN189V",
+                "left_term": "[perf_run]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "1EN189W",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "command": "cmd /c if not exist \"%USERPROFILE%\\Desktop\\test.txt\" echo test > \"%USERPROFILE%\\Desktop\\Test.txt\"",
+                        "delay": "2",
+                        "description": "Create test.txt on Desktop for context menu test",
+                        "enabled": true,
+                        "id": "2D0010",
+                        "type": "Command"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "2D0011",
+                "left_term": "[file_explorer]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "2D0012",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1A7H33K",
+                        "include_path": "scenarios\\windows\\_library\\enterprise_collab\\timers_setup",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19K410A",
+                "left_term": "[background_timers]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19K410C",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19V8920",
+                        "name": "[teams:number_of_bots]",
+                        "type": "Set",
+                        "value": "4"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Teams call length in seconds from the start of the run phase; with setup and leave, keeps bot time under 10 minutes",
+                        "enabled": true,
+                        "id": "1Y538H8",
+                        "name": "[teams:duration]",
+                        "type": "Set",
+                        "value": "330"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Set to 1 when the Teams call ends during the run at [teams:duration]",
+                        "enabled": true,
+                        "id": "1Y538H1",
+                        "name": "[ec_v1_0:teams_call_ended]",
+                        "type": "Set",
+                        "value": "0"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Set to 1 while ec_teams_foreground has Teams in front",
+                        "enabled": true,
+                        "id": "3F0022",
+                        "name": "[ec_v1_0:teams_in_foreground]",
+                        "type": "Set",
+                        "value": "0"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19K4CEU",
+                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_setup",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19K41HR",
+                "left_term": "[background_teams]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19K41HT",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Clean Up and Create Large Files",
+                        "enabled": true,
+                        "file_name": [
+                            "code_1CYAE3L.py"
+                        ],
+                        "id": "1CYAE3L",
+                        "type": "Code"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "1CYAAKV",
+                "left_term": "[background_onedrive_copy]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "1CYAAKW",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19K4E5H",
+                        "include_path": "scenarios\\windows\\_library\\productivity\\prod_setup",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0003",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\ec_office_setup",
+                                "type": "Include"
+                            }
+                        ],
+                        "description": "",
+                        "enabled": true,
+                        "eval_method": "==",
+                        "id": "3E0002",
+                        "left_term": "[office_inapp]",
+                        "right_term": "1",
+                        "type": "If"
+                    },
+                    {
+                        "children": [],
+                        "description": "",
+                        "enabled": true,
+                        "id": "3E0004",
+                        "type": "End If"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19MUF2P",
+                "left_term": "[simple_office_launch]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19MUF2R",
+                "type": "End If"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "id": "19K3TWR",
+        "type": "Setup"
+    },
+    {
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Powershell Download",
+                        "enabled": true,
+                        "file_name": [
+                            "code_19K4MXK.py"
+                        ],
+                        "id": "19K4MXK",
+                        "type": "Code"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Upload Large Files",
+                        "enabled": true,
+                        "file_name": [
+                            "code_1CYAENL.py"
+                        ],
+                        "id": "1CYAENL",
+                        "type": "Code"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19K5HEY",
+                "left_term": "[background_onedrive_copy]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19K5HF0",
+                "type": "End If"
+            },
+            {
+                "children": [],
+                "delay": "10",
+                "description": "",
+                "enabled": true,
+                "id": "1A4X1TN",
+                "type": "Delay"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1A4W5AL",
+                "include_path": "scenarios\\windows\\_library\\web\\web_setup",
+                "params": [
+                    {
+                        "name": "[disable_delay]",
+                        "val_options": "0,1",
+                        "value": "1"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "19K57MP",
+                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\ec_web_run",
+                "params": [
+                    {
+                        "name": "[load_only]",
+                        "val_options": "0,1",
+                        "value": "0"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "1JP44RV",
+                "include_path": "scenarios\\windows\\_library\\web\\web_check",
+                "params": [
+                    {
+                        "name": "[youtube_duration]",
+                        "val_options": "",
+                        "value": "90"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19K5834",
+                        "include_path": "scenarios\\windows\\_library\\productivity\\prod_open",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Round 1: compose mail, add Word paragraphs, export an Excel report to PDF, animate a PowerPoint slide",
+                                "enabled": true,
+                                "id": "3E0011",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "Compose and discard a mail",
+                                "enabled": true,
+                                "id": "3E0012",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\outlook_classic_compose",
+                                "params": [
+                                    {
+                                        "name": "[attachment1]",
+                                        "val_options": "",
+                                        "value": "none"
+                                    },
+                                    {
+                                        "name": "[attachment2]",
+                                        "val_options": "",
+                                        "value": "none"
+                                    },
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "OutlookR1Compose"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0013",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0014",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0015",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_add_paragraph_and_save",
+                                "params": [
+                                    {
+                                        "name": "[short_typing]",
+                                        "val_options": "0,1",
+                                        "value": "0"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0016",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_word"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0017",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0018",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0019",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_export_to_pdf",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E001A",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_excel"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E001B",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_apply_animation",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Round 2: Word find and replace (cuts the last paragraph to the clipboard), Excel table format and VLOOKUP, paste and insert a picture in PowerPoint, mail with two attachments",
+                                "enabled": true,
+                                "id": "3E0020",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0021",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0022",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_find_and_replace",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0023",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0024",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0025",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_format_table_and_vlookup",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0026",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_excel"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0027",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_add_image_and_save",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "Compose a mail with two attachments and discard it",
+                                "enabled": true,
+                                "id": "3E0028",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\outlook_classic_compose",
+                                "params": [
+                                    {
+                                        "name": "[attachment1]",
+                                        "val_options": "",
+                                        "value": "asample.pptx"
+                                    },
+                                    {
+                                        "name": "[attachment2]",
+                                        "val_options": "",
+                                        "value": "Test-Scrolling-3d.docx"
+                                    },
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "OutlookR2Attach"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Round 3: Word undo, Excel sort and pivot table, PowerPoint export to PDF, mail with an attachment",
+                                "enabled": true,
+                                "id": "3E0030",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0031",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0032",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0033",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\word_undo_redo",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0034",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_word"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0035",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0036",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0037",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_sort_table",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0038",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\excel_insert_pivot",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0039",
+                                "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                                "params": [
+                                    {
+                                        "name": "[phase_category]",
+                                        "val_options": "",
+                                        "value": "prod"
+                                    },
+                                    {
+                                        "name": "[phase_name]",
+                                        "val_options": "",
+                                        "value": "run_excel"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E003A",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\powerpoint_export_to_pdf",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "Compose a mail with an attachment and discard it",
+                                "enabled": true,
+                                "id": "3E003B",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\outlook_classic_compose",
+                                "params": [
+                                    {
+                                        "name": "[attachment1]",
+                                        "val_options": "",
+                                        "value": "Test-Scrolling-3d.docx"
+                                    },
+                                    {
+                                        "name": "[attachment2]",
+                                        "val_options": "",
+                                        "value": "none"
+                                    },
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "OutlookR3Attach"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0.0",
+                                "description": "Save the edited documents so prod_close does not stop on a save prompt",
+                                "enabled": true,
+                                "id": "3E0040",
+                                "type": "Comment"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0041",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_word_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0042",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\prod_save_document",
+                                "params": [
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "WordSave"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0043",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_excel_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0044",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\prod_save_document",
+                                "params": [
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "ExcelSave"
+                                    }
+                                ],
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "10",
+                                "description": "Let the large workbook finish saving",
+                                "enabled": true,
+                                "id": "3E0045",
+                                "type": "Delay"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0046",
+                                "include_path": "scenarios\\windows\\_library\\productivity\\prod_powerpoint_switchto",
+                                "type": "Include"
+                            },
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "3E0047",
+                                "include_path": "scenarios\\windows\\ec_v1_0\\lib\\productivity\\prod_save_document",
+                                "params": [
+                                    {
+                                        "name": "[event_tag]",
+                                        "val_options": "",
+                                        "value": "PowerPointSave"
+                                    }
+                                ],
+                                "type": "Include"
+                            }
+                        ],
+                        "description": "In-app Office operations",
+                        "enabled": true,
+                        "eval_method": "==",
+                        "id": "3E0010",
+                        "left_term": "[office_inapp]",
+                        "right_term": "1",
+                        "type": "If"
+                    },
+                    {
+                        "children": [],
+                        "description": "",
+                        "enabled": true,
+                        "id": "3E004F",
+                        "type": "End If"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19K59V7",
+                        "include_path": "scenarios\\windows\\_library\\productivity\\prod_close",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1CFNENY",
+                        "include_path": "scenarios\\windows\\_library\\web\\web_switchto",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19MUFJ9",
+                "left_term": "[simple_office_launch]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19MUFJC",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D1000",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D1001",
+                        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+                        "params": [
+                            {
+                                "name": "[event_tag]",
+                                "val_options": "",
+                                "value": "FileExplorerLaunch"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D1002",
+                        "include_path": "scenarios\\windows\\_library\\misc\\click_file_explorer",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "5",
+                        "description": "Wait for File Explorer to fully render",
+                        "enabled": true,
+                        "id": "2D1003",
+                        "type": "Delay"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D1004",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                        "params": [
+                            {
+                                "name": "[phase_category]",
+                                "val_options": "",
+                                "value": "app_launch"
+                            },
+                            {
+                                "name": "[phase_name]",
+                                "val_options": "",
+                                "value": "file_explorer_launch"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Wait after FE render",
+                        "enabled": true,
+                        "id": "2D1005",
+                        "type": "Delay"
+                    },
+                    {
+                        "children": [],
+                        "delay": "1",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D2000",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "2",
+                        "description": "Navigate to Desktop via Ctrl+L",
+                        "enabled": true,
+                        "id": "2D2001",
+                        "text": "\ue009l",
+                        "type": "Type",
+                        "typing_delay": "100"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Type Desktop path and press Enter",
+                        "enabled": true,
+                        "id": "2D2002",
+                        "text": "[userprofile]\\Desktop\ue007",
+                        "type": "Type",
+                        "typing_delay": "50"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Wait for Desktop folder to load",
+                        "enabled": true,
+                        "id": "2D2003",
+                        "type": "Delay"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.5",
+                        "description": "File Explorer content area",
+                        "enabled": true,
+                        "file_name": [
+                            "image_fe_content.png"
+                        ],
+                        "h": "0.800",
+                        "id": "2D2004",
+                        "recapture": true,
+                        "type": "Capture",
+                        "w": "0.800",
+                        "x": "0.100",
+                        "y": "0.100"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D2005",
+                        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+                        "params": [
+                            {
+                                "name": "[event_tag]",
+                                "val_options": "",
+                                "value": "ContextMenuOpen"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "capture_id": "2D2004",
+                        "children": [],
+                        "delay": "2",
+                        "description": "Right click on test.txt",
+                        "enabled": true,
+                        "exception_on": "No match",
+                        "file_name": [
+                            "image_1J5C9RW.png"
+                        ],
+                        "id": "1J5C9RW",
+                        "match_threshold": "",
+                        "primary": false,
+                        "scale": "",
+                        "type": "Click",
+                        "x": "0.500",
+                        "y": "0.500"
+                    },
+                    {
+                        "children": [],
+                        "delay": "5",
+                        "description": "Wait for Context Menu to render",
+                        "enabled": true,
+                        "id": "2D2007",
+                        "type": "Delay"
+                    },
+                    {
+                        "children": [],
+                        "delay": "1",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D2008",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                        "params": [
+                            {
+                                "name": "[phase_category]",
+                                "val_options": "",
+                                "value": "app_launch"
+                            },
+                            {
+                                "name": "[phase_name]",
+                                "val_options": "",
+                                "value": "context_menu"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "2",
+                        "description": "Dismiss context menu via Escape",
+                        "enabled": true,
+                        "id": "2D2009",
+                        "text": "\ue00c",
+                        "type": "Type",
+                        "typing_delay": "100"
+                    },
+                    {
+                        "children": [],
+                        "delay": "2",
+                        "description": "Close File Explorer via Alt+F4",
+                        "enabled": true,
+                        "id": "2D200A",
+                        "text": "\ue00a\ue034",
+                        "type": "Type",
+                        "typing_delay": "100"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Wait after close",
+                        "enabled": true,
+                        "id": "2D200B",
+                        "type": "Delay"
+                    }
+                ],
+                "description": "File Explorer launch + Context Menu",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "2D1010",
+                "left_term": "[file_explorer]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "2D1011",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D3000",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D3001",
+                        "include_path": "scenarios\\windows\\_library\\misc\\etw_event_tag",
+                        "params": [
+                            {
+                                "name": "[event_tag]",
+                                "val_options": "",
+                                "value": "SnippingToolLaunch"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Launch Snipping Tool via Win+Shift+S",
+                        "enabled": true,
+                        "id": "2D3002",
+                        "text": "\ue03d\ue008s",
+                        "type": "Type",
+                        "typing_delay": "100"
+                    },
+                    {
+                        "children": [],
+                        "delay": "5",
+                        "description": "Wait for Snipping Tool overlay to appear",
+                        "enabled": true,
+                        "id": "2D3003",
+                        "type": "Delay"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D3004",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                        "params": [
+                            {
+                                "name": "[phase_category]",
+                                "val_options": "",
+                                "value": "app_launch"
+                            },
+                            {
+                                "name": "[phase_name]",
+                                "val_options": "",
+                                "value": "snipping_tool_launch"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Dismiss Snipping Tool overlay via Escape",
+                        "enabled": true,
+                        "id": "2D3005",
+                        "text": "\ue00c",
+                        "type": "Type",
+                        "typing_delay": "100"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Wait after dismiss",
+                        "enabled": true,
+                        "id": "2D3006",
+                        "type": "Delay"
+                    }
+                ],
+                "description": "Snipping Tool via Win+Shift+S",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "2D3010",
+                "left_term": "[snipping_tool]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "2D3011",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D4000",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "command": "cmd /c taskkill /f /im SystemSettings.exe >nul 2>&1",
+                        "delay": "3",
+                        "description": "Kill Settings to force cold launch",
+                        "enabled": true,
+                        "id": "2D4006",
+                        "type": "Command"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D4001",
+                        "include_path": "scenarios\\windows\\_library\\misc\\click_settings",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "5",
+                        "description": "Wait for Settings App to fully render (Home page)",
+                        "enabled": true,
+                        "id": "2D4002",
+                        "type": "Delay"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "2D4003",
+                        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
+                        "params": [
+                            {
+                                "name": "[phase_category]",
+                                "val_options": "",
+                                "value": "app_launch"
+                            },
+                            {
+                                "name": "[phase_name]",
+                                "val_options": "",
+                                "value": "settings_app_launch"
+                            }
+                        ],
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Close Settings App via Alt+F4",
+                        "enabled": true,
+                        "id": "2D4004",
+                        "text": "\ue00a\ue034",
+                        "type": "Type",
+                        "typing_delay": "100"
+                    },
+                    {
+                        "children": [],
+                        "delay": "3",
+                        "description": "Wait after close",
+                        "enabled": true,
+                        "id": "2D4005",
+                        "type": "Delay"
+                    }
+                ],
+                "description": "Settings App launch from search",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "2D4010",
+                "left_term": "[settings_app]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "2D4011",
+                "type": "End If"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "19K59KV",
+                "include_path": "scenarios\\windows\\_library\\web\\web_close_tabs",
+                "params": [
+                    {
+                        "name": "[num_tabs_to_close]",
+                        "val_options": "",
+                        "value": "[web:tabs]"
+                    }
+                ],
+                "type": "Include"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Kill Powershell Download",
+                        "enabled": true,
+                        "file_name": [
+                            "code_19K5K7L.py"
+                        ],
+                        "id": "19K5K7L",
+                        "type": "Code"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Kill Onedrive Upload",
+                        "enabled": true,
+                        "file_name": [
+                            "code_19K5L2R.py"
+                        ],
+                        "id": "19K5L2R",
+                        "type": "Code"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19K5J8C",
+                "left_term": "[background_onedrive_copy]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19K5J8E",
+                "type": "End If"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "id": "19K42E3",
+        "type": "Run Test"
+    },
+    {
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1A7H8T4",
+                        "include_path": "scenarios\\windows\\_library\\enterprise_collab\\timers_teardown",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19L6CT3",
+                "left_term": "[background_timers]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19L6CT4",
+                "type": "End If"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "19K5ENF",
+                "include_path": "scenarios\\windows\\_library\\web\\web_kill",
+                "type": "Include"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "19K5FCT",
+                        "include_path": "scenarios\\windows\\_library\\productivity\\prod_kill",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19MUFWM",
+                "left_term": "[simple_office_launch]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19MUFWN",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [],
+                                "delay": "0",
+                                "description": "",
+                                "enabled": true,
+                                "id": "19K8C22",
+                                "include_path": "scenarios\\windows\\_library\\Teams\\teams_teardown",
+                                "type": "Include"
+                            }
+                        ],
+                        "description": "",
+                        "enabled": true,
+                        "eval_method": "!=",
+                        "id": "1Y538H2",
+                        "left_term": "[ec_v1_0:teams_call_ended]",
+                        "right_term": "1",
+                        "type": "If"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [],
+                                        "delay": "0",
+                                        "description": "",
+                                        "enabled": true,
+                                        "id": "1Y538H3",
+                                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_collect_logs",
+                                        "type": "Include"
+                                    }
+                                ],
+                                "description": "",
+                                "enabled": true,
+                                "eval_method": "==",
+                                "id": "1Y538H4",
+                                "left_term": "[teams:collect_MSTeams_Logs]",
+                                "right_term": "1",
+                                "type": "If"
+                            },
+                            {
+                                "children": [],
+                                "description": "",
+                                "enabled": true,
+                                "id": "1Y538H5",
+                                "type": "End If"
+                            }
+                        ],
+                        "description": "",
+                        "enabled": true,
+                        "id": "1Y538H6",
+                        "type": "Else"
+                    },
+                    {
+                        "children": [],
+                        "description": "",
+                        "enabled": true,
+                        "id": "1Y538H7",
+                        "type": "End If"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "19L6E7K",
+                "left_term": "[background_teams]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "19L6E7L",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "20",
+                        "description": "15",
+                        "enabled": true,
+                        "id": "1EUEFL4",
+                        "type": "Delay"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0.0",
+                        "description": "Delete Perf Files",
+                        "enabled": true,
+                        "file_name": [
+                            "code_1EN1A44.py"
+                        ],
+                        "id": "1EN1A44",
+                        "type": "Code"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "1EN1A1W",
+                        "include_path": "scenarios\\windows\\ec_v1_0\\lib\\diagnostics_disable",
+                        "type": "Include"
+                    },
+                    {
+                        "children": [],
+                        "command": "cmd /c net stop DiagTrack && net start DiagTrack",
+                        "delay": "2",
+                        "description": "Restart DiagTrack",
+                        "enabled": true,
+                        "id": "1EPL51E",
+                        "type": "Command"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "1EN19HM",
+                "left_term": "[perf_run]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "1EN19HN",
+                "type": "End If"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "id": "19K42JX",
+        "type": "Teardown"
+    }
+]

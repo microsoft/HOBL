@@ -1,0 +1,41 @@
+[
+    {
+        "author": "ojhavarun",
+        "capture_device": "",
+        "children": [],
+        "create_date": "2026-12-07",
+        "description": "Replace the FamilyBudget.xlsx uploaded by prod_setup with the large workbook (adds the Big Data sheet) used by the in-app Excel operations. Run after prod_setup.",
+        "enabled": true,
+        "id": "3EOS00",
+        "type": "Information"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "5",
+                "description": "Upload the large FamilyBudget.xlsx to OneDrive abl_docs",
+                "enabled": true,
+                "file_name": [
+                    "code_3EOS02.py"
+                ],
+                "id": "3EOS02",
+                "type": "Code"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "eval_method": "!=",
+        "id": "3EOS01",
+        "left_term": "[global:platform]",
+        "right_term": "W365",
+        "type": "If"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "3EOS03",
+        "type": "End If"
+    }
+]
