@@ -93,30 +93,42 @@ Write-RunPhaseMarker "phase.run_prep.start"
 
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
-# Find the Microsoft JDK 25 installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
+# Match the WinGet version, Java runtime check and commit to spring_petclinic_prep.ps1 and the macOS pins.
+$jdkVersion = "25.0.5.103"
+$expectedCommit = "1a87d2987d2cb7bd4247859db286b068cad1c40c"
+$checkoutDir = "$scriptDrive\spring-petclinic"
+$javaHome = Get-ItemPropertyValue -Path "HKLM:\SOFTWARE\Microsoft\JDK\$jdkVersion\hotspot\MSI" -Name Path -ErrorAction SilentlyContinue
 
-if (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
+try {
+    if (-not $javaHome -or -not (Test-Path -LiteralPath "$javaHome\bin\java.exe" -PathType Leaf)) {
+        $installed = Get-ChildItem "HKLM:\SOFTWARE\Microsoft\JDK" -ErrorAction SilentlyContinue | ForEach-Object PSChildName
+        if (-not $installed) { $installed = "none found" }
+        "Installed Microsoft JDK versions: $($installed -join ', ')" | log
+        throw "Could not find Microsoft OpenJDK $jdkVersion."
     }
-}
 
-if ($javaHome -and (Test-Path $javaHome)) {
     $Env:JAVA_HOME = $javaHome
-    # Refresh PATH to include new Java
     $Env:Path = "$Env:JAVA_HOME\bin;" + $Env:Path
     "Set JAVA_HOME to: $javaHome" | log
-} else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
+
+    $javaOutput = (& "$javaHome\bin\java.exe" -version 2>&1 | Out-String).Trim()
+    $javaOutput | log
+    if ($LASTEXITCODE -ne 0) { throw "Failed to run $javaHome\bin\java.exe -version." }
+    if ($javaOutput -notmatch '(?m)^openjdk version "25\.0\.5\.1"') {
+        throw "Expected Microsoft OpenJDK 25.0.5.1."
+    }
+
+    $rev = (git -C $checkoutDir rev-parse HEAD 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $rev -ne $expectedCommit) {
+        throw "PetClinic revision is '$rev', expected $expectedCommit."
+    }
+    "PetClinic revision: $rev" | log
+    Set-Location -LiteralPath $checkoutDir -ErrorAction Stop
+} catch {
+    " ERROR - $($_.Exception.Message)" | log
+    " ERROR - Re-prep required: delete $scriptDrive\hobl_bin\prep_status\spring_petclinic9 on the DUT and re-run." | log
     Exit 1
 }
-
-Set-Location "$scriptDrive\spring-petclinic"
 
 # ============================================================================
 # Clean phase (not timed)
@@ -176,6 +188,23 @@ Write-RunPhaseMarker "phase.run_results.start"
 
 $testTime = [math]::Round($testDuration.TotalSeconds, 2)
 "-- spring_petclinic test completed in ${testTime}s" | log
+
+# Strip Maven colors and exclude per-suite lines, which end with timing and suite names.
+$expectedSummary = "Tests run: 83, Failures: 0, Errors: 0, Skipped: 4"
+$summary = $null
+foreach ($line in Get-Content -LiteralPath $mavenTestLog -ErrorAction SilentlyContinue) {
+    if (($line -replace '\x1b\[[0-9;]*m', '') -match '(Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+)\s*$') {
+        $summary = $Matches[1]
+    }
+}
+if ($summary) {
+    "Surefire summary: $summary" | log
+    if ($summary -ne $expectedSummary) {
+        " WARNING - Unexpected PetClinic test summary. Expected $expectedSummary. Check Docker availability." | log
+    }
+} else {
+    " WARNING - No Surefire summary found in $mavenTestLog" | log
+}
 
 # ============================================================================
 # Calculate scenario_runtime and save metrics

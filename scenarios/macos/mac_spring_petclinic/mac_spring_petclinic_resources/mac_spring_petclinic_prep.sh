@@ -4,7 +4,10 @@
 
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
-export SUDO_ASKPASS=$BIN_DIR/get_password.sh
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || {
+    echo " ERROR - Cannot locate resources for $0" >&2
+    exit 1
+}
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_spring_petclinic_prep.log"
 mkdir -p "$LOG_DIR"
@@ -78,56 +81,82 @@ cd $BIN_DIR || {
     exit 1
 }
 
+# Keep the PetClinic and JDK pins in sync with mac_spring_petclinic_run.sh, both Windows scripts and the Windows README.md.
+# When changing pins, bump prep_version on affected platforms.
 # Clone repo (or verify it exists)
-log "-- Cloning repo"
-if [ -d "$BIN_DIR/spring-petclinic" ]; then
-    log "✓ Spring Petclinic repo already exists"
-    cd $BIN_DIR/spring-petclinic
-    git pull origin main 2>/dev/null || true
+COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
+log "-- Checking out Spring PetClinic $COMMIT"
+if [ -d "$BIN_DIR/spring-petclinic/.git" ]; then
+    changes=$(git -C "$BIN_DIR/spring-petclinic" status --porcelain --untracked-files=all) || {
+        log " ERROR - Cannot check Spring PetClinic working tree at $BIN_DIR/spring-petclinic."
+        exit 1
+    }
+    if [ -n "$changes" ]; then
+        log " ERROR - Spring PetClinic checkout contains local changes at $BIN_DIR/spring-petclinic. Resolve them before re-running prep:"
+        log "$changes"
+        exit 1
+    fi
+    log "-- Spring PetClinic working tree is clean"
+    git -C "$BIN_DIR/spring-petclinic" fetch origin "$COMMIT"
+    check_status "Git fetch"
 else
     git clone https://github.com/spring-projects/spring-petclinic.git
     check_status "Git clone"
-    cd $BIN_DIR/spring-petclinic
 fi
-
-# Install Brew (or verify it exists at default location)
-log "-- Installing Brew"
-if [ -x /opt/homebrew/bin/brew ]; then
-    log "✓ Brew already installed at /opt/homebrew/bin/brew"
-else
-    export NONINTERACTIVE=1
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    check_status "Brew installation"
-fi
-
-# Verify brew is installed at expected location
-if [ ! -x /opt/homebrew/bin/brew ]; then
-    log " ERROR - Homebrew not found at /opt/homebrew/bin/brew"
+cd "$BIN_DIR/spring-petclinic" || {
+    log " ERROR - Failed to change to $BIN_DIR/spring-petclinic"
     exit 1
-fi
-log "✓ Homebrew verified at /opt/homebrew/bin/brew"
-eval "$(/opt/homebrew/bin/brew shellenv)"
-
-# Verify brew command is available
-check_command "brew" || exit 1
+}
+git checkout --detach "$COMMIT"
+check_status "Checking out Spring PetClinic"
+rev=$(git rev-parse HEAD) && [ "$rev" = "$COMMIT" ] || {
+    log " ERROR - PetClinic revision is '$rev', expected $COMMIT."
+    exit 1
+}
+log "PetClinic revision: $rev"
 
 log "-- Installing Microsoft OpenJDK 25"
-if brew list --cask microsoft-openjdk@25 >/dev/null 2>&1; then
-    log "✓ Microsoft OpenJDK 25 already installed"
-else
-    brew install --cask microsoft-openjdk@25
-    if [ $? -ne 0 ]; then
-        log " ERROR - Failed to install Microsoft OpenJDK 25"
-        log "You may need to manually run this script to enter password for sudo commands"
+# Update both architecture-specific SHA-256 hashes whenever the JDK archive version changes.
+case "$(uname -m)" in
+    arm64)
+        arch=aarch64
+        jdk_sha256=30a242c5235b7c2a864c3a37ccc0418cc040232db283a175a8908f727678c25a
+        ;;
+    x86_64)
+        arch=x64
+        jdk_sha256=76b22f67a81801b9ea3d2d3f4805a26dd49dd97ac213e838593d492a3fe6ec70
+        ;;
+    *) log " ERROR - Unsupported architecture: $(uname -m)"; exit 1 ;;
+esac
+url="https://aka.ms/download-jdk/microsoft-jdk-25.0.5.1-1-macos-$arch.tar.gz"
+(
+    archive=$(mktemp "$RESOURCES/jdk.tar.gz.XXXXXX") || {
+        log " ERROR - Failed to create temporary JDK archive in $RESOURCES"
+        exit 1
+    }
+    trap 'rm -f "$archive"' EXIT
+    log "-- Downloading $url"
+    curl -fsSL -o "$archive" "$url" || { log " ERROR - JDK download failed: $url"; exit 1; }
+    actual=$(shasum -a 256 < "$archive") || { log " ERROR - Cannot hash $archive"; exit 1; }
+    actual=${actual%% *}
+    if [ "$actual" != "$jdk_sha256" ]; then
+        log " ERROR - JDK SHA-256 mismatch for $url: expected $jdk_sha256, got $actual"
         exit 1
     fi
-    log "✓ Microsoft OpenJDK 25 installed"
-fi
+    # The macOS archive starts with ./jdk-<version>/Contents/Home.
+    rm -rf "$RESOURCES/jdk" || { log " ERROR - Failed to remove JDK directory: $RESOURCES/jdk"; exit 1; }
+    mkdir -p "$RESOURCES/jdk" || { log " ERROR - Failed to create JDK directory: $RESOURCES/jdk"; exit 1; }
+    tar -xzf "$archive" -C "$RESOURCES/jdk" --strip-components 2 || {
+        log " ERROR - Failed to extract JDK archive $archive to $RESOURCES/jdk"
+        exit 1
+    }
+)
+check_status "Installing Microsoft OpenJDK"
 
 # Verify Java is available
 log "-- Verifying Java installation"
-if [ -x /Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home/bin/java ]; then
-    JAVA_HOME="/Library/Java/JavaVirtualMachines/microsoft-25.jdk/Contents/Home"
+JAVA_HOME="$RESOURCES/jdk/Contents/Home"
+if [ -x "$JAVA_HOME/bin/java" ]; then
     export JAVA_HOME
     export PATH="$JAVA_HOME/bin:$PATH"
     log "✓ Java found at $JAVA_HOME"
@@ -139,12 +168,14 @@ fi
 check_command "java" || exit 1
 
 # Verify Java version
-JAVA_VERSION=$(java -version 2>&1 | head -n 1 | awk -F '"' '{print $2}' | awk -F '.' '{print $1}')
-if [ "$JAVA_VERSION" = "25" ]; then
-    log "✓ Java version confirmed: 25"
-else
-    log " ERROR - Java version is $JAVA_VERSION, expected 25"
-    java -version
+java_output=$("$JAVA_HOME/bin/java" -version 2>&1) || {
+    log " ERROR - Failed to run $JAVA_HOME/bin/java -version: $java_output"
+    exit 1
+}
+log "$java_output"
+JAVA_VERSION=$(printf '%s\n' "$java_output" | awk -F '"' '/^openjdk version / {print $2; exit}')
+if [ "$JAVA_VERSION" != "25.0.5.1" ]; then
+    log " ERROR - Java version is $JAVA_VERSION, expected 25.0.5.1"
     exit 1
 fi
 
@@ -179,7 +210,6 @@ check_status "Maven clean verify"
 log ""
 log "-- Running final verification checks --"
 check_command "git" || exit 1
-check_command "brew" || exit 1
 check_command "java" || exit 1
 
 # Verify target directory was created

@@ -25,15 +25,10 @@ check_status() {
     log "✓ $1 successful"
 }
 
-# Helper function to verify command exists
-check_command() {
-    if command -v "$1" >/dev/null 2>&1; then
-        log "✓ $1 is available"
-        return 0
-    else
-        log " ERROR - $1 is not available"
-        return 1
-    fi
+fail_prep_check() {
+    log " ERROR - $1"
+    log " ERROR - Re-prep required: delete $BIN_DIR/prep_status/mac_spring_petclinic10 and re-run."
+    exit 1
 }
 
 # Helper function to parse time output and calculate cputime
@@ -94,38 +89,32 @@ log "-- spring_petclinic run started"
 if [ -f ~/.zprofile ]; then
     source ~/.zprofile
     check_status "Loading profile"
-else
-    echo " ERROR - ~/.zprofile not found"
-    exit 1
 fi
 
-# Verify required commands are available
-log "-- Verifying required commands"
-check_command "java" || exit 1
-
-# Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
+# Keep the commit and Java runtime check in sync with mac_spring_petclinic_prep.sh and the Windows pins.
+EXPECTED_COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || fail_prep_check "Cannot locate resources for $0"
+export JAVA_HOME="$RESOURCES/jdk/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
 
-log "-- Changing directory to: $BIN_DIR/spring-petclinic"
+log "-- Verifying pinned workload"
+log "JAVA_HOME: $JAVA_HOME"
+[ -x "$JAVA_HOME/bin/java" ] || fail_prep_check "Pinned JDK missing at $JAVA_HOME/bin/java"
+java_output=$("$JAVA_HOME/bin/java" -version 2>&1) ||
+    fail_prep_check "Failed to run $JAVA_HOME/bin/java -version: $java_output"
+log "$java_output"
+JAVA_VERSION=$(printf '%s\n' "$java_output" | awk -F '"' '/^openjdk version / {print $2; exit}')
+[ "$JAVA_VERSION" = "25.0.5.1" ] || fail_prep_check "Java version is '$JAVA_VERSION', expected 25.0.5.1"
 
-# Change to spring-petclinic directory
-if [ ! -d "$BIN_DIR/spring-petclinic" ]; then
-    log " ERROR - Spring Pet Clinic directory not found: $BIN_DIR/spring-petclinic"
-    log "Please run mac_spring_petclinic_prep.sh first"
-    exit 1
-fi
-
-cd $BIN_DIR/spring-petclinic || {
-    log " ERROR - Failed to change to $BIN_DIR/spring-petclinic"
-    exit 1
-}
+cd "$BIN_DIR/spring-petclinic" || fail_prep_check "Failed to change to $BIN_DIR/spring-petclinic"
 log "✓ Current directory: $(pwd)"
+rev=$(git rev-parse HEAD 2>&1) || fail_prep_check "Cannot read PetClinic revision: $rev"
+[ "$rev" = "$EXPECTED_COMMIT" ] || fail_prep_check "PetClinic revision is '$rev', expected $EXPECTED_COMMIT"
+log "PetClinic revision: $rev"
 
 # Verify Maven wrapper exists
-if [ ! -f "./mvnw" ]; then
-    log " ERROR - Maven wrapper (mvnw) not found"
-    exit 1
-fi
+[ -f "./mvnw" ] || fail_prep_check "Maven wrapper (mvnw) not found"
 log "✓ Maven wrapper found"
 
 log "-- Cleaning previous build"
@@ -160,6 +149,24 @@ check_status "Maven test"
 parse_time_output "$LOG_DIR/mac_spring_petclinic_test_time.log" "test"
 
 log "-- spring_petclinic tests completed"
+
+# Strip Maven colors and exclude per-suite lines, which end with timing and suite names.
+expected_summary="Tests run: 83, Failures: 0, Errors: 0, Skipped: 4"
+summary=$(awk '
+    { gsub(/\033\[[0-9;]*m/, ""); sub(/[[:space:]]+$/, "") }
+    match($0, /Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+$/) {
+        total = substr($0, RSTART)
+    }
+    END { print total }
+' "$MAVEN_TEST_LOG")
+if [ -n "$summary" ]; then
+    log "Surefire summary: $summary"
+    if [ "$summary" != "$expected_summary" ]; then
+        log " WARNING - Unexpected PetClinic test summary. Expected $expected_summary. Check Docker availability."
+    fi
+else
+    log " WARNING - No Surefire summary found in $MAVEN_TEST_LOG"
+fi
 
 # ============================================================================
 # Calculate scenario_runtime and save metrics

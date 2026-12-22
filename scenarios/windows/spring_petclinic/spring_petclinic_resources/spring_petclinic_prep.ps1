@@ -61,31 +61,29 @@ try {
 }
 
 "-- Installing OpenJDK 25" | log
-winget install --id Microsoft.OpenJDK.25 --source winget --version 25.0.0.36 --accept-source-agreements --accept-package-agreements
+# Keep the JDK and PetClinic pins in sync with spring_petclinic_run.ps1, both macOS scripts and README.md.
+# When changing pins, bump prep_version on affected platforms and refresh both macOS hashes for JDK updates.
+$jdkVersion = "25.0.5.103"  # WinGet version of Microsoft OpenJDK 25.0.5.1-1
+winget install --id Microsoft.OpenJDK.25 --source winget --version $jdkVersion --accept-source-agreements --accept-package-agreements 2>&1 | log
+# WinGet can return nonzero when the pinned version is already installed.
+"winget exit code: $LASTEXITCODE" | log
 
 "-- Installing git" | log
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 "-- Setting up Java 25 environment" | log
-# Find the Microsoft JDK installation dynamically
-$microsoftJdkBase = "${env:ProgramFiles}\Microsoft"
-$javaHome = $null
+$javaHome = Get-ItemPropertyValue -Path "HKLM:\SOFTWARE\Microsoft\JDK\$jdkVersion\hotspot\MSI" -Name Path -ErrorAction SilentlyContinue
 
-if (Test-Path $microsoftJdkBase) {
-    # Look for any jdk-25.* directory
-    $jdkDirs = Get-ChildItem -Path $microsoftJdkBase -Directory -Filter "jdk-25.*" | Sort-Object Name -Descending
-    if ($jdkDirs.Count -gt 0) {
-        $javaHome = $jdkDirs[0].FullName
-        "Found Java 25 installation at: $javaHome" | log
-    }
-}
-
-if ($javaHome -and (Test-Path $javaHome)) {
+if ($javaHome -and (Test-Path "$javaHome\bin\java.exe")) {
     $Env:JAVA_HOME = $javaHome
     "Set JAVA_HOME to: $javaHome" | log
 } else {
-    " ERROR - Could not find Java 25 installation in $microsoftJdkBase" | log
+    $installed = Get-ChildItem "HKLM:\SOFTWARE\Microsoft\JDK" -ErrorAction SilentlyContinue | ForEach-Object PSChildName
+    if (-not $installed) { $installed = "none found" }
+    "Installed Microsoft JDK versions: $($installed -join ', ')" | log
+    winget list --id Microsoft.OpenJDK.25 --source winget --disable-interactivity 2>&1 | log
+    " ERROR - Could not find Microsoft OpenJDK $jdkVersion after installation" | log
     Exit 1
 }
 
@@ -116,11 +114,34 @@ if (Test-Path $javaExe) {
     "Warning: Java executable not found at $javaExe" | log
 }
 
-"-- Cloning git repo" | log
-Set-Location "$scriptDrive\"
-git clone https://github.com/spring-projects/spring-petclinic.git
-"-- Checking out a specific version of spring pet clinic to ensure consistent version" | log
-git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
+$commit = "1a87d2987d2cb7bd4247859db286b068cad1c40c"
+"-- Checking out Spring PetClinic $commit" | log
+$repo = "$scriptDrive\spring-petclinic"
+if (Test-Path -LiteralPath "$repo\.git") {
+    $changes = git -C $repo status --porcelain --untracked-files=all
+    if ($LASTEXITCODE -ne 0) {
+        " ERROR - Cannot check Spring PetClinic working tree at $repo." | log
+        Exit 1
+    }
+    if ($changes) {
+        " ERROR - Spring PetClinic checkout contains local changes at $repo. Resolve them before re-running prep:" | log
+        $changes | log
+        Exit 1
+    }
+    "-- Spring PetClinic working tree is clean" | log
+    git -C $repo fetch origin $commit
+} else {
+    git clone --no-checkout https://github.com/spring-projects/spring-petclinic.git $repo
+}
+check($LASTEXITCODE)
+git -C $repo checkout --detach $commit
+check($LASTEXITCODE)
+$rev = git -C $repo rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or $rev -ne $commit) {
+    " ERROR - PetClinic revision is '$rev', expected $commit." | log
+    Exit 1
+}
+"PetClinic revision: $rev" | log
 
 "-- Setting up Maven local repository" | log
 if (Test-Path "$scriptDrive\temp\m2-spring-petclinic") {
@@ -131,7 +152,7 @@ mkdir "$scriptDrive\temp\m2-spring-petclinic"
 "Created fresh Maven repository directory" | log
 
 "-- Verify repo" | log
-Set-Location "$scriptDrive\spring-petclinic"
+Set-Location -LiteralPath $repo -ErrorAction Stop
 "-- Warming Maven cache online" | log
 .\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" "-DskipTests" dependency:go-offline
 check($LASTEXITCODE)
