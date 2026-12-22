@@ -103,25 +103,14 @@ class Iperf3(core.app_scenario.Scenario):
 
         # Get neccessary paths for downloading and unzipping iperf3 files.
         scenario_dir = os.path.dirname(os.path.abspath(__file__))
-        zip_file     = os.path.join(scenario_dir, 'iperf3.zip')
-        extract_dir  = os.path.join(scenario_dir, 'iperf3_resources')
 
         # Download the zip into this scenario's directory if not already present.
-        self._check_and_download('iperf3.zip', scenario_dir, url='https://github.com/ar51an/iperf3-win-builds/releases/download/3.21/iperf-3.21-win64.zip')
+        self._check_and_download('iperf3', "downloads", url='https://github.com/ar51an/iperf3-win-builds/releases/download/3.21/iperf-3.21-win64.zip', target_is_dir=True)
 
-        # Extract into iperf3_resources/ next to this file.
-        os.makedirs(extract_dir, exist_ok=True)
-        try:
-            # Extract the zip file
-            self._host_call("cmd.exe /C " + f"tar -xf {zip_file} -C {extract_dir}", expected_exit_code="")
-        except:
-            logging.debug("Could already being extracted, wait for extraction to finish")
-        
-
-        # Upload iperf3.exe, wlan_monitor.ps1, and any companion DLLs from the host
-        # utilities directory to C:\hobl_bin\iperf3\ on the DUT.
-        logging.info(f"Uploading iperf3 from '{extract_dir}' to '{self.dut_exec_path}'")
-        self._upload(extract_dir, self.dut_exec_path)
+        # Upload iperf3.exe, wlan_monitor.ps1, and any companion DLLs from the host to C:\hobl_bin\iperf3_resources\ on the DUT.
+        self._upload(os.path.join(scenario_dir, "iperf3_resources"), self.dut_exec_path)
+        self._upload(os.path.join("downloads", "iperf3", "iperf3.exe"), os.path.join(self.dut_exec_path, "iperf3_resources"))
+        self._upload(os.path.join("downloads", "iperf3", "cygwin1.dll"), os.path.join(self.dut_exec_path, "iperf3_resources"))
 
         if self.wlan_logging:
             logging.info(

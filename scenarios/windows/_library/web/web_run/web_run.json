@@ -35,6 +35,18 @@
     {
         "children": [],
         "delay": "0.0",
+        "description": "Load each web site on a new tab",
+        "enabled": true,
+        "id": "1XN8W8Y",
+        "multiple": false,
+        "name": "[web:new_tab_each_site]",
+        "type": "Set User Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.1",
         "description": "",
         "enabled": true,
         "id": "13MN282",
@@ -74,7 +86,7 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1V7AJ",
+                "id": "REDDIT",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_reddit",
                 "params": [
                     {
@@ -118,13 +130,13 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1V815",
+                "id": "INSTAGRAM",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_instagram",
                 "params": [
                     {
                         "name": "[new_tab]",
                         "val_options": "0, 1",
-                        "value": "0"
+                        "value": "[web:new_tab_each_site]"
                     },
                     {
                         "name": "[load_only]",
@@ -138,6 +150,16 @@
                     }
                 ],
                 "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0.1",
+                "description": "",
+                "enabled": true,
+                "id": "1XN9CMH",
+                "name": "[web:tabs]",
+                "type": "Increment",
+                "value": "[web:new_tab_each_site]"
             }
         ],
         "description": "",
@@ -179,7 +201,7 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1V8X4",
+                "id": "AMAZON_BSG",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_amazon_bsg",
                 "params": [
                     {
@@ -197,7 +219,7 @@
             },
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.1",
                 "description": "",
                 "enabled": true,
                 "id": "13JW6VC",
@@ -228,13 +250,13 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1V90X",
+                "id": "AMAZON_VACUUM",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_amazon_vacuum",
                 "params": [
                     {
                         "name": "new_tab",
                         "val_options": "0, 1",
-                        "value": "0"
+                        "value": "[web:new_tab_each_site]"
                     },
                     {
                         "name": "[load_only]",
@@ -243,6 +265,16 @@
                     }
                 ],
                 "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0.1",
+                "description": "",
+                "enabled": true,
+                "id": "1XN9EN3",
+                "name": "[web:tabs]",
+                "type": "Increment",
+                "value": "[web:new_tab_each_site]"
             }
         ],
         "description": "",
@@ -275,7 +307,7 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1V9F0",
+                "id": "GOOGLE_IMAGES_APOLLO",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_google_images_apollo",
                 "params": [
                     {
@@ -298,7 +330,7 @@
             },
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.1",
                 "description": "",
                 "enabled": true,
                 "id": "13JWH4A",
@@ -329,13 +361,13 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1V9J1",
+                "id": "GOOGLE_IMAGES_LONDON",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_google_images_london",
                 "params": [
                     {
                         "name": "[new_tab]",
                         "val_options": "0, 1",
-                        "value": "0"
+                        "value": "[web:new_tab_each_site]"
                     },
                     {
                         "name": "[load_only]",
@@ -344,6 +376,16 @@
                     }
                 ],
                 "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0.1",
+                "description": "",
+                "enabled": true,
+                "id": "1XN9F28",
+                "name": "[web:tabs]",
+                "type": "Increment",
+                "value": "[web:new_tab_each_site]"
             }
         ],
         "description": "",
@@ -376,7 +418,7 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "1ERCYCK",
+                "id": "YOUTUBE_TOS",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_youtube_tos",
                 "params": [
                     {
@@ -404,7 +446,7 @@
             },
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.1",
                 "description": "",
                 "enabled": true,
                 "id": "13JWHAJ",
@@ -435,13 +477,13 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1VA6C",
+                "id": "WIKIPEDIA",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_wikipedia",
                 "params": [
                     {
                         "name": "[new_tab]",
                         "val_options": "0, 1",
-                        "value": "0"
+                        "value": "[web:new_tab_each_site]"
                     },
                     {
                         "name": "[load_only]",
@@ -455,6 +497,16 @@
                     }
                 ],
                 "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0.1",
+                "description": "",
+                "enabled": true,
+                "id": "1XN9FAP",
+                "name": "[web:tabs]",
+                "type": "Increment",
+                "value": "[web:new_tab_each_site]"
             }
         ],
         "description": "",
@@ -487,7 +539,7 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1VATC",
+                "id": "YOUTUBE_NASA",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_youtube_nasa",
                 "params": [
                     {
@@ -510,7 +562,7 @@
             },
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.1",
                 "description": "",
                 "enabled": true,
                 "id": "13JWHHC",
@@ -541,13 +593,13 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1VAWC",
+                "id": "GOOGLE_SEARCH_BELGIUM",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_google_search_belgium",
                 "params": [
                     {
                         "name": "[new_tab]",
                         "val_options": "0, 1",
-                        "value": "0"
+                        "value": "[web:new_tab_each_site]"
                     },
                     {
                         "name": "[load_only]",
@@ -556,6 +608,16 @@
                     }
                 ],
                 "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0.1",
+                "description": "",
+                "enabled": true,
+                "id": "1XN9FP5",
+                "name": "[web:tabs]",
+                "type": "Increment",
+                "value": "[web:new_tab_each_site]"
             }
         ],
         "description": "",
@@ -597,7 +659,7 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1VCC1",
+                "id": "THE_VERGE",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_the_verge",
                 "params": [
                     {
@@ -620,7 +682,7 @@
             },
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.1",
                 "description": "",
                 "enabled": true,
                 "id": "13JWHLX",
@@ -659,7 +721,7 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "W1VCPR",
+                "id": "GOOGLE_SEARCH_SUPER_BOWL",
                 "include_path": "scenarios\\windows\\_library\\web\\site\\web_site_google_search_super_bowl",
                 "params": [
                     {
@@ -677,7 +739,7 @@
             },
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.1",
                 "description": "",
                 "enabled": true,
                 "id": "13JWHTF",

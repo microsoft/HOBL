@@ -12,6 +12,18 @@
     {
         "children": [],
         "delay": "0.0",
+        "description": "Use the New Outlook app instead of Outlook Classic",
+        "enabled": true,
+        "id": "20KPC6Y",
+        "multiple": false,
+        "name": "[productivity:new_outlook]",
+        "type": "Set User Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
         "description": "",
         "enabled": true,
         "id": "W5E05X",
@@ -27,7 +39,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "UTHNNE",
-                "include_path": "..\\_library\\productivity\\prod_setup",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_setup",
                 "params": [
                     {
                         "name": "[office_theme]",
@@ -51,7 +63,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "UTHP5J",
-                "include_path": "..\\_library\\productivity\\prod_open",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_open",
                 "type": "Include"
             },
             {
@@ -60,7 +72,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "UTHP0W",
-                "include_path": "..\\_library\\productivity\\prod_run",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_run",
                 "type": "Include"
             },
             {
@@ -69,7 +81,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "UTHPC2",
-                "include_path": "..\\_library\\productivity\\prod_close",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_close",
                 "type": "Include"
             }
         ],
@@ -86,7 +98,7 @@
                 "description": "",
                 "enabled": true,
                 "id": "V4JF19",
-                "include_path": "..\\_library\\productivity\\prod_kill",
+                "include_path": "scenarios\\windows\\_library\\productivity\\prod_kill",
                 "type": "Include"
             }
         ],

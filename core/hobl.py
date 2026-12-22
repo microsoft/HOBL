@@ -71,6 +71,7 @@ params.setDefault('global', 'iterations', '1', desc="How many time to repeat the
 params.setDefault('global', 'training_mode', '0', desc="Specify if this is a training run (1) or not (0).", valOptions=["0", "1"])
 params.setDefault('global', 'platform', '[PLATFORM]', desc="Operating system platform.", valOptions=["[PLATFORM]", "Windows", "Android", "W365", "MacOS", "Linux"])
 params.setDefault('global', 'msa_account', '', desc="The test account that Windows and apps will be logged in with.")
+params.setDefault('global', 'msa_otp_secret', '', desc="The OTP secret for the MSA account.")
 params.setDefault('global', 'dut_password', '', desc="The password for the test account (msa_account).")
 params.setDefault('global', 'dut_ip', '127.0.0.1', desc="IP address of the Device Under Test (name can be used if DNS is supported).")
 params.setDefault('global', 'dut_name', '', desc="Name of the Device Under Test.  Every DUT on the lab network needs to have a unique name.")
@@ -152,6 +153,8 @@ params.setDefault('global', 'prep_status_enable', '1', desc="Check prep status b
 params.setDefault('global', 'prep_run_only', '0', desc="Run prep only for scenarios that have both a prep and test component.", valOptions=["1", "0"])
 params.setDefault('global', 'result_dir_complete', '', desc="Completed file path for storing test results (already including study type, study variables, and run type).")
 
+params.setDefault('global', 'negative_delay_debug', '1', desc="1 = prints error messages for negative delay detection. 0 = prints it as warnings.", valOptions=["1", "0"])
+
 # Set default net_prep to handle insertion of net_prep in prep scenario
 params.setDefault("net_prep", 'connection', 'Wi-Fi')  # Wi-Fi, Cellular, or Ethernet
 
@@ -207,7 +210,7 @@ if args.dump or args.dump_verbose:
 
     sys.exit(0)
 
-# Check if we're runnign a scenario that shouldn't contact the DUT before
+# Check if we're running a scenario that shouldn't contact the DUT before
 # loading params, which can make calls to the DUT
 for scenario in ['comm_check', 'charge_off', 'charge_on', 'hard_reboot', 'sleep_wake', 'manual_offline', 'study_report', 'run_report', 'dut_setup']:
     if scenario in sys.argv:
@@ -281,7 +284,8 @@ class StreamHandlerWrapper(logging.StreamHandler):
     def emit(self, record):
         super().emit(record)
 
-        if record.levelno == logging.ERROR and not type(self).is_error_seen:
+        # Post on the first unseen error, or whenever a record opts in via extra={"update_error": True} to refresh the UI message.
+        if (record.levelno == logging.ERROR and not type(self).is_error_seen) or (record.levelno == logging.ERROR and getattr(record, "update_error", False)):
             if dashboard_url != '':
                 url = urlunparse(
                     urlparse(dashboard_url)._replace(
@@ -296,6 +300,8 @@ class StreamHandlerWrapper(logging.StreamHandler):
                         "errorInfo": record.message
                     }
                 )
+                if getattr(record, "update_fail", False) and not params.getCalculated("fail_notification_sent"):
+                    send_fail_notification()
 
             type(self).is_error_seen = True
 
@@ -322,7 +328,11 @@ def format_log():
 
 def open_log(log=None):
     global root
+    # Each attempt opens a new log and must start with fresh error state.
+    StreamHandlerWrapper.error_list.clear()
+    StreamHandlerWrapper.is_error_seen = False
     root = logging.getLogger()
+    params.setCalculated("fail_notification_sent", False)
     if log:
         logging.basicConfig(filename=log, filemode='w', level=logging.DEBUG, force=True)
     else:
@@ -483,17 +493,12 @@ def prep_check(test_name):
 
 
 def write_desktop_ini(path, status):
-    output = host_call(r"cmd /C utilities\open_source\UpdateIcon\UpdateIcon.exe " + path + " " + status)
+    output = host_call(r"cmd /C utilities\open_source\UpdateIcon\bin\Release\net10.0\UpdateIcon.exe " + path + " " + status)
     if output == "0":
         return
     else:
-        # Most likely failure of UpdateIcon is that .net runtime is not installed, so install it.
-        print ("Installing dotnet runtime")
-        host_call(r"cmd /C setup\src\dotnet-runtime-6.0.7-win-x86.exe /quiet")
-        time.sleep(15)
-        # Then try again
-        host_call(r"cmd /C utilities\open_source\UpdateIcon\UpdateIcon.exe " + path + " " + status)
-
+        # Most likely failure of UpdateIcon is that expected .net runtime is not installed.
+        print (" ERROR - Execution of UpdateIcon failed.  Most likely due to missing expected .net runtime.")
 
 def get_test_module(test_name, ext_paths=[]):
     parent_modules = get_parent_modules(["scenarios"], ext_paths=ext_paths)
@@ -629,6 +634,7 @@ def send_pass_notification():
 
 def send_fail_notification():
     send_status_notification("FAIL")
+    params.setCalculated("fail_notification_sent", True)
 
 
 def preps_missing_print(prep_scenarios_to_run):
@@ -869,6 +875,19 @@ if __name__ == '__main__':
 
                         # Run test
                         logging.info("Executing test: " + test_case + ", iteration: " + str(iteration) + ", attempt: " + str(attempt))
+
+                        # Re-initialize timing on the test instance.
+                        scenario_instance = test
+                        while isinstance(scenario_instance, unittest.TestSuite):
+                            scenario_instance = next(iter(scenario_instance), None)
+                        if scenario_instance is None:
+                            logging.warning("Could not resolve scenario instance")
+                        else:
+                            # logging.info("Resetting scenario start time for instance: %s", scenario_instance)
+                            scenario_instance.scenario_start_time = time.time()
+                            scenario_instance.scenario_prev_time = scenario_instance.scenario_start_time
+                            scenario_instance.scenario_accumulated_time = 0
+
                         result = unittest.TextTestRunner(stream=StreamToLogger(logging.getLogger(), logging.INFO), verbosity=0, resultclass=TextTestResult).run(test)
                     else:
                         logging.error("RunType.TestName must be less than 32 characters: " + run_type_name)
@@ -909,7 +928,7 @@ if __name__ == '__main__':
                         except:
                             print("Could not close log.")
                     else:
-                        if dashboard_url != '':
+                        if dashboard_url != '' and not params.getCalculated("fail_notification_sent"):
                             # Send FAIL notification and write .FAIL file.
                             send_fail_notification()
                         open(run_dir + "\\.FAIL", "w+").close()

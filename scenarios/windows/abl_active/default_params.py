@@ -27,4 +27,5 @@ def run_user_only():
     import_run_user_only('scenarios\\windows\\_library\\web\\web_run')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_setup')
     import_run_user_only('scenarios\\windows\\_library\\web\\web_switchto')
+    Params.setUserDefault('productivity', 'new_outlook', '0', desc='Use the New Outlook app instead of Outlook Classic', valOptions=['0', '1'])
     return

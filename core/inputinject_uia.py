@@ -132,6 +132,25 @@ class EC:
             return element if element.is_displayed() and element.is_enabled() else False
         return condition
 
+    @staticmethod
+    def visibility_of_element_located(locator):
+        def condition(context):
+            try:
+                element = context.find_element(*locator)
+            except StaleElementReferenceException:
+                return False
+            return element if element.is_displayed() else False
+        return condition
+
+    @staticmethod
+    def invisibility_of_element_located(locator):
+        def condition(context):
+            try:
+                return not context.find_element(*locator).is_displayed()
+            except (NoSuchElementException, StaleElementReferenceException):
+                return True
+        return condition
+
 
 class InputInjectUIAError(RuntimeError):
     """
@@ -314,8 +333,10 @@ class UiaDriver(_SearchContext):
                 not (0 <= x < width and 0 <= y < height)):
             raise InputInjectUIAError("UIA click point is outside the primary physical display.")
         # UIA bounds are already in Tap's pixel space; RPC dispatch needs every optional argument.
+        # self._plugin("Tap", int(x), int(y), 100, primary, 0, False,
+        #          "", 0, 0, 10, 10, 1000, 60)
         self._plugin("Tap", int(x), int(y), 100, primary, 0, False,
-                 "", 0, 0, 10, 10, 1000, 60)
+                 "", 0, 0, 10, 10, 1000, 60, False)
 
     def click(self, element):
         self._tap_element(element, primary=True)
@@ -434,6 +455,14 @@ class UiaElement(_SearchContext):
         self.click()
         driver.scenario._send_text(text)
 
+    def clear(self):
+        # No UIA ValuePattern is exposed, so select all and delete with physical input.
+        driver = self._driver
+        if driver.scenario is None:
+            raise NotImplementedError("Physical typing requires the owning Scenario.")
+        self.click()
+        driver.scenario._send_text(Keys.CONTROL + "a" + Keys.CONTROL + Keys.DELETE)
+
     def is_selected(self):
         # WinAppDriver order: SelectionItem.IsSelected, then ToggleState == On.
         # State is captured at lookup time; re-find after clicking to read it again.
@@ -443,14 +472,22 @@ class UiaElement(_SearchContext):
         return self._snapshot.get("ToggleState") == "On"
 
     def get_attribute(self, name):
+        # supported = {"Name", "ClassName", "AutomationId", "ControlType",
+        #              "ProcessId", "NativeWindowHandle", "IsEnabled", "IsOffscreen",
+        #              "ToggleState", "IsSelected"}
         supported = {"Name", "ClassName", "AutomationId", "ControlType",
                      "ProcessId", "NativeWindowHandle", "IsEnabled", "IsOffscreen",
-                     "ToggleState", "IsSelected"}
+                     "ToggleState", "Toggle.ToggleState", "IsSelected"}
         if name not in supported:
             raise NotImplementedError(f"Snapshot attribute {name!r} is not supported.")
+        if name == "Toggle.ToggleState":
+            name = "ToggleState"
         value = self._snapshot.get(name)
         if value is None:
             return None
+        if name == "ToggleState":
+            # WinAppDriver reports the numeric enum: 0 Off, 1 On, 2 Indeterminate.
+            return {"Off": "0", "On": "1", "Indeterminate": "2"}.get(value, str(value))
         if isinstance(value, bool):
             return str(value).lower()
         return str(value)

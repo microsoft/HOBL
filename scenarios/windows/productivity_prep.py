@@ -2,7 +2,7 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 ##
-# Prepare the Productivity Powershell test
+# Prepare the Office apps, including Outlook (classic) and Outlook (new).
 #
 # Setup instructions:
 ##
@@ -12,13 +12,14 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 import os
+# from selenium.common.exceptions import NoSuchElementException, TimeoutException
 # from selenium.webdriver.common.action_chains import ActionChains
 # from selenium.webdriver.common.keys import Keys
 import time
 # from selenium.webdriver.support.ui import WebDriverWait
 # from selenium.webdriver.support import expected_conditions as EC
 # from selenium.webdriver.common.by import By
-from core.inputinject_uia import Keys, WebDriverWait, EC, By
+from core.inputinject_uia import Keys, WebDriverWait, EC, By, NoSuchElementException, TimeoutException
 
 class ProductivityPrep(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]
@@ -40,6 +41,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
     ppt_doc = "sample.pptx"
 
     outlook_driver = None
+    outlook_new_driver = None
     onenote_driver = None
     word_driver = None
     excel_driver = None
@@ -235,122 +237,499 @@ class ProductivityPrep(core.app_scenario.Scenario):
         self._send_text(Keys.ESCAPE)
         time.sleep(2)
 
-        # Unpin the new Outlook, if it exists
-        try:
-            logging.info("Checking for 'Outlook (new)'.")
-            icon = self._get_app_tray(self.desktop).find_element_by_name("Outlook (new)")
-        except Exception as e1:
-            try:
-                logging.info("Name not found, checking for Outlook by AutomationId")
-                icon = self._get_app_tray(self.desktop).find_element_by_accessibility_id("Appid: Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows")
-            except Exception as e2:
-                logging.info("Neither Outlook (New) not AutomationId variant found")
-                icon = None
-        if icon:
-            try:
-                time.sleep(3)
-                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                icon.context_click()
-                time.sleep(3)
-                logging.info("Unpinning Outlook.")
-                self.desktop.find_element_by_name("Unpin from taskbar").click()
-                time.sleep(1)
-            except Exception as e3:
-                logging.warning("Failed to unpin Outlook: %s", str(e3))
-        pass
-        # New method, avoiding use of unreliable Start menu
-        # Check for pinned apps
-        for app in ["Outlook (classic)", "Word", "OneNote", "PowerPoint", "Excel"]:
-            try:
-                app_elem = self._get_app_tray(self.desktop).find_element_by_name(app)
-                logging.info(app + " already pinned.")
-            except:
-                try:
-                    app_cmd = app.upper()
-                    if app == "Word":
-                        app_cmd = "WINWORD"
-                    elif app == "PowerPoint":
-                        app_cmd = "POWERPNT"
-                    elif app == "Outlook (classic)":
-                        app_cmd = "OUTLOOK"
-                    app_cmd = app_cmd + ".EXE" 
-                    try:
-                        app_elem = self.desktop.find_element_by_accessibility_id("Appid: Microsoft.Office." + app_cmd + ".15")
-                    except:
-                        app_elem = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
-                except:
-                    app_elem = None
-            if app_elem:
-                logging.info(app + " already pinned.")
-                continue
+        # Previous winappdriver_update pin logic (replaced by hobl_27 _pin_apps):
+        # # Unpin the new Outlook, if it exists
+        # try:
+        #     logging.info("Checking for 'Outlook (new)'.")
+        #     icon = self._get_app_tray(self.desktop).find_element_by_name("Outlook (new)")
+        # except Exception as e1:
+        #     try:
+        #         logging.info("Name not found, checking for Outlook by AutomationId")
+        #         icon = self._get_app_tray(self.desktop).find_element_by_accessibility_id("Appid: Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows")
+        #     except Exception as e2:
+        #         logging.info("Neither Outlook (New) not AutomationId variant found")
+        #         icon = None
+        # if icon:
+        #     try:
+        #         time.sleep(3)
+        #         # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+        #         icon.context_click()
+        #         time.sleep(3)
+        #         logging.info("Unpinning Outlook.")
+        #         self.desktop.find_element_by_name("Unpin from taskbar").click()
+        #         time.sleep(1)
+        #     except Exception as e3:
+        #         logging.warning("Failed to unpin Outlook: %s", str(e3))
+        # pass
+        # # New method, avoiding use of unreliable Start menu
+        # # Check for pinned apps
+        # for app in ["Outlook (classic)", "Word", "OneNote", "PowerPoint", "Excel"]:
+        #     try:
+        #         app_elem = self._get_app_tray(self.desktop).find_element_by_name(app)
+        #         logging.info(app + " already pinned.")
+        #     except:
+        #         try:
+        #             app_cmd = app.upper()
+        #             if app == "Word":
+        #                 app_cmd = "WINWORD"
+        #             elif app == "PowerPoint":
+        #                 app_cmd = "POWERPNT"
+        #             elif app == "Outlook (classic)":
+        #                 app_cmd = "OUTLOOK"
+        #             app_cmd = app_cmd + ".EXE" 
+        #             try:
+        #                 app_elem = self.desktop.find_element_by_accessibility_id("Appid: Microsoft.Office." + app_cmd + ".15")
+        #             except:
+        #                 app_elem = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
+        #         except:
+        #             app_elem = None
+        #     if app_elem:
+        #         logging.info(app + " already pinned.")
+        #         continue
 
-            self._call(["cmd.exe", "/C start " + app_cmd], blocking=False)
-            time.sleep(10)
-            if app == "OneNote":
-                time.sleep(10)
+        #     self._call(["cmd.exe", "/C start " + app_cmd], blocking=False)
+        #     time.sleep(10)
+        #     if app == "OneNote":
+        #         time.sleep(10)
 
-            try:
-                icon = self.desktop.find_element_by_accessibility_id("Appid: Microsoft.Office." + app_cmd + ".15")
-            except:
-                icon = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
+        #     try:
+        #         icon = self.desktop.find_element_by_accessibility_id("Appid: Microsoft.Office." + app_cmd + ".15")
+        #     except:
+        #         icon = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
 
-            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-            icon.context_click()
-            time.sleep(3)
-            self.desktop.find_element_by_name("Pin to taskbar").click()
+        #     # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+        #     icon.context_click()
+        #     time.sleep(3)
+        #     self.desktop.find_element_by_name("Pin to taskbar").click()
 
-            # Unpin and repin to work around Windows bug
-            time.sleep(3)
-            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-            icon.context_click()
-            time.sleep(3)
-            self.desktop.find_element_by_name("Unpin from taskbar").click()
-            time.sleep(3)
-            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-            icon.context_click()
-            time.sleep(3)
-            self.desktop.find_element_by_name("Pin to taskbar").click()
+        #     # Unpin and repin to work around Windows bug
+        #     time.sleep(3)
+        #     # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+        #     icon.context_click()
+        #     time.sleep(3)
+        #     self.desktop.find_element_by_name("Unpin from taskbar").click()
+        #     time.sleep(3)
+        #     # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+        #     icon.context_click()
+        #     time.sleep(3)
+        #     self.desktop.find_element_by_name("Pin to taskbar").click()
 
-                # Pin it
-                # Launch from command line
-                # app_cmd = app.upper()
-                # if app == "Word":
-                #     app_cmd = "WINWORD"
-                # if app == "PowerPoint":
-                #     app_cmd = "POWERPNT"
-                # if app == "Outlook (classic)":
-                #     app_cmd = "OUTLOOK"
-                # app_cmd = app_cmd + ".EXE"
-                # self._call(["cmd.exe", "/C start " + app_cmd], blocking=False)
-                # time.sleep(10)
-                # if app == "OneNote":
-                #     time.sleep(10) # wait 10 more seconds for OneNote to update app if necessary
-                # try:
-                #     icon = self.desktop.find_element_by_accessibility_id("Appid: Microsoft.Office." + app_cmd + ".15")
-                # except:
-                #     icon = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
-                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                # time.sleep(3)
-                # self.desktop.find_element_by_name("Pin to taskbar").click()
-                # # Unpin and repin to work around Windows bug that results in blank icons
-                # time.sleep(3)
-                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                # time.sleep(3)
-                # self.desktop.find_element_by_name("Unpin from taskbar").click()
-                # time.sleep(3)
-                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
-                # time.sleep(3)
-                # self.desktop.find_element_by_name("Pin to taskbar").click()
+        #         # Pin it
+        #         # Launch from command line
+        #         # app_cmd = app.upper()
+        #         # if app == "Word":
+        #         #     app_cmd = "WINWORD"
+        #         # if app == "PowerPoint":
+        #         #     app_cmd = "POWERPNT"
+        #         # if app == "Outlook (classic)":
+        #         #     app_cmd = "OUTLOOK"
+        #         # app_cmd = app_cmd + ".EXE"
+        #         # self._call(["cmd.exe", "/C start " + app_cmd], blocking=False)
+        #         # time.sleep(10)
+        #         # if app == "OneNote":
+        #         #     time.sleep(10) # wait 10 more seconds for OneNote to update app if necessary
+        #         # try:
+        #         #     icon = self.desktop.find_element_by_accessibility_id("Appid: Microsoft.Office." + app_cmd + ".15")
+        #         # except:
+        #         #     icon = self.desktop.find_element_by_accessibility_id("Microsoft.Office." + app_cmd + ".15")
+        #         # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+        #         # time.sleep(3)
+        #         # self.desktop.find_element_by_name("Pin to taskbar").click()
+        #         # # Unpin and repin to work around Windows bug that results in blank icons
+        #         # time.sleep(3)
+        #         # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+        #         # time.sleep(3)
+        #         # self.desktop.find_element_by_name("Unpin from taskbar").click()
+        #         # time.sleep(3)
+        #         # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+        #         # time.sleep(3)
+        #         # self.desktop.find_element_by_name("Pin to taskbar").click()
+        self._pin_apps()
 
         # Kill all the apps because the popups are too hard to deal with when all apps are open
-        self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
-
+        self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
 
         ##############################
-        # Outlook
+        # Outlook (new)
         ##############################
 
-        self.launchOrSwitchApp(self.desktop, "Outlook")
+        self.launchOrSwitchApp(self.desktop, "Outlook (new)")
+        logging.info("Waiting for the Outlook (new) main window.")
+
+        def outlook_window_handle(_):
+            result = self._call([
+                "powershell.exe",
+                '-NoProfile -NonInteractive -Command "$processes = @(Get-Process -Name olk '
+                '-ErrorAction SilentlyContinue); foreach ($process in $processes) { '
+                '$handle = $process.MainWindowHandle.ToInt64(); '
+                'if ($handle -ne 0) { $handle } }; exit 0"'
+            ], timeout=15, log_output=False)
+            handles = {int(line.strip()) for line in result.splitlines()
+                       if line.strip().isdigit() and int(line.strip()) != 0}
+            if len(handles) > 1:
+                raise RuntimeError("Multiple Outlook (new) main windows found. Close extra windows and rerun prep.")
+            return next(iter(handles), None)
+
+        try:
+            handle = WebDriverWait(self.desktop, 120, poll_frequency=2).until(outlook_window_handle)
+        except TimeoutException as exc:
+            raise RuntimeError(
+                "Outlook (new) launch timed out: no olk.exe main window handle was found. "
+                "Verify Outlook (new) opens under the DUT account used by HOBL and inspect "
+                "outlook_new_launch.xml in the run results.") from exc
+        finally:
+            try:
+                self._page_source(self.desktop, name="outlook_new_launch")
+            except Exception:
+                logging.warning("Could not save the Outlook (new) launch XML.")
+
+        win_handle = format(handle, "x")
+        logging.info("Attaching to Outlook (new) window: %s", win_handle)
+        self.outlook_new_driver = self._launchApp(
+            {"appTopLevelWindow": win_handle}, track_driver=False)
+        # self.outlook_new_driver.switch_to_window(win_handle)
+        self.outlook_new_driver.maximize_window()
+        self._page_source(self.outlook_new_driver, name="outlook_new_window")
+        logging.info("Outlook (new) window attached and maximized.")
+
+        if self.fast_mode == '0':
+            logging.info("Checking Outlook (new) account setup.")
+            driver = self.outlook_new_driver
+            reopen_prompt = (
+                By.XPATH, "//Window[@Name='Outlook closed while you had items open']"
+                "//Button[@Name='No']"
+            )
+            try:
+                WebDriverWait(driver, 5).until(
+                    EC.element_to_be_clickable(reopen_prompt)).click()
+                logging.info("Declined reopening Outlook (new) items from the last session.")
+            except TimeoutException:
+                logging.info("Outlook (new) reopen-items prompt is not visible; skipping.")
+            onboarding_pages = {
+                "Microsoft respects your privacy": "outlook_new_privacy_next",
+                "Getting better together": "outlook_new_diagnostics_next",
+                "Powering your experiences": "outlook_new_experiences_next",
+                "Welcome to the new Outlook": "outlook_new_onboarding_next",
+            }
+            welcome_tour_heading = (
+                "//Group[Group/Text[@Name='Welcome to the new Outlook'] "
+                "and Button[@Name='Not interested']]"
+                "/Group/Text[@Name='Welcome to the new Outlook'] | "
+                "//Group[Text[@Name='Welcome to the new Outlook'] and Image[@Name='Open']]"
+                "/Text[@Name='Welcome to the new Outlook']"
+            )
+            onboarding_controls = (
+                "//Window/Group/Text[@Name='Microsoft respects your privacy' or "
+                "@Name='Getting better together' or @Name='Powering your experiences'] | "
+                + welcome_tour_heading
+            )
+            outlook_ready_controls = (
+                "//*[@AutomationId='topSearchInput'] | " + onboarding_controls
+            )
+            account_controls = (
+                outlook_ready_controls + " | //*[@AutomationId='suggestedAccountsComboBox']"
+            )
+            try:
+                account_control = WebDriverWait(driver, 30).until(
+                    lambda app: next(
+                        (element for element in app.find_elements_by_xpath(account_controls)
+                         if element.is_displayed() and element.is_enabled()), None))
+            except TimeoutException as exc:
+                self._page_source(driver, name="outlook_new_signin_next")
+                raise RuntimeError(
+                    "Outlook (new) account screen was not recognized. Inspect "
+                    "outlook_new_signin_next.xml in the run results.") from exc
+
+            if account_control.get_attribute("AutomationId") == "topSearchInput":
+                logging.info("Outlook (new) mailbox is already open; skipping account entry.")
+            elif account_control.get_attribute("AutomationId") != "suggestedAccountsComboBox":
+                logging.info("Outlook (new) is showing a known onboarding prompt; resuming onboarding.")
+            else:
+                if not self.email_account:
+                    raise RuntimeError("Outlook (new) account setup requires email_account.")
+                logging.info("Entering the configured Outlook (new) account.")
+                account_control.click()
+                account_control.send_keys(Keys.CONTROL + "a")
+                account_control.send_keys(self.email_account)
+                try:
+                    WebDriverWait(driver, 15).until(
+                        EC.element_to_be_clickable((By.NAME, "Continue"))).click()
+                    signin_controls = (
+                        outlook_ready_controls + " | "
+                        "//Window[@Name='Microsoft account']"
+                        "//List[@AutomationId='credentialList']/ListItem"
+                        "/Button[@Name='Use my password'] | "
+                        "//Window[@Name='Microsoft account']"
+                        "//*[@AutomationId='idA_PWD_SwitchToPassword' or @IsPassword='True']"
+                    )
+                    signin_control = WebDriverWait(self.desktop, 30).until(
+                        lambda desktop: next(
+                            (element for element in desktop.find_elements_by_xpath(signin_controls)
+                             if element.is_displayed() and element.is_enabled()), None))
+                    if (signin_control.get_attribute("AutomationId") != "topSearchInput"
+                            and signin_control.get_attribute("Name") not in onboarding_pages):
+                        if signin_control.get_attribute("Name") == "Use my password":
+                            logging.info("Selecting password sign-in in the Microsoft account window.")
+                            signin_control.click()
+                        try:
+                            password_control = WebDriverWait(self.desktop, 15).until(
+                                lambda desktop: next(
+                                    (element for element in desktop.find_elements_by_xpath(
+                                        "//Window[@Name='Microsoft account']"
+                                        "//*[@IsPassword='True' or "
+                                        "@AutomationId='idA_PWD_SwitchToPassword']")
+                                     if element.is_displayed() and element.is_enabled()), None))
+                            if password_control.get_attribute("AutomationId") == "idA_PWD_SwitchToPassword":
+                                logging.info("Selecting Use your password instead.")
+                                password_control.click()
+                            password_field = WebDriverWait(self.desktop, 15).until(
+                                EC.visibility_of_element_located((
+                                    By.XPATH, "//Window[@Name='Microsoft account']"
+                                    "//Edit[@AutomationId='i0118' and @IsPassword='True']")))
+                        finally:
+                            self._page_source(driver, name="outlook_new_signin_next")
+                            self._page_source(self.desktop, name="outlook_new_signin_desktop")
+                        if not self.email_password:
+                            raise RuntimeError(
+                                "Outlook (new) password sign-in requires email_password "
+                                "in the productivity_prep configuration.")
+                        logging.info("Entering the configured Outlook (new) password.")
+                        password_field.click()
+                        password_field.send_keys(Keys.CONTROL + "a")
+                        password_field.send_keys(self.email_password)
+                        WebDriverWait(self.desktop, 15).until(
+                            EC.element_to_be_clickable((
+                                By.XPATH, "//Window[@Name='Microsoft account']"
+                                "//Button[@AutomationId='idSIButton9' and @Name='Sign in']"))
+                        ).click()
+                        logging.info("Submitted Outlook (new) password sign-in once.")
+                    account_use_controls = (
+                        outlook_ready_controls + " | "
+                        "//Window[@Name='Microsoft account']"
+                        "[.//Text[@AutomationId='pageTitle' and "
+                        "@Name='Use this account everywhere on your device']]"
+                        "//Button[@AutomationId='idSIButton9' and @Name='Next']"
+                    )
+                    account_use_control = WebDriverWait(self.desktop, 60).until(
+                        lambda desktop: next(
+                            (element for element in desktop.find_elements_by_xpath(account_use_controls)
+                             if element.is_displayed() and element.is_enabled()), None))
+                    if account_use_control.get_attribute("AutomationId") == "idSIButton9":
+                        logging.info("Selecting Next to use the Outlook (new) account everywhere on the device.")
+                        account_use_control.click()
+                    WebDriverWait(driver, 60).until(
+                        lambda app: next(
+                            (element for element in app.find_elements_by_xpath(outlook_ready_controls)
+                             if element.is_displayed() and element.is_enabled()), None))
+                except TimeoutException as exc:
+                    self._page_source(driver, name="outlook_new_signin_next")
+                    self._page_source(self.desktop, name="outlook_new_signin_desktop")
+                    raise RuntimeError(
+                        "Outlook (new) account entry did not reach the mailbox. "
+                        "Inspect outlook_new_signin_next.xml and outlook_new_signin_desktop.xml. "
+                        "Check the configured credentials. Any additional account-use "
+                        "or authentication prompt requires the captured screen controls; "
+                        "complete MFA/security verification manually. "
+                        "Password submission is not retried automatically.") from exc
+                logging.info("Outlook (new) reached the mailbox or onboarding after account entry.")
+
+            self._page_source(driver, name="outlook_new_onboarding")
+            self._page_source(self.desktop, name="outlook_new_onboarding_desktop")
+            logging.info("Checking Outlook (new) onboarding in up to 30 passes.")
+            popup_name = "waiting for onboarding"
+            capture_name = "outlook_new_onboarding_next"
+            try:
+                for popup_pass in range(30):
+                    try:
+                        # Handle modal privacy pages before a welcome checklist behind them.
+                        popup = WebDriverWait(driver, 10).until(
+                            lambda app: next(
+                                (element for element in sorted(
+                                    app.find_elements_by_xpath(onboarding_controls),
+                                    key=lambda element: element.get_attribute("Name")
+                                    == "Welcome to the new Outlook")
+                                 if element.is_displayed() and element.is_enabled()), None))
+                    except TimeoutException:
+                        WebDriverWait(driver, 15).until(
+                            EC.visibility_of_element_located((
+                                By.XPATH, "//*[@AutomationId='topSearchInput']")))
+                        logging.info("Outlook (new) onboarding is clear; mailbox is visible.")
+                        break
+
+                    popup_name = popup.get_attribute("Name")
+                    capture_name = onboarding_pages[popup_name]
+                    logging.info("Outlook (new) onboarding pass %s: %s", popup_pass + 1, popup_name)
+                    popup_heading = (
+                        By.XPATH, welcome_tour_heading if popup_name == "Welcome to the new Outlook"
+                        else f"//Text[@Name='{popup_name}']"
+                    )
+                    popup_dialog = f"//Window[Group/Text[@Name='{popup_name}']]/Group"
+                    if popup_name == "Getting better together":
+                        diagnostic_decline = (
+                            By.XPATH, popup_dialog
+                            + '/Group/RadioButton[@Name="No, don\'t send optional data"]'
+                        )
+                        decline_option = WebDriverWait(driver, 15).until(
+                            EC.element_to_be_clickable(diagnostic_decline))
+                        if not decline_option.is_selected():
+                            decline_option.click()
+                        WebDriverWait(driver, 15).until(
+                            lambda app: app.find_element_by_xpath(
+                                diagnostic_decline[1]).is_selected())
+                        WebDriverWait(driver, 15).until(
+                            EC.element_to_be_clickable((
+                                By.XPATH, popup_dialog + "/Button[@Name='Accept']"))).click()
+                    elif popup_name == "Welcome to the new Outlook":
+                        welcome_control = WebDriverWait(driver, 10).until(
+                            EC.element_to_be_clickable((
+                                By.XPATH,
+                                "//Group[Text[@Name='Welcome to the new Outlook'] "
+                                "and Image[@Name='Open']] | "
+                                "//Group[Group/Text[@Name='Welcome to the new Outlook']]"
+                                "/Button[@Name='Not interested']")))
+                        if welcome_control.get_attribute("Name") != "Not interested":
+                            logging.info("Opening the Outlook (new) collapsed welcome checklist.")
+                            welcome_control.click()
+                        WebDriverWait(driver, 10).until(
+                            EC.element_to_be_clickable((
+                                By.XPATH,
+                                "//Group[Group/Text[@Name='Welcome to the new Outlook']]"
+                                "/Button[@Name='Not interested']"))).click()
+                    else:
+                        button_name = "Next" if popup_name == "Microsoft respects your privacy" else "Continue"
+                        WebDriverWait(driver, 15).until(
+                            EC.element_to_be_clickable((
+                                By.XPATH, popup_dialog + f"/Button[@Name='{button_name}']"))).click()
+                    WebDriverWait(driver, 15).until(
+                        EC.invisibility_of_element_located(popup_heading))
+                    self._page_source(driver, name=capture_name)
+                    self._page_source(self.desktop, name=capture_name + "_desktop")
+                else:
+                    raise RuntimeError("Outlook (new) onboarding exceeded 30 popup-handling passes.")
+            except (TimeoutException, RuntimeError) as exc:
+                self._page_source(driver, name=capture_name)
+                self._page_source(self.desktop, name=capture_name + "_desktop")
+                self._page_source(driver, name="outlook_new_onboarding_next")
+                self._page_source(self.desktop, name="outlook_new_onboarding_next_desktop")
+                raise RuntimeError(
+                    f"Outlook (new) onboarding did not finish while handling {popup_name}. "
+                    "Inspect outlook_new_onboarding_next.xml and "
+                    "outlook_new_onboarding_next_desktop.xml in the run results.") from exc
+            self._page_source(driver, name="outlook_new_onboarding_next")
+            self._page_source(self.desktop, name="outlook_new_onboarding_next_desktop")
+
+            logging.info("Configuring the Outlook (new) simplified ribbon.")
+            ribbon_new = (
+                By.XPATH,
+                "//Group[@Name='Ribbon']//Pane[@AutomationId='1-tabpanel']"
+                "//Group[@AutomationId='588']/Button[@Name='New' or @Name='New mail']"
+            )
+            simplified_new = (
+                By.XPATH,
+                "//Group[@Name='Ribbon']//Pane[@AutomationId='1-tabpanel']"
+                "//Group[@AutomationId='588']/Button[@Name='New mail']"
+            )
+            try:
+                home_tab = WebDriverWait(driver, 15).until(
+                    EC.element_to_be_clickable((
+                        By.XPATH, "//Group[@Name='Ribbon']//TabItem[@Name='Home']")))
+                # if home_tab.get_attribute("IsSelected") != "True":
+                if str(home_tab.get_attribute("IsSelected")).lower() != "true":
+                    home_tab.click()
+                new_button = WebDriverWait(driver, 15).until(
+                    EC.visibility_of_element_located(ribbon_new))
+                if new_button.get_attribute("Name") == "New":
+                    WebDriverWait(driver, 15).until(
+                        EC.element_to_be_clickable((
+                            By.XPATH,
+                            "//Group[@Name='Ribbon']//Button[@AutomationId='RibbonModeToggle']"))
+                    ).click()
+                    WebDriverWait(driver, 15).until(
+                        EC.visibility_of_element_located(simplified_new))
+                    logging.info("Switched Outlook (new) to the simplified ribbon.")
+                else:
+                    logging.info("Outlook (new) simplified ribbon is already selected.")
+                WebDriverWait(driver, 15).until(
+                    EC.element_to_be_clickable((
+                        By.XPATH, "//*[@AutomationId='topSearchInput']"))).click()
+                WebDriverWait(driver, 15).until(
+                    EC.visibility_of_element_located(simplified_new))
+            except TimeoutException as exc:
+                self._page_source(driver, name="outlook_new_ribbon")
+                self._page_source(self.desktop, name="outlook_new_ribbon_desktop")
+                raise RuntimeError(
+                    "Outlook (new) could not verify an expanded simplified Home ribbon. "
+                    "Inspect outlook_new_ribbon.xml and outlook_new_ribbon_desktop.xml "
+                    "in the run results. A collapsed or unsupported ribbon state "
+                    "may require additional handling.") from exc
+            self._page_source(driver, name="outlook_new_ribbon")
+            self._page_source(self.desktop, name="outlook_new_ribbon_desktop")
+            logging.info("Outlook (new) simplified Home ribbon is visible outside the ribbon.")
+
+            logging.info("Preparing an Outlook (new) compose window.")
+            compose_root = (By.XPATH, "//Group[@AutomationId='_owa_projection_root']")
+            compose_stage = "checking for an existing compose pop-out"
+            try:
+                WebDriverWait(self.desktop, 15).until(
+                    lambda desktop: not desktop.find_elements_by_xpath(compose_root[1]))
+                compose_stage = "opening a blank message"
+                WebDriverWait(driver, 15).until(
+                    EC.element_to_be_clickable(simplified_new)).click()
+                WebDriverWait(driver, 15).until(
+                    EC.visibility_of_element_located((
+                        By.XPATH,
+                        "//Group[@AutomationId='ReadingPaneContainerId']/Edit[@Name='Subject']")))
+                self._page_source(driver, name="outlook_new_compose")
+                self._page_source(self.desktop, name="outlook_new_compose_desktop")
+                compose_stage = "popping out the blank message"
+                WebDriverWait(driver, 15).until(
+                    EC.element_to_be_clickable((
+                        By.XPATH,
+                        "//Group[@AutomationId='ReadingPaneContainerId']"
+                        "/Button[@AutomationId='popoutCompose']"))).click()
+                compose_stage = "maximizing the compose window"
+                compose_maximize = WebDriverWait(self.desktop, 30).until(
+                    EC.element_to_be_clickable((
+                        By.XPATH, "//Group[@AutomationId='_owa_projection_root']"
+                        "/Button[@AutomationId='windowIconMaximize']")))
+                if compose_maximize.get_attribute("Name") == "Maximize":
+                    compose_maximize.click()
+                WebDriverWait(self.desktop, 15).until(
+                    EC.visibility_of_element_located((
+                        By.XPATH, "//Group[@AutomationId='_owa_projection_root']"
+                        "/Button[@AutomationId='windowIconMaximize' and @Name='Restore Down']")))
+                self._page_source(driver, name="outlook_new_compose_popout")
+                self._page_source(self.desktop, name="outlook_new_compose_popout_desktop")
+                compose_stage = "closing the blank compose window"
+                WebDriverWait(self.desktop, 15).until(
+                    EC.element_to_be_clickable((
+                        By.XPATH, "//Group[@AutomationId='_owa_projection_root']"
+                        "/Button[@AutomationId='windowIconClose']"))).click()
+                WebDriverWait(self.desktop, 15).until(
+                    lambda desktop: not desktop.find_elements_by_xpath(compose_root[1]))
+                WebDriverWait(driver, 15).until(
+                    EC.visibility_of_element_located((
+                        By.XPATH, "//*[@AutomationId='topSearchInput']")))
+                WebDriverWait(driver, 15).until(
+                    EC.invisibility_of_element_located((
+                        By.XPATH, "//Button[@AutomationId='discardCompose']")))
+            except TimeoutException as exc:
+                self._page_source(driver, name="outlook_new_compose_close")
+                self._page_source(self.desktop, name="outlook_new_compose_close_desktop")
+                raise RuntimeError(
+                    f"Outlook (new) compose preparation timed out while {compose_stage}. "
+                    "Inspect outlook_new_compose_close.xml and "
+                    "outlook_new_compose_close_desktop.xml. "
+                    "An additional save/discard prompt may require handling.") from exc
+            self._page_source(driver, name="outlook_new_compose_close")
+            self._page_source(self.desktop, name="outlook_new_compose_close_desktop")
+            logging.info("Outlook (new) blank compose window maximized and closed; mailbox is visible.")
+
+        ##############################
+        # Outlook (classic)
+        ##############################
+
+        self.launchOrSwitchApp(self.desktop, "Outlook (classic)")
         logging.info("Waiting 20s for Outlook to fully open.")
         time.sleep(20)
         self.desktop = self._launchApp(desired_caps)
@@ -507,8 +886,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
                 self.desktop.find_element_by_name("Connect").click()
                 time.sleep(10)
-                # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
-                self._send_text(self.password + Keys.ENTER)
+                # ActionChains(self.desktop).send_keys(self.email_password).send_keys(Keys.ENTER).perform()
+                self._send_text(self.email_password + Keys.ENTER)
                 time.sleep(5)
                 # ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
                 self._send_text(Keys.ENTER)
@@ -536,8 +915,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
                 self.desktop.find_element_by_name("Next").click()
                 time.sleep(7)
-                # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
-                self._send_text(self.password + Keys.ENTER)
+                # ActionChains(self.desktop).send_keys(self.email_password).send_keys(Keys.ENTER).perform()
+                self._send_text(self.email_password + Keys.ENTER)
                 time.sleep(5)
                 # ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
                 self._send_text(Keys.ENTER)
@@ -760,7 +1139,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 # check for password prompt
                 self.desktop.find_element_by_xpath("//*[contains(@Name, 'assword')]")
                 # ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
-                self._send_text(self.password + Keys.ENTER)
+                # self._send_text(self.password + Keys.ENTER)
+                self._send_text(self.email_password + Keys.ENTER)
                 time.sleep(10)
             except:
                 pass
@@ -1147,7 +1527,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 self.word_driver.find_element_by_name("Open").click()
             time.sleep(0.5)
             self.word_driver.find_element_by_name("Browse").click()
-            # time.sleep(0.5)
             time.sleep(3.0)
             file_elem = self.word_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
@@ -1230,7 +1609,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 self.excel_driver.find_element_by_name("File").find_element_by_name("Open").click()
             time.sleep(0.5)
             self.excel_driver.find_element_by_name("Browse").click()
-            # time.sleep(0.5)
             time.sleep(3.0)
             file_elem = self.excel_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
@@ -1305,7 +1683,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 self.ppt_driver.find_element_by_name("Open").click()
             time.sleep(0.5)
             self.ppt_driver.find_element_by_name("Browse").click()
-            # time.sleep(0.5)
             time.sleep(3.0)
             file_elem = self.ppt_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
@@ -1336,33 +1713,92 @@ class ProductivityPrep(core.app_scenario.Scenario):
             time.sleep(2)
 
 
-        self.launchOrSwitchApp(self.desktop, "Outlook")
-        # time.sleep(10)
+        pdf_path = os.path.join(self.dut_exec_path, f"powerpoint_pdf_prep_{time.time_ns()}.pdf")
+        owns_pdf = False
+        pdf_setup_failed = False
+        try:
+            logging.info("Disabling PowerPoint 'Open file after publishing'.")
+            if not os.path.isabs(pdf_path):
+                raise ValueError("PowerPoint PDF prep requires an absolute DUT path.")
+            if self._check_remote_file_exists(f'"{pdf_path}"', in_exec_path=False):
+                raise RuntimeError(f"Temporary PowerPoint PDF already exists: {pdf_path}")
+            owns_pdf = True
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "File Tab"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Export"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS Document"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS"))).click()
+            dialog = WebDriverWait(self.desktop, 15).until(
+                EC.presence_of_element_located((By.NAME, "Publish as PDF or XPS")))
+            file_elem = dialog.find_element_by_xpath(".//Edit[@Name='File name:']")
+            file_elem.clear()
+            file_elem.send_keys(pdf_path)
+            checkbox = dialog.find_element_by_name("Open file after publishing")
+            state = checkbox.get_attribute("Toggle.ToggleState")
+            logging.info("PowerPoint PDF checkbox: is_selected=%s, Toggle.ToggleState=%s",
+                         checkbox.is_selected(), state)
+            if state not in ("0", "1"):
+                raise RuntimeError("Unable to read the PowerPoint PDF checkbox state.")
+            if state == "1":
+                checkbox.click()
+            # WebDriverWait(checkbox, 10).until(
+            #     lambda control: control.get_attribute("Toggle.ToggleState") == "0")
+            # Element attributes are a lookup-time snapshot, so re-find the checkbox each poll.
+            WebDriverWait(dialog, 10).until(
+                lambda control: control.find_element_by_name("Open file after publishing")
+                .get_attribute("Toggle.ToggleState") == "0")
+            dialog.find_element_by_name("Publish").click()
+            WebDriverWait(self.desktop, 60).until(
+                lambda desktop: not desktop.find_elements_by_name("Publish as PDF or XPS"))
+            WebDriverWait(self.desktop, 30).until(
+                lambda _: self._check_remote_file_exists(f'"{pdf_path}"', in_exec_path=False))
 
-        # # Switch back to inbox.  This helps update the status, which sometimes gets stuck.
-        # logging.info("Switching to inbox.")
-        # time.sleep(2)
-        # ActionChains(self.outlook_driver).key_down(Keys.CONTROL).send_keys("y").key_up(Keys.CONTROL).perform()        
-        # time.sleep(2)
-        # ActionChains(self.outlook_driver).send_keys("inbox").perform()
-        # time.sleep(2)
-        # ActionChains(self.outlook_driver).send_keys(Keys.ENTER).perform()
-        # time.sleep(5)
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "File Tab"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Export"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS Document"))).click()
+            WebDriverWait(self.ppt_driver, 15).until(
+                EC.element_to_be_clickable((By.NAME, "Create PDF/XPS"))).click()
+            dialog = WebDriverWait(self.desktop, 15).until(
+                EC.presence_of_element_located((By.NAME, "Publish as PDF or XPS")))
+            checkbox = dialog.find_element_by_name("Open file after publishing")
+            if checkbox.get_attribute("Toggle.ToggleState") != "0":
+                raise RuntimeError("PowerPoint did not retain PDF auto-open OFF after publishing.")
+            dialog.find_element_by_name("Cancel").click()
+            logging.info("PowerPoint 'Open file after publishing' remains OFF after publishing.")
+        except Exception as e:
+            pdf_setup_failed = True
+            self.success = False
+            self._page_source(self.desktop, name="powerpoint_pdf_prep")
+            raise e
+        finally:
+            if owns_pdf:
+                try:
+                    self._call(["cmd.exe", f'/C if exist "{pdf_path}" del /q "{pdf_path}"'])
+                    if self._check_remote_file_exists(f'"{pdf_path}"', in_exec_path=False):
+                        raise RuntimeError(f"Unable to remove temporary PowerPoint PDF: {pdf_path}")
+                except Exception:
+                    self.success = False
+                    logging.exception("Unable to clean up temporary PowerPoint PDF: %s", pdf_path)
+                    if not pdf_setup_failed:
+                        raise
 
-        # try:
-        #     logging.info("Outlook - Checking for online mode")
-        #     self.outlook_driver.find_element_by_name("Connectivity to your server. Online with: Microsoft Exchange")
-        #     logging.info("All folders are up to date")
-        # except:
-        #     try:
-        #         logging.info("Outlook - Waiting for all folders to be up to date...")
-        #         #self.outlook_driver.implicitly_wait(0)
-        #         WebDriverWait(self.outlook_driver, 1200).until(EC.presence_of_element_located((By.NAME, 'Progress All folders are up to date.')))
-        #         logging.info("All folders are up to date")
-        #     except Exception as e :
-        #         self._page_source(self.outlook_driver)
-        #         raise e
-        
+        logging.info("Returning to the Outlook (new) main window.")
+        # self.outlook_new_driver.switch_to_window(self.outlook_new_driver.current_window_handle)
+        # maximize_window() acts on the foreground window, so bring Outlook (new) forward first.
+        self.launchOrSwitchApp(self.desktop, "Outlook (new)")
+        time.sleep(2)
+        self.outlook_new_driver.maximize_window()
+        WebDriverWait(self.outlook_new_driver, 15).until(
+            EC.visibility_of_element_located((
+                By.XPATH, "//Group[@AutomationId='app']/Button[@AutomationId='windowIconClose']")))
+        self._page_source(self.outlook_new_driver, name="outlook_new_return")
+
         self.success = True
 
     def tearDown(self):
@@ -1421,7 +1857,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
             if self.outlook_driver:
                 time.sleep(2)
                 self.outlook_driver.implicitly_wait(5)
-                self.launchOrSwitchApp(self.desktop, "Outlook")
+                self.launchOrSwitchApp(self.desktop, "Outlook (classic)")
                 try:
                     self.outlook_driver.find_element_by_name("Got it").click()
                 except:
@@ -1432,9 +1868,33 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     pass
                 self.outlook_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
                 time.sleep(2)
-        except:
-            logging.error("Unable to close Outlook.")
-            pass
+        except Exception:
+            self.success = False
+            logging.exception("Unable to close Outlook (classic); prep will not be marked complete.")
+
+        try:
+            if self.outlook_new_driver:
+                logging.info("Closing the Outlook (new) main window gracefully.")
+                # self.outlook_new_driver.switch_to_window(
+                #     self.outlook_new_driver.current_window_handle)
+                self.launchOrSwitchApp(self.desktop, "Outlook (new)")
+                time.sleep(2)
+                WebDriverWait(self.outlook_new_driver, 15).until(
+                    EC.element_to_be_clickable((
+                        By.XPATH,
+                        "//Group[@AutomationId='app']/Button[@AutomationId='windowIconClose']"))
+                ).click()
+                WebDriverWait(self.desktop, 30).until(
+                    lambda desktop: not desktop.find_elements_by_xpath(
+                        "//Window[@ClassName='Outlook Host'][.//Group[@AutomationId='app']]"))
+                logging.info("Outlook (new) main window closed gracefully.")
+        except Exception:
+            self.success = False
+            logging.exception("Unable to close Outlook (new) gracefully; prep will not be marked complete.")
+            try:
+                self._page_source(self.desktop, name="outlook_new_teardown")
+            except Exception:
+                logging.warning("Could not save the Outlook (new) teardown XML.")
 
         core.app_scenario.Scenario.tearDown(self)
         # self._call(["taskkill.exe", "/F /IM WinAppDriver.exe"])
@@ -1563,9 +2023,76 @@ class ProductivityPrep(core.app_scenario.Scenario):
         except:
             pass
 
+    def _pin_apps(self):
+        for app in ["Outlook (classic)", "Outlook (new)", "Word", "OneNote", "PowerPoint", "Excel"]:
+            if app == "Outlook (new)":
+                app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
+                app_cmd = f'explorer.exe "shell:AppsFolder\\{app_id}"'
+            else:
+                app_cmd = {
+                    "Outlook (classic)": "OUTLOOK",
+                    "Word": "WINWORD",
+                    "PowerPoint": "POWERPNT",
+                }.get(app, app.upper()) + ".EXE"
+                app_id = "Microsoft.Office." + app_cmd + ".15"
+
+            def find_icon():
+                if app not in ("Outlook (classic)", "Outlook (new)"):
+                    try:
+                        return self._get_app_tray(self.desktop).find_element_by_name(app)
+                    except NoSuchElementException:
+                        pass
+                for accessibility_id in ("Appid: " + app_id, app_id):
+                    try:
+                        return self.desktop.find_element_by_accessibility_id(accessibility_id)
+                    except NoSuchElementException:
+                        continue
+                return None
+
+            logging.info("Checking taskbar pin for %s.", app)
+            icon = find_icon()
+            if icon is None:
+                self._call(["cmd.exe", '/C start "" ' + app_cmd], blocking=False)
+                icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
+
+            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            icon.context_click()
+            time.sleep(3)
+            if self.desktop.find_elements_by_name("Unpin from taskbar"):
+                # ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+                self._send_text(Keys.ESCAPE)
+                logging.info("%s already pinned.", app)
+                continue
+
+            self.desktop.find_element_by_name("Pin to taskbar").click()
+            # Unpin and repin newly pinned apps to avoid blank Windows taskbar icons.
+            for command in ("Unpin from taskbar", "Pin to taskbar"):
+                time.sleep(3)
+                icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
+                # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+                icon.context_click()
+                WebDriverWait(self.desktop, 10).until(
+                    EC.element_to_be_clickable((By.NAME, command))).click()
+            time.sleep(3)
+            icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
+            # ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            icon.context_click()
+            WebDriverWait(self.desktop, 10).until(
+                EC.presence_of_element_located((By.NAME, "Unpin from taskbar")))
+            # ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+            self._send_text(Keys.ESCAPE)
+            logging.info("%s pinned to taskbar.", app)
+
     def launchOrSwitchApp(self, driver, app):
-        # app argument should be one of: Outlook, Word, Excel, PowerPoint, OneNote
+        # app argument should be one of: Outlook (classic), Outlook (new), Word, Excel, PowerPoint, OneNote
         logging.info("Launching " + app)
+        if app == "Outlook (new)":
+            app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
+            self._call(["cmd.exe", f'/C start "" explorer.exe "shell:AppsFolder\\{app_id}"'], blocking=False)
+            return
+        if app == "Outlook (classic)":
+            self._call(["cmd.exe", '/C start "" OUTLOOK.EXE'], blocking=False)
+            return
         self._get_start_button(driver).click()
         time.sleep(1.5)
 
@@ -1582,8 +2109,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 app_cmd = "WINWORD"
             elif app == "PowerPoint":
                 app_cmd = "POWERPNT"
-            elif app == "Outlook":
-                app_cmd = "OUTLOOK"
             app_cmd += ".EXE"
             # Try both known accessibility ID formats
             try:
@@ -1679,9 +2204,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 pass
 
         try:
-            # logging.debug("Killing Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            # self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            logging.debug("Killing Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
-            self._kill("Outlook.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
+            # logging.debug("Killing Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            # self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            logging.debug("Killing Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
+            self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
         except:
             pass

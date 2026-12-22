@@ -124,7 +124,7 @@
             {
                 "capture_id": "195LN5R",
                 "children": [],
-                "delay": "2",
+                "delay": "4",
                 "description": "Settings button",
                 "enabled": true,
                 "exception_on": "No match",
@@ -207,7 +207,7 @@
         "children": [],
         "delay": "1",
         "description": "Call health",
-        "enabled": true,
+        "enabled": false,
         "file_name": [
             "image_195MWYF.png"
         ],
@@ -224,7 +224,7 @@
         "children": [],
         "delay": "2",
         "description": "Call Health Opened",
-        "enabled": true,
+        "enabled": false,
         "exception_on": "Never",
         "file_name": [
             "image_195MX27.png"

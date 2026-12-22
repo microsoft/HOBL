@@ -12,6 +12,18 @@
     {
         "children": [],
         "delay": "0.0",
+        "description": "Use the New Outlook app instead of Outlook Classic",
+        "enabled": true,
+        "id": "20KRMHN",
+        "multiple": false,
+        "name": "[productivity:new_outlook]",
+        "type": "Set User Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
         "description": "",
         "enabled": true,
         "id": "W1X0Y4",

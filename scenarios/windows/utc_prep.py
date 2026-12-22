@@ -11,6 +11,9 @@ from core.parameters import Params
 class UtcPrep(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]
 
+    Params.setOverride("global", "prep_tools", "")
+    is_prep = True
+
     Params.setDefault(module, 'enable', '1')
     enable = Params.get(module, 'enable')
 
