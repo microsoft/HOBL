@@ -2,7 +2,7 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 from cmath import log
-from datetime import datetime
+from datetime import datetime, timezone
 from builtins import str
 from builtins import *
 import math
@@ -77,6 +77,10 @@ class Scenario(unittest.TestCase):
         # lock object for adb syncronization
         self.adbLock = threading.Lock()
         self.daq_start_time = 0
+        self._events_lock = threading.Lock()
+        self._pending_events = {}
+        self._events_reference_time = 0
+        self._events_clock_written = False
         self.daq_prev_time = 0
         self.daq_accumulated_time = 0
         self.scenario_start_time = time.time()
@@ -88,6 +92,12 @@ class Scenario(unittest.TestCase):
         self.enable_tool_threading = False
         self.timeout_wake = '0'
         self.trace_started = False
+        self._etl_recording_start = None
+        self._etl_recording_span = None
+        self._daq_recording_start = None
+        self._daq_recording_end = None
+        self._daq_recording_outputs = []
+        self._recording_callback_phase = None
         self.drivers = []
         self.activeHostCalls = []
         self.dut_conn_timeout = False
@@ -365,6 +375,8 @@ class Scenario(unittest.TestCase):
         # cleanup will be called after teardown or if setup fails, by the Python Unit Test framework.
         # if self.is_tool == False and self.is_prep == False and self.is_prep_tool == False:
         if self.is_tool == False and self.is_prep_tool == False:
+            # Cleanups run in reverse order, after the complete scenario teardown.
+            self.addCleanup(self._flush_recording_events)
             # This needs to be one in __init__() because tools can do testBeginEarlyCallback, which happens before setup.
             def cleanup():
                 logging.debug("Cleaning up tools")
@@ -468,6 +480,8 @@ class Scenario(unittest.TestCase):
         cls.toolCallBacks_backtrace.append(traceback_str)
 
     def setUp(self, callback_test_begin=None):
+        self._etl_recording_start = self._etl_recording_span = None
+        self._daq_recording_start = self._daq_recording_end = None
         if self.tool_failure_reason is not None:
             logging.error(self.tool_failure_reason)
             self.fail(self.tool_failure_reason)
@@ -652,6 +666,7 @@ class Scenario(unittest.TestCase):
 
             # Start ETL trace.
             try:
+                recording_start = time.time()
                 if Params.get('global', 'trace_filemode') == '1':
                     self._call(["cmd.exe", "/c wpr.exe" + wpr_command + " -filemode"])
                 else:
@@ -661,6 +676,7 @@ class Scenario(unittest.TestCase):
                 if "-984076287" in err_msg or "0xc5583001" in err_msg.lower():
                     logging.warning("WPR reported profiles already running. Retrying trace start after cancel.")
                     self._call(["cmd.exe", "/c wpr.exe -cancel > null 2>&1"], expected_exit_code="")
+                    recording_start = time.time()
                     if Params.get('global', 'trace_filemode') == '1':
                         self._call(["cmd.exe", "/c wpr.exe" + wpr_command + " -filemode"])
                     else:
@@ -668,15 +684,18 @@ class Scenario(unittest.TestCase):
                 else:
                     raise
 
+            self._etl_recording_start = recording_start
             # Mark beginning of test
             self._call(["cmd.exe", '/c wpr.exe -marker "test_begin"'])
             self.trace_started = True
 
         # Trigger global test begin callback
+        self._recording_callback_phase = 'start'
         if callback_test_begin == None:
             self._callback(Params.get('global', 'callback_test_begin'))
         else:
             self._callback(callback_test_begin)
+        self._recording_callback_phase = None
 
     def runScenario(self):
         self.scenario_start_time = time.time()
@@ -688,6 +707,9 @@ class Scenario(unittest.TestCase):
             self.daq_accumulated_time = 0
             self.daq_start_time = time.time()
             self.daq_prev_time = self.daq_start_time
+            with self._events_lock:
+                if self._events_reference_time == 0:
+                    self._events_reference_time = self.daq_start_time
             self._record_phase_time('DAQ: DAQStartTime', self.daq_start_time, 0)
         self.runWithThreads()
 
@@ -1222,10 +1244,12 @@ class Scenario(unittest.TestCase):
 
         logging.info("triggering endtest callback")
         # Trigger endTest callback
+        self._recording_callback_phase = 'end'
         if callback_test_end == None:
             self._callback(Params.get('global', 'callback_test_end'))
         else:
             self._callback(callback_test_end)
+        self._recording_callback_phase = None
 
         # if self.training_mode != '1' and (self.testname[:-4] == "abl" or self.testname[:-4] == "abl_active"):
         # if self.is_prep == False and callback_test_end != "" and self.training_mode != '1' and self.collection_enabled != '0':
@@ -1242,6 +1266,7 @@ class Scenario(unittest.TestCase):
         if self.trace_providers != "" and self.training_mode != '1' and self.collection_enabled != '0':
             if self.trace_started:
                 if self.dut_conn_timeout:
+                    self._etl_recording_span = None
                     #logging.info("Ending trace and cancelling etl tracing")
                     self._call(
                         ["cmd.exe", "/c wpr.exe -cancel > null 2>&1"], expected_exit_code="")
@@ -1253,10 +1278,13 @@ class Scenario(unittest.TestCase):
                         self.dut_data_path, self.testname + ".etl")
 
                     logging.info("Ending trace and saving at: " + outfile)
+                    recording_end = time.time()
                     if Params.get('global', 'trace_filemode') == '1':
                         self._call(["cmd.exe", f"/c wpr.exe -stop {outfile} -compress"])
                     else:
                         self._call(["cmd.exe", f"/c wpr.exe -stop {outfile} -compress"])
+                    if self._etl_recording_start is not None:
+                        self._etl_recording_span = (self._etl_recording_start, recording_end)
                 self.trace_started = False
 
         # Stop config info
@@ -1299,7 +1327,9 @@ class Scenario(unittest.TestCase):
         self.toolCallBacks("dataReadyCallback", fail_pass=True)
 
         # Framework Data Ready Callback
+        self._recording_callback_phase = 'data_ready'
         self._callback(Params.get('global', 'callback_data_ready'))
+        self._recording_callback_phase = None
 
         if(self.rundown_mode == "1" and int(self.stop_soc) == 0):
             self.check_battery_level()
@@ -1330,13 +1360,73 @@ class Scenario(unittest.TestCase):
 
     def _callback(self, cb):
         if self.is_prep == False and cb != "" and self.training_mode != '1' and self.collection_enabled != '0':
+            recording = self._begin_recording_callback(cb)
             output = self._host_call(cb + " " + os.path.abspath(self.result_dir))
             if "CALLBACK_TIMEOUT" in output:
                 logging.error("CALLBACK_TIMEOUT for " + cb)
                 fail_callback = Params.get("global", "callback_test_fail")
                 if fail_callback != "":
                     output2 = self._host_call(fail_callback + " " + os.path.abspath(self.result_dir))
-                self.fail()           
+                self.fail()
+            self._end_recording_callback(recording)
+
+    def _begin_recording_callback(self, cb):
+        phase = getattr(self, '_recording_callback_phase', None)
+        self._recording_callback_phase = None
+        if phase is None:
+            phases = [phase for phase, parameter in (
+                ('start', 'callback_test_begin'), ('end', 'callback_test_end'),
+                ('data_ready', 'callback_data_ready')) if cb == Params.get('global', parameter)]
+            if len(phases) != 1:
+                if phases:
+                    logging.warning("Ambiguous acquisition callback; recording timing omitted")
+                return None
+            phase = phases[0]
+        if phase == 'start':
+            self._daq_recording_start = self._daq_recording_end = None
+        elif phase == 'data_ready':
+            for filename in self._daq_recording_outputs:
+                self._replace_recording_events(
+                    'video' if filename.lower().endswith('.mp4') else 'trace', filename)
+            self._daq_recording_outputs = []
+            metadata_path = os.path.join(self.result_dir, 'daq_recordings.json')
+            if os.path.exists(metadata_path):
+                os.remove(metadata_path)
+        return phase, time.time()
+
+    def _end_recording_callback(self, recording):
+        if recording is None:
+            return
+        phase, trigger_time = recording
+        if phase == 'start':
+            self._daq_recording_start = trigger_time
+        elif phase == 'end':
+            if self._daq_recording_end is None:
+                self._daq_recording_end = trigger_time
+        else:
+            self._register_daq_recordings()
+
+    def _register_daq_recordings(self):
+        metadata_path = os.path.join(self.result_dir, 'daq_recordings.json')
+        span = None
+        if self._daq_recording_start is not None and self._daq_recording_end is not None:
+            span = (self._daq_recording_start, self._daq_recording_end)
+        if span is not None and not os.path.exists(metadata_path):
+            logging.warning("DAQ callback supplied no output inventory at %s; no files associated", metadata_path)
+        if os.path.exists(metadata_path):
+            try:
+                with open(metadata_path, encoding='utf-8-sig') as stream:
+                    inventory = json.load(stream)
+            except json.JSONDecodeError:
+                logging.warning("Invalid DAQ output inventory; recording timing omitted: %s", metadata_path)
+                return
+            if (not isinstance(inventory, dict) or inventory.get('version') != 1
+                    or not isinstance(inventory.get('outputs'), list)
+                    or not all(isinstance(filename, str) for filename in inventory['outputs'])):
+                logging.warning("Invalid DAQ output inventory; recording timing omitted: %s", metadata_path)
+                return
+            self._register_recording_outputs(inventory.get('outputs'), span)
+            self._daq_recording_outputs = inventory['outputs']
 
     # Start Win App Driver on the DUT
     def _startWinAppDriver(self, winAppDriverPath=None):
@@ -2636,7 +2726,9 @@ class Scenario(unittest.TestCase):
         # Click the point
         x = (point[0] + x_adj) * self.dut_coord_scaler
         y = (point[1] + y_adj) * self.dut_coord_scaler
-        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), delay, primary, self.current_screen, self.cursor_movement_enable, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate)
+        recording_start = self._begin_input_capture(traceId)
+        response = rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), delay, primary, self.current_screen, self.cursor_movement_enable, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate)
+        self._end_input_capture(traceId, recording_start, response)
         # time.sleep(sleep/1000) # Sleep is handled by the plugin
         # return the point for use or recording
         return point
@@ -2684,7 +2776,33 @@ class Scenario(unittest.TestCase):
     def _send_text(self, text, typing_delay=None, traceId=None, traceX=None, traceY=None, traceW=None, traceH=None, traceMs=None, traceFramerate=None):
         # Get the typing delay from the class if it is not provided
         typing_delay = self.typing_delay if typing_delay is None else typing_delay
-        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", text, typing_delay, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate)
+        recording_start = self._begin_input_capture(traceId)
+        response = rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", text, typing_delay, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate)
+        self._end_input_capture(traceId, recording_start, response)
+
+    def _begin_input_capture(self, trace_id):
+        if not trace_id:
+            return None
+        if not hasattr(self, '_input_capture_spans'):
+            self._input_capture_spans = {}
+        self._input_capture_spans.pop(trace_id, None)
+        filename = os.path.join("perf_screenshots", trace_id, "capture.mp4")
+        self._replace_recording_events('video', filename)
+        return time.time()
+
+    def _end_input_capture(self, trace_id, start, response):
+        if not trace_id:
+            return
+        end = time.time()
+        try:
+            result = json.loads(response)
+        except (TypeError, json.JSONDecodeError):
+            logging.warning("InputInject returned no usable capture response; recording timing omitted")
+            return
+        if not isinstance(result, dict) or 'error' in result or 'result' not in result:
+            logging.warning("InputInject capture action failed; recording timing omitted: %s", result)
+            return
+        self._input_capture_spans[trace_id] = (start, end)
 
     def _send_window_move(self, typing_delay, screen):
         typing_delay = self.typing_delay if typing_delay is None else typing_delay
@@ -2697,7 +2815,9 @@ class Scenario(unittest.TestCase):
         w_screen, h_screen = self._get_screen_size(self.current_screen)
         x = w_screen * x_frac * self.dut_coord_scaler
         y = h_screen * y_frac * self.dut_coord_scaler
-        rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Scroll", int(x), int(y), 720, direction, self.current_screen, self.cursor_movement_enable, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate)
+        recording_start = self._begin_input_capture(traceId)
+        response = rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Scroll", int(x), int(y), 720, direction, self.current_screen, self.cursor_movement_enable, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate)
+        self._end_input_capture(traceId, recording_start, response)
 
     # Check for a template match in a screenshot. Returns True if the template is found, False if it is not
     def _check_by_template(self, template, capture_id=None, threshold=None, method=default_template_method, scale=default_scale, edge_detect_thresholds=[]):
@@ -3419,7 +3539,9 @@ class Scenario(unittest.TestCase):
             x = int(float(x_frac) * screen_width * self.dut_coord_scaler)
             y = int(float(y_frac) * screen_height * self.dut_coord_scaler)
             # Click the point
-            rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), 100, primary, self.current_screen, self.cursor_movement_enable, action["traceId"], action["traceX"], action["traceY"], action["traceW"], action["traceH"], action["traceMs"], action["traceFramerate"])
+            recording_start = self._begin_input_capture(action["traceId"])
+            response = rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Tap", int(x), int(y), 100, primary, self.current_screen, self.cursor_movement_enable, action["traceId"], action["traceX"], action["traceY"], action["traceW"], action["traceH"], action["traceMs"], action["traceFramerate"])
+            self._end_input_capture(action["traceId"], recording_start, response)
 
         # Find the template in the screenshot and move the mouse to it on the DUT
         elif action["type"] == "Move":
@@ -3892,6 +4014,153 @@ class Scenario(unittest.TestCase):
         with open (eventsFilePath,'a', newline='') as eventsFile:
             csv_writter = csv.writer(eventsFile)
             csv_writter.writerow([tag, "{:.3f}".format(t_offset)])
+
+    def _flush_recording_events(self):
+        # Append timing once, after the legacy workload writers have finished.
+        with self._events_lock:
+            if self._events_clock_written:
+                return
+            if self._events_reference_time == 0:
+                if self._pending_events:
+                    logging.warning("No scenario DAQ reference; recording timing omitted")
+                return
+            reference_time = self._events_reference_time
+            eventsFilePath = os.path.join(self.result_dir, 'scenario_events.csv')
+            with open(eventsFilePath, 'a+', newline='') as stream:
+                stream.seek(0)
+                reader = csv.DictReader(stream)
+                fields = reader.fieldnames
+                if fields is not None and not {'Event', 'Time'}.issubset(fields):
+                    logging.warning("Invalid scenario_events.csv header; recording timing omitted")
+                    return
+                # Do not mix runs or duplicate an anchor in an existing result file.
+                if any((row.get('Event') or '').startswith(('clock:', 'recording:')) for row in reader):
+                    logging.warning("scenario_events.csv already contains timing metadata; leaving it unchanged")
+                    self._events_clock_written = True
+                    return
+                stream.seek(0, os.SEEK_END)
+                if fields is not None:
+                    with open(eventsFilePath, 'rb') as existing:
+                        existing.seek(-1, os.SEEK_END)
+                        if existing.read(1) not in (b'\r', b'\n'):
+                            stream.write('\n')
+                writer = csv.DictWriter(stream, fieldnames=fields or ['Event', 'Time'])
+                if fields is None:
+                    writer.writeheader()
+                clock = {
+                    'version': 1,
+                    'unix_seconds': reference_time,
+                    'utc_offset_seconds': int(datetime.fromtimestamp(reference_time, timezone.utc).astimezone().utcoffset().total_seconds())
+                }
+                writer.writerow({'Event': 'clock:' + json.dumps(clock, separators=(',', ':')), 'Time': '0.000'})
+                for recording in self._pending_events.values():
+                    stamp = self._recording_output_stamp(recording['file'])
+                    if stamp is None or stamp[2] == 0 or (
+                            recording.get('previous') is not None and stamp == recording['previous']):
+                        logging.warning("Recording output missing, empty or unchanged; timing omitted: %s", recording['file'])
+                        continue
+                    if 'start' not in recording:
+                        logging.warning("Recording has no acquisition start; timing omitted: %s", recording['file'])
+                        continue
+                    for event in ('start', 'end'):
+                        if event not in recording:
+                            continue
+                        marker = {
+                            'kind': recording['kind'], 'event': event, 'file': recording['file'],
+                            'clock_mapping': 'host_trigger', 'timing_basis': 'acquisition_trigger',
+                            'approximate': True
+                        }
+                        writer.writerow({
+                            'Event': 'recording:' + json.dumps(marker, separators=(',', ':'), allow_nan=False),
+                            'Time': "{:.3f}".format(recording[event] - reference_time)
+                        })
+            self._pending_events.clear()
+            self._events_clock_written = True
+
+    def _write_recording_event(self, kind, event, filename, timestamp):
+        filename = self._recording_path(filename)
+        if filename is None:
+            return
+        with self._events_lock:
+            key = kind, os.path.normcase(filename)
+            if event == 'start':
+                self._pending_events.pop(key, None)
+            recording = self._pending_events.setdefault(
+                key, {'kind': kind, 'file': filename})
+            if event == 'start':
+                recording['previous'] = self._recording_output_stamp(filename)
+            recording[event] = timestamp
+
+    def _recording_path(self, filename):
+        filename = filename.replace('\\', '/')
+        root = os.path.realpath(self.result_dir)
+        destination = os.path.realpath(os.path.join(root, filename.replace('/', os.sep)))
+        if (os.path.splitdrive(filename)[0] or os.path.isabs(filename)
+                or os.path.splitdrive(destination)[0] != os.path.splitdrive(root)[0]
+                or os.path.commonpath((root, destination)) != root):
+            logging.warning("Recording output path escapes Results; timing omitted: %s", filename)
+            return None
+        return os.path.relpath(destination, root).replace('\\', '/')
+
+    def _replace_recording_events(self, kind, filename, span=None):
+        filename = self._recording_path(filename)
+        if filename is None:
+            return
+        key = kind, os.path.normcase(filename)
+        with self._events_lock:
+            self._pending_events.pop(key, None)
+            if span is not None:
+                start, end = span
+                self._pending_events[key] = {'kind': kind, 'file': filename, 'start': start, 'end': end}
+
+    def _recording_output_stamp(self, filename):
+        path = os.path.join(self.result_dir, filename)
+        if not os.path.isfile(path):
+            return None
+        info = os.stat(path)
+        return info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+    def _prepare_recording_outputs(self, output_files):
+        previous = {}
+        for filename in output_files:
+            filename = self._recording_path(filename)
+            if filename is None:
+                continue
+            self._replace_recording_events(
+                'video' if filename.lower().endswith('.mp4') else 'trace', filename)
+            previous[filename] = self._recording_output_stamp(filename)
+        return previous
+
+    def _register_recording_outputs(self, output_files, span, previous=None):
+        if span is not None:
+            if (len(span) != 2 or any(type(value) not in (int, float)
+                    or not math.isfinite(value) for value in span) or span[0] > span[1]):
+                logging.warning("Invalid acquisition trigger span; recording timing omitted")
+                span = None
+        if not isinstance(output_files, list) or not all(isinstance(value, str) for value in output_files):
+            logging.warning("Invalid recording output inventory; timing omitted")
+            return
+        seen = set()
+        for filename in output_files:
+            filename = self._recording_path(filename)
+            if filename is None:
+                continue
+            suffix = os.path.splitext(filename)[1].lower()
+            if suffix not in ('.daq', '.trace', '.mp4'):
+                logging.warning("Unsupported recording output; timing omitted: %s", filename)
+                continue
+            if os.path.normcase(filename) in seen:
+                continue
+            seen.add(os.path.normcase(filename))
+            kind = 'video' if suffix == '.mp4' else 'trace'
+            stamp = self._recording_output_stamp(filename)
+            saved = stamp is not None and stamp[2] > 0
+            if saved and previous is not None and stamp == previous.get(filename):
+                logging.warning("Recording output was not refreshed; timing omitted: %s", filename)
+                saved = False
+            self._replace_recording_events(kind, filename, span if saved else None)
+            if saved and span is None:
+                logging.warning("Recording has no acquisition triggers: %s", filename)
 
     def _status_window(self, message):
         message = "[color=lime]" + message + "[/color]"
