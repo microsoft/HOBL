@@ -11,6 +11,7 @@ import re
 import core.app_scenario
 from core.parameters import Params
 from datetime import datetime
+from utilities.open_source import workload_drive
 
 class FastApi(core.app_scenario.Scenario):
 
@@ -23,30 +24,6 @@ class FastApi(core.app_scenario.Scenario):
     Params.setDefault(module, 'loops', '5')
     Params.setDefault(module, 'workers', '0')
     Params.setDefault(module, 'workload_drive', '', desc="Optional DUT drive letter (e.g. E:) or 'devdrive'.")
-
-
-    def _resolve_workload_drive(self):
-        drive = Params.get(self.module, 'workload_drive').strip()
-        if not drive:
-            return ""
-        if drive.lower() == 'devdrive':
-            output = self._call(
-                ["pwsh", f'-NoProfile -NonInteractive -File "{self.target}\\fast_api_workload.ps1" -DiscoverDevDrive']
-            ).strip()
-            lines = [line.strip() for line in output.splitlines() if line.strip()]
-            found = [line.removeprefix('DEVDRIVE:').strip() for line in lines if line.startswith('DEVDRIVE:')]
-            if len(found) != 1 or not re.fullmatch(r'[A-Z]:', found[0]):
-                details = '; '.join(lines) if lines else 'no lettered volumes found'
-                raise RuntimeError(
-                    f"{self.module}:workload_drive=devdrive requires one trusted Dev Drive on the DUT; "
-                    f"found {', '.join(found) or 'none'} ({details})."
-                )
-            logging.info("FastAPI selected Windows Dev Drive %s", found[0])
-            return found[0]
-        match = re.fullmatch(r'([A-Za-z])(?::[\\/]?)?', drive)
-        if match:
-            return match.group(1).upper() + ':'
-        raise ValueError(f"{self.module}:workload_drive must be 'devdrive' or a drive letter such as 'E:'.")
 
 
     def setUp(self):
@@ -66,10 +43,10 @@ class FastApi(core.app_scenario.Scenario):
             src_path = os.path.join(source, name)
             if name != ".venv" and os.path.isfile(src_path):
                 self._upload(src_path, self.target, check_modified=False)
+        self._upload(workload_drive.HELPER_PS1, self.target, check_modified=False)
 
-        drive = self._resolve_workload_drive()
+        drive, require_devdrive = workload_drive.resolve_workload_drive(self)
         self.drive_arg = f" -WorkloadDrive {drive}" if drive else ""
-        require_devdrive = Params.get(self.module, 'workload_drive').strip().lower() == 'devdrive'
         self.run_drive_arg = f"{self.drive_arg} -RequireDevDrive" if require_devdrive else self.drive_arg
         prep_suffix = f"{self.prep_version}_drive_{drive[0]}" if drive else self.prep_version
         self.prep_marker = self.module + prep_suffix
@@ -77,11 +54,15 @@ class FastApi(core.app_scenario.Scenario):
 
         needs_prep = bool(self.checkPrepStatus([self.prep_marker]))
         if drive and not needs_prep and self.prep_status_enable:
-            check_out = self._call(
-                ["pwsh", f'-NoProfile -NonInteractive -File "{self.target}\\fast_api_workload.ps1"{self.drive_arg} -CheckPrepared']
-            ).strip()
-            if not any(line.strip() == "PREPARED: READY" for line in check_out.splitlines()):
-                logging.info("FastAPI workload drive %s requires re-prep (%s).", drive, check_out or "unknown state")
+            required_paths = [
+                "fastapi\\.git",
+                "fastapi\\pyproject.toml",
+                "fastapi\\tests",
+                "fastapi\\scripts\\tests",
+                ".venv\\Scripts\\python.exe",
+                ".venv\\Scripts\\uv.exe",
+            ]
+            if not workload_drive.check_workload_prepared(self, drive, required_paths=required_paths):
                 needs_prep = True
 
         if needs_prep:

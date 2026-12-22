@@ -303,16 +303,39 @@ if (-not $WorkloadDrive) {
     $env:PATH = (@($machinePath, $userPath) | Where-Object { $_ }) -join ';'
 }
 
-$workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive -RequireDevDrive:$RequireDevDrive -MinFreeBytes 512MB
-if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
+. "$PSScriptRoot\workload_drive.ps1"
+try {
+    $workload = Resolve-WorkloadDrive -WorkloadDrive $WorkloadDrive -Scenario fast_api -MinFreeBytes 512MB -RequireDevDrive:$RequireDevDrive
+    $workload.LogLines | log
+    Set-WorkloadTemp -Workload $workload
+} catch {
+    $_.Exception.Message | log
+    Exit 1
+}
+$repoDir = Join-Path $(if ($workload.IsExplicit) { $workload.Root } else { "$scriptDrive\" }) "fastapi"
+$venvDir = if ($workload.IsExplicit) { Join-Path $workload.Root ".venv" } else { "$scriptDrive\hobl_bin\fast_api_resources\.venv" }
+$uvCacheDir = if ($workload.IsExplicit) { Join-Path $workload.Root "uv-cache" } else { "" }
+if ($workload.IsExplicit) {
+    try {
+        New-Item -ItemType Directory -Path $uvCacheDir -Force -ErrorAction Stop | Out-Null
+    } catch {
+        " ERROR - Failed to create uv cache directory '$uvCacheDir': $($_.Exception.Message)" | log
+        Exit 1
+    }
+    [Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'Process')
+    [Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'Process')
+}
+$uvCacheLog = if ($uvCacheDir) { $uvCacheDir } elseif ($env:UV_CACHE_DIR) { $env:UV_CACHE_DIR } else { '<default>' }
+"FastAPI workload paths: checkout=$repoDir; venv=$venvDir; uv_cache=$uvCacheLog; temp=$env:TEMP" | log
+
 $effectiveMarker = if ($PrepMarker) { $PrepMarker } elseif ($WorkloadDrive) { "fast_api11_drive_$($workload.Drive[0])" } else { "fast_api11" }
 $reprepHint = "delete $scriptDrive\hobl_bin\prep_status\$effectiveMarker on the DUT and re-run."
-if (-not (Test-Path -LiteralPath $workload.Checkout -PathType Container)) {
-    " ERROR - FastAPI checkout missing at $($workload.Checkout)." | log
+if (-not (Test-Path -LiteralPath $repoDir -PathType Container)) {
+    " ERROR - FastAPI checkout missing at $repoDir." | log
     " ERROR - Re-prep required: $reprepHint" | log
     Exit 1
 }
-Set-Location $workload.Checkout
+Set-Location $repoDir
 
 # --- Validate per-scenario venv and required packages ---
 # Prep stages all Python packages into a private venv under this scenario's
@@ -320,7 +343,7 @@ Set-Location $workload.Checkout
 # bypass any pyenv/PATH instability caused by other scenarios. If the venv
 # is missing or an expected package is not importable, we fail fast with a
 # clear diagnostic instead of cryptic errors mid-build.
-$venvPython = Join-Path $workload.Venv "Scripts\python.exe"
+$venvPython = Join-Path $venvDir "Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
     " ERROR - fast_api venv missing at $venvPython" | log
     " ERROR - Prep state is corrupt. Re-prep required:" | log
@@ -361,7 +384,7 @@ Write-RunPhaseMarker "phase.run_build.start"
 # so file redirection is the only way to capture build/test output.
 $buildLog = "$LOG_DIR\fast_api_build.log"
 "Build output: $buildLog" | log
-$uvCacheArgs = if ($workload.Cache) { @('--cache-dir', $workload.Cache) } else { @() }
+$uvCacheArgs = if ($uvCacheDir) { @('--cache-dir', $uvCacheDir) } else { @() }
 $buildTime = (Measure-Command {
     & $venvUv build @uvCacheArgs --python $venvPython --no-python-downloads --no-config --default-index $env:PIP_INDEX_URL --system-certs *> $buildLog
 }).TotalSeconds

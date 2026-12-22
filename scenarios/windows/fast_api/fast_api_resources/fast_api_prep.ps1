@@ -437,9 +437,19 @@ set
 }
 
 Set-Content -Path $logFile -encoding utf8 "-- FastAPI prep started ($logSuffix version)"
-$layoutScript = Join-Path $PSScriptRoot 'fast_api_workload.ps1'
-$workload = & $layoutScript -WorkloadDrive $WorkloadDrive -ValidateOnly
-if (-not $workload) { throw " ERROR - Could not validate FastAPI workload paths." }
+. "$PSScriptRoot\workload_drive.ps1"
+try {
+    $workload = Resolve-WorkloadDrive -WorkloadDrive $WorkloadDrive -Scenario fast_api -MinFreeBytes 2GB
+    $workload.LogLines | log
+    Test-WorkloadWritable -Workload $workload
+} catch {
+    $_.Exception.Message | log
+    Exit 1
+}
+$cloneParent = if ($workload.IsExplicit) { $workload.Root } else { "$scriptDrive\" }
+$repoDir = Join-Path $cloneParent "fastapi"
+$venvDir = if ($workload.IsExplicit) { Join-Path $workload.Root ".venv" } else { "$scriptDrive\hobl_bin\fast_api_resources\.venv" }
+$uvCacheDir = if ($workload.IsExplicit) { Join-Path $workload.Root "uv-cache" } else { "" }
 
 "Detected architecture: $arch (Processor: $processorArch)" | log
 "Using Visual Studio $vsProduct for $logSuffix" | log
@@ -463,26 +473,30 @@ checkWinget($lastexitcode)
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 "-- Cloning git repo" | log
-if ($workload.Receipt -and (Test-Path -LiteralPath $workload.Receipt)) {
-    try {
-        Remove-Item -LiteralPath $workload.Receipt -Force -ErrorAction Stop
-    } catch {
-        " ERROR - Failed to remove existing workload prep receipt '$($workload.Receipt)': $($_.Exception.Message)" | log
-        Exit 1
+try {
+    Clear-WorkloadReceipt -Workload $workload
+    if ($workload.IsExplicit -and -not (Test-Path -LiteralPath $workload.Root)) {
+        New-Item -ItemType Directory -Path $workload.Root -Force -ErrorAction Stop | Out-Null
     }
+} catch {
+    $msg = $_.Exception.Message
+    if ($msg -notmatch '^\s*ERROR\s*-\s*') { $msg = " ERROR - $msg" }
+    $msg | log
+    Exit 1
 }
-git clone https://github.com/fastapi/fastapi.git $workload.Checkout
-checkGitClone $lastexitcode $workload.Checkout
+checkSetLocation $cloneParent
+git clone https://github.com/fastapi/fastapi.git
+checkGitClone $lastexitcode $repoDir
 
 "-- Checkout" | log
-checkSetLocation $workload.Checkout
+checkSetLocation $repoDir
 $targetVersion = "0.162.5"
 
 # Ensure tags are available for checkout when repo already exists
 git fetch --tags --force 2>$null | Out-Null
 
 if (-not (Test-Path ".git")) {
-    " ERROR - $($workload.Checkout) is not a git repository" | log
+    " ERROR - $repoDir is not a git repository" | log
     Exit 1
 }
 
@@ -865,17 +879,31 @@ if ($whichPython) {
 pyenv versions | log
 
 # Machine-level installation is complete. Only FastAPI operations use the workload temp/cache.
-$workload = & $layoutScript -WorkloadDrive $WorkloadDrive
-if (-not $workload) { throw " ERROR - Could not initialize FastAPI workload paths." }
+try {
+    Set-WorkloadTemp -Workload $workload
+    if ($uvCacheDir) {
+        New-Item -ItemType Directory -Path $uvCacheDir -Force -ErrorAction Stop | Out-Null
+    }
+} catch {
+    $msg = $_.Exception.Message
+    if ($msg -notmatch '^\s*ERROR\s*-\s*') { $msg = " ERROR - $msg" }
+    $msg | log
+    Exit 1
+}
+if ($workload.IsExplicit) {
+    [Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'Process')
+    [Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'Process')
+}
+$uvCacheLog = if ($uvCacheDir) { $uvCacheDir } elseif ($env:UV_CACHE_DIR) { $env:UV_CACHE_DIR } else { '<default>' }
+"FastAPI workload paths: checkout=$repoDir; venv=$venvDir; uv_cache=$uvCacheLog; temp=$env:TEMP" | log
 
 "-- Installing dependencies" | log
-checkSetLocation $workload.Checkout
+checkSetLocation $repoDir
 
 # --- Create per-scenario venv ---
 # Packages live in this scenario's private venv directory, NOT in the shared pyenv
 # site-packages. This isolates fast_api's packages from any future `pyenv install`
 # (force or otherwise) from other scenarios, and from `pyenv global` switches.
-$venvDir = $workload.Venv
 $pyenvPythonRaw = (pyenv which python 2>$null)
 if (-not $pyenvPythonRaw) {
     " ERROR - pyenv which python returned no path; pyenv install may have failed" | log
@@ -927,7 +955,7 @@ if (-not (Test-Path -LiteralPath $uvExe) -or -not (Test-Path -LiteralPath "uv.lo
     Exit 1
 }
 $dependencyFile = Join-Path $PSScriptRoot "fast_api_dependencies.txt"
-$uvCacheArgs = if ($workload.Cache) { @('--cache-dir', $workload.Cache) } else { @() }
+$uvCacheArgs = if ($uvCacheDir) { @('--cache-dir', $uvCacheDir) } else { @() }
 "Exporting test dependencies from the release's unchanged uv.lock..." | log
 & $uvExe export @uvCacheArgs --frozen --offline --no-python-downloads --python $venvPython --no-dev --group tests --extra all --no-emit-project --format requirements.txt --output-file $dependencyFile --quiet
 check($lastexitcode)
@@ -936,15 +964,12 @@ check($lastexitcode)
 & $venvPip install --index-url $pypiIndexUrl --no-deps --editable .
 check($lastexitcode)
 
-if ($workload.Receipt) {
-    try {
-        $receipt = "checkout=$($workload.Checkout)`nvenv=$($workload.Venv)`nvolume=$($workload.VolumeId)"
-        Set-Content -LiteralPath $workload.Receipt -Value $receipt -Encoding UTF8 -ErrorAction Stop
-        "Wrote workload prep receipt: $($workload.Receipt)" | log
-    } catch {
-        " ERROR - Failed to write workload prep receipt '$($workload.Receipt)': $($_.Exception.Message)" | log
-        Exit 1
-    }
+try {
+    Write-WorkloadReceipt -Workload $workload
+    if ($workload.IsExplicit) { "Wrote workload prep receipt: $($workload.Receipt)" | log }
+} catch {
+    $_.Exception.Message | log
+    Exit 1
 }
 
 "-- FastAPI prep completed ($logSuffix version)" | log
