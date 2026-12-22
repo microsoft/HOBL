@@ -4,6 +4,7 @@
 import logging
 import os
 import re
+import subprocess
 from core.parameters import Params
 
 
@@ -17,9 +18,20 @@ def _remote_helper_path(scenario):
     return f"{scenario.target}\\workload_drive.ps1"
 
 
-def _validate_cli_value(name, value):
-    if any(ch in value for ch in ('"', "\r", "\n")):
-        raise ValueError(f"{name} contains unsupported characters.")
+def _join_relative_paths(name, paths):
+    if isinstance(paths, str):
+        paths = (paths,)
+    cleaned = []
+    for raw in paths:
+        if not raw:
+            continue
+        item = raw.strip().rstrip("\\/")
+        if not item:
+            continue
+        if any(ch in item for ch in (";", '"', "\r", "\n")):
+            raise ValueError(f"{name} entry '{item}' contains unsupported characters.")
+        cleaned.append(item)
+    return ";".join(cleaned)
 
 
 def resolve_workload_drive(scenario):
@@ -30,9 +42,10 @@ def resolve_workload_drive(scenario):
 
     if raw.lower() == "devdrive":
         helper = _remote_helper_path(scenario)
-        output = scenario._call(
-            ["pwsh", f'-NoProfile -NonInteractive -File "{helper}" -Action Discover']
-        ).strip()
+        args = subprocess.list2cmdline(
+            ["-NoProfile", "-NonInteractive", "-File", helper, "-Action", "Discover"]
+        )
+        output = scenario._call(["pwsh", args]).strip()
         lines = [line.strip() for line in output.splitlines() if line.strip()]
         found = [
             line.removeprefix("DEVDRIVE:").strip()
@@ -57,8 +70,8 @@ def resolve_workload_drive(scenario):
     )
 
 
-def check_workload_prepared(scenario, drive, required_paths=(), version=""):
-    """Verify the target workload drive receipt and required relative paths on the DUT."""
+def check_workload_prepared(scenario, drive, required_files=(), required_dirs=(), version=""):
+    """Verify the target workload drive receipt and required relative files/dirs on the DUT."""
     match = _DRIVE_RE.fullmatch(drive.strip())
     if not match:
         raise ValueError(f"Expected a drive letter such as 'E:', got '{drive}'.")
@@ -67,24 +80,32 @@ def check_workload_prepared(scenario, drive, required_paths=(), version=""):
     if not _SCENARIO_RE.fullmatch(scenario.module):
         raise ValueError(f"Unsupported scenario name '{scenario.module}'.")
 
-    if isinstance(required_paths, str):
-        required_paths = (required_paths,)
-    cleaned_paths = [p.strip() for p in required_paths if p and p.strip()]
-    joined_paths = ";".join(cleaned_paths)
-    _validate_cli_value("required_paths", joined_paths)
-    _validate_cli_value("version", version)
+    joined_files = _join_relative_paths("required_files", required_files)
+    joined_dirs = _join_relative_paths("required_dirs", required_dirs)
+    if any(ch in version for ch in ('"', "\r", "\n")):
+        raise ValueError("version contains unsupported characters.")
 
     helper = _remote_helper_path(scenario)
-    args = (
-        f'-NoProfile -NonInteractive -File "{helper}" '
-        f'-Action CheckPrepared -WorkloadDrive {target_drive} -Scenario {scenario.module}'
-    )
-    if joined_paths:
-        args += f' -RequiredPaths "{joined_paths}"'
+    argv = [
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        helper,
+        "-Action",
+        "CheckPrepared",
+        "-WorkloadDrive",
+        target_drive,
+        "-Scenario",
+        scenario.module,
+    ]
+    if joined_files:
+        argv.extend(["-RequiredFiles", joined_files])
+    if joined_dirs:
+        argv.extend(["-RequiredDirs", joined_dirs])
     if version:
-        args += f' -Version "{version}"'
+        argv.extend(["-Version", version])
 
-    output = scenario._call(["pwsh", args]).strip()
+    output = scenario._call(["pwsh", subprocess.list2cmdline(argv)]).strip()
     if any(line.strip() == "PREPARED: READY" for line in output.splitlines()):
         return True
 

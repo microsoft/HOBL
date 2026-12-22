@@ -242,7 +242,8 @@ function Test-WorkloadPrepared {
     param(
         [Parameter(Mandatory)][string]$WorkloadDrive,
         [Parameter(Mandatory)][string]$Scenario,
-        [string]$RequiredPaths = '',
+        [string]$RequiredFiles = '',
+        [string]$RequiredDirs = '',
         [string]$Version = ''
     )
 
@@ -284,14 +285,26 @@ function Test-WorkloadPrepared {
         }
     }
 
-    foreach ($rawRel in ($RequiredPaths -split ';')) {
+    foreach ($rawRel in ($RequiredDirs -split ';')) {
         $rel = $rawRel.Trim()
         if (-not $rel) { continue }
         if ([IO.Path]::IsPathRooted($rel) -or ($rel -split '[\\/]') -contains '..') {
-            throw " ERROR - Required path '$rel' must be relative to workload root."
+            throw " ERROR - Required directory '$rel' must be relative to workload root."
         }
         $fullPath = Join-Path $root $rel
-        if (-not (Test-Path -LiteralPath $fullPath)) {
+        if (-not (Test-Path -LiteralPath $fullPath -PathType Container)) {
+            $missing += $rel
+        }
+    }
+
+    foreach ($rawRel in ($RequiredFiles -split ';')) {
+        $rel = $rawRel.Trim()
+        if (-not $rel) { continue }
+        if ([IO.Path]::IsPathRooted($rel) -or ($rel -split '[\\/]') -contains '..') {
+            throw " ERROR - Required file '$rel' must be relative to workload root."
+        }
+        $fullPath = Join-Path $root $rel
+        if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
             $missing += $rel
             continue
         }
@@ -318,7 +331,8 @@ function Invoke-WorkloadDriveCli {
         [Parameter(Mandatory)][ValidateSet('Discover', 'CheckPrepared')][string]$Action,
         [string]$WorkloadDrive = '',
         [string]$Scenario = '',
-        [string]$RequiredPaths = '',
+        [string]$RequiredFiles = '',
+        [string]$RequiredDirs = '',
         [string]$Version = ''
     )
 
@@ -330,7 +344,7 @@ function Invoke-WorkloadDriveCli {
             if ([string]::IsNullOrWhiteSpace($WorkloadDrive) -or [string]::IsNullOrWhiteSpace($Scenario)) {
                 throw " ERROR - CheckPrepared requires -WorkloadDrive and -Scenario."
             }
-            Test-WorkloadPrepared -WorkloadDrive $WorkloadDrive -Scenario $Scenario -RequiredPaths $RequiredPaths -Version $Version
+            Test-WorkloadPrepared -WorkloadDrive $WorkloadDrive -Scenario $Scenario -RequiredFiles $RequiredFiles -RequiredDirs $RequiredDirs -Version $Version
         }
     }
 }

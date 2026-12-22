@@ -475,8 +475,14 @@ $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 "-- Cloning git repo" | log
 try {
     Clear-WorkloadReceipt -Workload $workload
-    if ($workload.IsExplicit -and -not (Test-Path -LiteralPath $workload.Root)) {
-        New-Item -ItemType Directory -Path $workload.Root -Force -ErrorAction Stop | Out-Null
+    if ($workload.IsExplicit) {
+        if ((Test-Path -LiteralPath $repoDir) -and -not (Test-Path -LiteralPath (Join-Path $repoDir ".git") -PathType Container)) {
+            "Removing incomplete HOBL-owned checkout before re-cloning: $repoDir" | log
+            Remove-Item -LiteralPath $repoDir -Recurse -Force -ErrorAction Stop
+        }
+        if (-not (Test-Path -LiteralPath $workload.Root)) {
+            New-Item -ItemType Directory -Path $workload.Root -Force -ErrorAction Stop | Out-Null
+        }
     }
 } catch {
     $msg = $_.Exception.Message
@@ -501,8 +507,18 @@ if (-not (Test-Path ".git")) {
 }
 
 if ((git rev-parse -q --verify "refs/tags/$targetVersion" 2>$null) -and $LASTEXITCODE -eq 0) {
-    git checkout "tags/$targetVersion"
+    if ($workload.IsExplicit) {
+        git checkout --force "tags/$targetVersion"
+    } else {
+        git checkout "tags/$targetVersion"
+    }
     check($lastexitcode)
+    foreach ($reqDir in @('tests', 'scripts\tests')) {
+        if (-not (Test-Path -LiteralPath $reqDir -PathType Container)) {
+            " ERROR - FastAPI checkout is incomplete (missing '$reqDir' under $repoDir)." | log
+            Exit 1
+        }
+    }
 } else {
     " ERROR - FastAPI tag not found: $targetVersion" | log
     "Available matching tags:" | log
@@ -906,12 +922,12 @@ checkSetLocation $repoDir
 # (force or otherwise) from other scenarios, and from `pyenv global` switches.
 $pyenvPythonRaw = (pyenv which python 2>$null)
 if (-not $pyenvPythonRaw) {
-    " ERROR - pyenv which python returned no path; pyenv install may have failed" | log
+    " ERROR - pyenv which python returned no path; shared pyenv install for $pythonVersion may be missing or corrupt (python.exe absent). Repair pyenv on the DUT and re-run." | log
     Exit 1
 }
 $pyenvPython = $pyenvPythonRaw.Trim()
-if (-not (Test-Path $pyenvPython)) {
-    " ERROR - pyenv python not found at: $pyenvPython" | log
+if (-not (Test-Path -LiteralPath $pyenvPython -PathType Leaf)) {
+    " ERROR - pyenv python not found at '$pyenvPython'; shared pyenv install for $pythonVersion appears corrupt. Repair pyenv on the DUT and re-run." | log
     Exit 1
 }
 "Base pyenv python: $pyenvPython" | log
