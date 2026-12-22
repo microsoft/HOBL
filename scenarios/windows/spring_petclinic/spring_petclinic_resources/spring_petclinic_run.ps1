@@ -188,6 +188,23 @@ Write-RunPhaseMarker "phase.run_results.start"
 $testTime = [math]::Round($testDuration.TotalSeconds, 2)
 "-- spring_petclinic test completed in ${testTime}s" | log
 
+# Strip Maven colors and exclude per-suite lines, which end with timing and suite names.
+$expectedSummary = "Tests run: 83, Failures: 0, Errors: 0, Skipped: 4"
+$summary = $null
+foreach ($line in Get-Content -LiteralPath $mavenTestLog -ErrorAction SilentlyContinue) {
+    if (($line -replace '\x1b\[[0-9;]*m', '') -match '(Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+)\s*$') {
+        $summary = $Matches[1]
+    }
+}
+if ($summary) {
+    "Surefire summary: $summary" | log
+    if ($summary -ne $expectedSummary) {
+        " WARNING - Unexpected PetClinic test summary. Expected $expectedSummary. Check Docker availability." | log
+    }
+} else {
+    " WARNING - No Surefire summary found in $mavenTestLog" | log
+}
+
 # ============================================================================
 # Calculate scenario_runtime and save metrics
 # ============================================================================

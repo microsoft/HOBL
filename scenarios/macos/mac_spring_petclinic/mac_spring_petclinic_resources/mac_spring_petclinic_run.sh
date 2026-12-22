@@ -149,6 +149,24 @@ parse_time_output "$LOG_DIR/mac_spring_petclinic_test_time.log" "test"
 
 log "-- spring_petclinic tests completed"
 
+# Strip Maven colors and exclude per-suite lines, which end with timing and suite names.
+expected_summary="Tests run: 83, Failures: 0, Errors: 0, Skipped: 4"
+summary=$(awk '
+    { gsub(/\033\[[0-9;]*m/, ""); sub(/[[:space:]]+$/, "") }
+    match($0, /Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+$/) {
+        total = substr($0, RSTART)
+    }
+    END { print total }
+' "$MAVEN_TEST_LOG")
+if [ -n "$summary" ]; then
+    log "Surefire summary: $summary"
+    if [ "$summary" != "$expected_summary" ]; then
+        log " WARNING - Unexpected PetClinic test summary. Expected $expected_summary. Check Docker availability."
+    fi
+else
+    log " WARNING - No Surefire summary found in $MAVEN_TEST_LOG"
+fi
+
 # ============================================================================
 # Calculate scenario_runtime and save metrics
 # ============================================================================

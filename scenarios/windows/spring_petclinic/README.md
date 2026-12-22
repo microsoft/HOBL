@@ -5,6 +5,17 @@ Spring Boot sample app with Maven (`mvnw`), pinned to commit `1a87d298…` for r
 It runs an offline `package` then `test` and reports build time and test time — a Java /
 Maven developer inner-loop benchmark.
 
+## Test consistency (Windows and macOS)
+
+Run the benchmark without a reachable Docker daemon. Otherwise the MySQL and
+PostgreSQL integration tests can pull images and start containers even when
+Maven runs offline, changing the work measured by `test_time`.
+
+The expected Surefire summary is `Tests run: 83, Failures: 0, Errors: 0, Skipped: 4`.
+Both platforms log the final summary after timing ends. A missing or unexpected
+summary triggers a warning, not a failed run. Check flagged results before
+comparing them with the baseline.
+
 ## What HOBL sets up (from `spring_petclinic_resources/spring_petclinic_prep.ps1`)
 
 - winget: Microsoft OpenJDK 25.0.5.1-1 (package version `25.0.5.103`), Git
