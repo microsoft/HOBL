@@ -34,7 +34,9 @@ class msaPrep(core.app_scenario.Scenario):
 
     def runTest(self):
         # Get parameters
-        self.msa_otp_secret = Params.get('global', 'msa_otp_secret').replace(" ", "")
+        self.msa_otp_secret = Params.get('global', 'msa_otp_secret')
+        if self.msa_otp_secret != None:
+            self.msa_otp_secret = self.msa_otp_secret.replace(" ", "")
         self.msa_account = Params.get('global', 'msa_account')
         self.dut_password = Params.get('global', 'dut_password')
         self.local_admin_password = Params.get(self.module, 'local_admin_password')
