@@ -25,15 +25,10 @@ check_status() {
     log "✓ $1 successful"
 }
 
-# Helper function to verify command exists
-check_command() {
-    if command -v "$1" >/dev/null 2>&1; then
-        log "✓ $1 is available"
-        return 0
-    else
-        log " ERROR - $1 is not available"
-        return 1
-    fi
+fail_prep_check() {
+    log " ERROR - $1"
+    log " ERROR - Re-prep required: delete $BIN_DIR/prep_status/mac_spring_petclinic10 and re-run."
+    exit 1
 }
 
 # Helper function to parse time output and calculate cputime
@@ -96,37 +91,29 @@ if [ -f ~/.zprofile ]; then
     check_status "Loading profile"
 fi
 
-RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
+BIN_DIR="/Users/Shared/hobl_bin"
+EXPECTED_COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || fail_prep_check "Cannot locate resources for $0"
 export JAVA_HOME="$RESOURCES/jdk/Contents/Home"
 export PATH="$JAVA_HOME/bin:$PATH"
 
-# Verify required commands are available
-log "-- Verifying required commands"
-check_command "java" || exit 1
+log "-- Verifying pinned workload"
+log "JAVA_HOME: $JAVA_HOME"
+[ -x "$JAVA_HOME/bin/java" ] || fail_prep_check "Pinned JDK missing at $JAVA_HOME/bin/java"
+java_output=$("$JAVA_HOME/bin/java" -version 2>&1) ||
+    fail_prep_check "Failed to run $JAVA_HOME/bin/java -version: $java_output"
+log "$java_output"
+JAVA_VERSION=$(printf '%s\n' "$java_output" | awk -F '"' '/^openjdk version / {print $2; exit}')
+[ "$JAVA_VERSION" = "25.0.5.1" ] || fail_prep_check "Java version is '$JAVA_VERSION', expected 25.0.5.1"
 
-# Set BIN_DIR to /Users/Shared/hobl_bin
-BIN_DIR="/Users/Shared/hobl_bin"
-
-log "-- Changing directory to: $BIN_DIR/spring-petclinic"
-
-# Change to spring-petclinic directory
-if [ ! -d "$BIN_DIR/spring-petclinic" ]; then
-    log " ERROR - Spring Pet Clinic directory not found: $BIN_DIR/spring-petclinic"
-    log "Please run mac_spring_petclinic_prep.sh first"
-    exit 1
-fi
-
-cd $BIN_DIR/spring-petclinic || {
-    log " ERROR - Failed to change to $BIN_DIR/spring-petclinic"
-    exit 1
-}
+cd "$BIN_DIR/spring-petclinic" || fail_prep_check "Failed to change to $BIN_DIR/spring-petclinic"
 log "✓ Current directory: $(pwd)"
+rev=$(git rev-parse HEAD 2>&1) || fail_prep_check "Cannot read PetClinic revision: $rev"
+[ "$rev" = "$EXPECTED_COMMIT" ] || fail_prep_check "PetClinic revision is '$rev', expected $EXPECTED_COMMIT"
+log "PetClinic revision: $rev"
 
 # Verify Maven wrapper exists
-if [ ! -f "./mvnw" ]; then
-    log " ERROR - Maven wrapper (mvnw) not found"
-    exit 1
-fi
+[ -f "./mvnw" ] || fail_prep_check "Maven wrapper (mvnw) not found"
 log "✓ Maven wrapper found"
 
 log "-- Cleaning previous build"
