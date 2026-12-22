@@ -4,7 +4,7 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [string]$Workers = "0"
+    [string]$Workers = "auto"
 )
 # Require PowerShell > 7
 $required = [version]"7.0"
