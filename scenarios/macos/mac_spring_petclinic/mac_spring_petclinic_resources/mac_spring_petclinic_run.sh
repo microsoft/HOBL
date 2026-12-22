@@ -92,6 +92,7 @@ if [ -f ~/.zprofile ]; then
 fi
 
 BIN_DIR="/Users/Shared/hobl_bin"
+# Keep the commit and Java runtime check in sync with mac_spring_petclinic_prep.sh and the Windows pins.
 EXPECTED_COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
 RESOURCES=$(cd "$(dirname "$0")" && pwd) || fail_prep_check "Cannot locate resources for $0"
 export JAVA_HOME="$RESOURCES/jdk/Contents/Home"

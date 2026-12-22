@@ -93,6 +93,7 @@ Write-RunPhaseMarker "phase.run_prep.start"
 
 $Env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
+# Match the WinGet version, Java runtime check and commit to spring_petclinic_prep.ps1 and the macOS pins.
 $jdkVersion = "25.0.5.103"
 $expectedCommit = "1a87d2987d2cb7bd4247859db286b068cad1c40c"
 $checkoutDir = "$scriptDrive\spring-petclinic"

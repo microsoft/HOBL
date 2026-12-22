@@ -61,6 +61,8 @@ try {
 }
 
 "-- Installing OpenJDK 25" | log
+# Keep the JDK and PetClinic pins in sync with spring_petclinic_run.ps1, both macOS scripts and README.md.
+# When changing pins, bump prep_version on affected platforms and refresh both macOS hashes for JDK updates.
 $jdkVersion = "25.0.5.103"  # WinGet version of Microsoft OpenJDK 25.0.5.1-1
 winget install --id Microsoft.OpenJDK.25 --source winget --version $jdkVersion --accept-source-agreements --accept-package-agreements 2>&1 | log
 # WinGet can return nonzero when the pinned version is already installed.

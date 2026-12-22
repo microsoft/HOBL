@@ -81,6 +81,8 @@ cd $BIN_DIR || {
     exit 1
 }
 
+# Keep the PetClinic and JDK pins in sync with mac_spring_petclinic_run.sh, both Windows scripts and the Windows README.md.
+# When changing pins, bump prep_version on affected platforms.
 # Clone repo (or verify it exists)
 COMMIT="1a87d2987d2cb7bd4247859db286b068cad1c40c"
 log "-- Checking out Spring PetClinic $COMMIT"
@@ -114,6 +116,7 @@ rev=$(git rev-parse HEAD) && [ "$rev" = "$COMMIT" ] || {
 log "PetClinic revision: $rev"
 
 log "-- Installing Microsoft OpenJDK 25"
+# Update both architecture-specific SHA-256 hashes whenever the JDK archive version changes.
 case "$(uname -m)" in
     arm64)
         arch=aarch64
