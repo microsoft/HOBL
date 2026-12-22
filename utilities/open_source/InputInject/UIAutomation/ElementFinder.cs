@@ -85,7 +85,7 @@ public sealed class ElementFinder : IDisposable
             try
             {
                 var path = LocatorXPath.Parse(value);
-                if (path.Steps.Any(step => step.Type != "*" && !ControlTypes.ContainsKey(step.Type)))
+                if (path.AllSteps().Any(step => step.Type != "*" && !ControlTypes.ContainsKey(step.Type)))
                 {
                     return GenericLookupResult.Failure("UnsupportedXPath", "The XPath contains an unknown UIA control type.");
                 }
@@ -390,7 +390,7 @@ public sealed class ElementFinder : IDisposable
             return SearchSingleXPathStep(searchScope, path.Steps[0], multiple, cache);
         }
 
-        // Positions, child axes and multi-step paths require a live ControlView walk.
+        // Positions, child axes, multi-step paths, unions and relative-path predicates require a live ControlView walk.
         // This does not generate XML, search page source or retry a failed lookup.
         return path.Select(
             searchScope,
@@ -402,7 +402,8 @@ public sealed class ElementFinder : IDisposable
     internal static bool CanUseNativeXPathSearch(LocatorXPath path)
     {
         return path.Steps.Count == 1 && path.Steps[0].Descendant
-            && path.Steps[0].Predicates.All(predicate => predicate.Position == 0);
+            && path.Steps[0].Predicates.All(predicate => predicate.Position == 0
+                && predicate.AnyOf.All(group => group.All(test => test.Path is null)));
     }
 
     private IEnumerable<UiaElement> SearchSingleXPathStep(
@@ -427,7 +428,9 @@ public sealed class ElementFinder : IDisposable
 
     private UiaCondition Condition(LocatorXPath.Test test) => test.Contains
         ? NativeUia.CreateSubstringCondition(Attribute(test.Attribute), test.Value)
-        : NativeUia.CreatePropertyCondition(Attribute(test.Attribute), test.Value);
+        : test.Attribute == "IsPassword"
+            ? NativeUia.CreatePropertyCondition(UiaProperties.IsPassword, test.Value == "True")
+            : NativeUia.CreatePropertyCondition(Attribute(test.Attribute), test.Value);
 
     private bool MatchesControlType(UiaElement element, string type)
     {
@@ -445,11 +448,18 @@ public sealed class ElementFinder : IDisposable
         "Name" => UiaProperties.Name,
         "ClassName" => UiaProperties.ClassName,
         "AutomationId" => UiaProperties.AutomationId,
+        "IsPassword" => UiaProperties.IsPassword,
         _ => throw new InvalidOperationException("Unsupported compiled XPath attribute.")
     };
 
     private bool Matches(UiaElement element, LocatorXPath.Test test)
     {
+        if (test.Attribute == "IsPassword")
+        {
+            bool isPassword = NativeUia.ReadCurrentProperty(element, UiaProperties.IsPassword) is true;
+            return (isPassword ? "True" : "False") == test.Value;
+        }
+
         var actual = NativeUia.ReadCurrentProperty(element, Attribute(test.Attribute)) as string ?? "";
         if (test.Contains)
         {
