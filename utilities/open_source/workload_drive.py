@@ -70,8 +70,8 @@ def resolve_workload_drive(scenario):
     )
 
 
-def check_workload_prepared(scenario, drive, required_files=(), required_dirs=(), version=""):
-    """Verify the target workload drive receipt and required relative files/dirs on the DUT."""
+def check_workload_prepared(scenario, drive, required_paths=(), version=""):
+    """Verify the target workload drive receipt and required relative paths on the DUT."""
     match = _DRIVE_RE.fullmatch(drive.strip())
     if not match:
         raise ValueError(f"Expected a drive letter such as 'E:', got '{drive}'.")
@@ -80,8 +80,7 @@ def check_workload_prepared(scenario, drive, required_files=(), required_dirs=()
     if not _SCENARIO_RE.fullmatch(scenario.module):
         raise ValueError(f"Unsupported scenario name '{scenario.module}'.")
 
-    joined_files = _join_relative_paths("required_files", required_files)
-    joined_dirs = _join_relative_paths("required_dirs", required_dirs)
+    joined_paths = _join_relative_paths("required_paths", required_paths)
     if any(ch in version for ch in ('"', "\r", "\n")):
         raise ValueError("version contains unsupported characters.")
 
@@ -98,10 +97,8 @@ def check_workload_prepared(scenario, drive, required_files=(), required_dirs=()
         "-Scenario",
         scenario.module,
     ]
-    if joined_files:
-        argv.extend(["-RequiredFiles", joined_files])
-    if joined_dirs:
-        argv.extend(["-RequiredDirs", joined_dirs])
+    if joined_paths:
+        argv.extend(["-RequiredPaths", joined_paths])
     if version:
         argv.extend(["-Version", version])
 

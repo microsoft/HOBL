@@ -513,12 +513,6 @@ if ((git rev-parse -q --verify "refs/tags/$targetVersion" 2>$null) -and $LASTEXI
         git checkout "tags/$targetVersion"
     }
     check($lastexitcode)
-    foreach ($reqDir in @('tests', 'scripts\tests')) {
-        if (-not (Test-Path -LiteralPath $reqDir -PathType Container)) {
-            " ERROR - FastAPI checkout is incomplete (missing '$reqDir' under $repoDir)." | log
-            Exit 1
-        }
-    }
 } else {
     " ERROR - FastAPI tag not found: $targetVersion" | log
     "Available matching tags:" | log

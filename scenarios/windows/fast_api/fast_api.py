@@ -54,19 +54,15 @@ class FastApi(core.app_scenario.Scenario):
 
         needs_prep = bool(self.checkPrepStatus([self.prep_marker]))
         if drive and not needs_prep and self.prep_status_enable:
-            required_files = [
+            required_paths = [
+                "fastapi\\.git",
                 "fastapi\\pyproject.toml",
+                "fastapi\\tests",
+                "fastapi\\scripts\\tests",
                 ".venv\\Scripts\\python.exe",
                 ".venv\\Scripts\\uv.exe",
             ]
-            required_dirs = [
-                "fastapi\\.git",
-                "fastapi\\tests",
-                "fastapi\\scripts\\tests",
-            ]
-            if not workload_drive.check_workload_prepared(
-                self, drive, required_files=required_files, required_dirs=required_dirs
-            ):
+            if not workload_drive.check_workload_prepared(self, drive, required_paths=required_paths):
                 needs_prep = True
 
         if needs_prep:
