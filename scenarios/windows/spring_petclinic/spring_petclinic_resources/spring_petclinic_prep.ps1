@@ -2,7 +2,8 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 param(
-    [string]$logFile = ""
+    [string]$logFile = "",
+    [string]$WorkloadDrive = ""
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
@@ -81,7 +82,18 @@ if (Test-Path $microsoftJdkBase) {
     }
 }
 
+$workload = & "$PSScriptRoot\spring_petclinic_workload.ps1" -WorkloadDrive $WorkloadDrive
+if (-not $workload) { throw " ERROR - Could not initialize PetClinic workload paths." }
+$workspace = $workload.Checkout
+$repo = $workload.Repository
+
 if ($javaHome -and (Test-Path $javaHome)) {
+    if ($WorkloadDrive) {
+        "Staging JDK from $javaHome to $($workload.Runtime)" | log
+        robocopy $javaHome $workload.Runtime /E /XJ /R:1 /W:1 /NFL /NDL /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw " ERROR - JDK staging failed: $LASTEXITCODE" }
+        $javaHome = $workload.Runtime
+    }
     $Env:JAVA_HOME = $javaHome
     "Set JAVA_HOME to: $javaHome" | log
 } else {
@@ -101,12 +113,19 @@ java -version 2>&1 | log
 $javaExe = "$Env:JAVA_HOME\bin\java.exe"
 if (Test-Path $javaExe) {
     try {
-        # Remove existing Java firewall rules to avoid conflicts
-        Get-NetFirewallRule -DisplayName "*OpenJDK Platform binary*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-        
-        # Add firewall rules for Java on both private and public networks
-        New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
-        New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
+        if ($WorkloadDrive) {
+            $rule = "HOBL PetClinic $WorkloadDrive OpenJDK"
+            Get-NetFirewallRule -DisplayName "$rule (Inbound *)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+            New-NetFirewallRule -DisplayName "$rule (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
+            New-NetFirewallRule -DisplayName "$rule (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
+        } else {
+            # Remove existing Java firewall rules to avoid conflicts
+            Get-NetFirewallRule -DisplayName "*OpenJDK Platform binary*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+
+            # Add firewall rules for Java on both private and public networks
+            New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound TCP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol TCP
+            New-NetFirewallRule -DisplayName "OpenJDK Platform binary (Inbound UDP)" -Direction Inbound -Program $javaExe -Action Allow -Profile Private,Public -Protocol UDP
+        }
 
         "Added Windows Firewall rules for Java (TCP and UDP inbound) on private and public networks" | log
     } catch {
@@ -117,27 +136,32 @@ if (Test-Path $javaExe) {
 }
 
 "-- Cloning git repo" | log
-Set-Location "$scriptDrive\"
-git clone https://github.com/spring-projects/spring-petclinic.git
+if (!(Test-Path -LiteralPath $workspace)) {
+    git clone https://github.com/spring-projects/spring-petclinic.git $workspace
+    check($LASTEXITCODE)
+}
+Set-Location -LiteralPath $workspace -ErrorAction Stop
 "-- Checking out a specific version of spring pet clinic to ensure consistent version" | log
 git checkout 6feeae0f13e0e258eedc99832416b42bb13779b1
+check($LASTEXITCODE)
 
 "-- Setting up Maven local repository" | log
-if (Test-Path "$scriptDrive\temp\m2-spring-petclinic") {
-    Remove-Item -Path "$scriptDrive\temp\m2-spring-petclinic" -Recurse -Force
-    "Removed existing Maven repository" | log
+if (-not $WorkloadDrive) {
+    if (Test-Path $repo) {
+        Remove-Item -Path $repo -Recurse -Force
+        "Removed existing Maven repository" | log
+    }
+    mkdir $repo
+    "Created fresh Maven repository directory" | log
 }
-mkdir "$scriptDrive\temp\m2-spring-petclinic"
-"Created fresh Maven repository directory" | log
 
 "-- Verify repo" | log
-Set-Location "$scriptDrive\spring-petclinic"
 "-- Warming Maven cache online" | log
-.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" "-DskipTests" dependency:go-offline
+.\mvnw.cmd "-Dmaven.repo.local=$repo" "-DskipTests" dependency:go-offline
 check($LASTEXITCODE)
 
 "-- Verifying repo online" | log
-.\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" clean verify
+.\mvnw.cmd "-Dmaven.repo.local=$repo" clean verify
 check($LASTEXITCODE)
 
 "-- spring_petclinic prep completed" | log
