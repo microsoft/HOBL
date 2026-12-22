@@ -36,7 +36,6 @@
       with publish output; neither UIA nor this package is used on macOS. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
     <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
-    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" Condition="'$(UseWindowsForms)' != 'true'" />
   </ItemGroup>
   <ItemGroup>

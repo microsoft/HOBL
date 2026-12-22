@@ -20,7 +20,6 @@ from core.parameters import Params
 # from selenium.webdriver.common.keys import Keys
 from core.inputinject_uia import WebDriverWait, EC, By, StaleElementReferenceException, TimeoutException, NoSuchElementException, Keys
 import core.app_scenario
-from appium.webdriver.common.mobileby import MobileBy
 # from selenium.webdriver.common.action_chains import ActionChains
 
 

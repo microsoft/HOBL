@@ -73,7 +73,6 @@ class LvpPrep(core.app_scenario.Scenario):
 
         # try:
         desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
-        # TODO: verify window name on DUT.
         desired_caps["uiaWindow"] = "/Window[@Name='Media Player']"
         driver = self._launchApp(desired_caps)
 
@@ -116,6 +115,11 @@ class LvpPrep(core.app_scenario.Scenario):
 
 
     def kill(self):
+        try:
+            logging.debug("Killing media player")
+            self._kill("Microsoft.Media.Player.exe")
+        except:
+            pass
         try:
             logging.debug("Killing Music.UI.exe")
             self._kill("Music.UI.exe")

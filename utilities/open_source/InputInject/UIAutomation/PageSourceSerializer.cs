@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Windows.Automation;
 using System.Xml;
 using UiaElement = Interop.UIAutomationClient.IUIAutomationElement;
 
@@ -15,18 +14,18 @@ namespace InputInject.UIAutomation;
 /// </summary>
 internal static class PageSourceSerializer
 {
-    private static readonly AutomationProperty[] Properties =
+    private static readonly UiaProperty[] Properties =
     {
-        AutomationElement.ControlTypeProperty, AutomationElement.NameProperty,
-        AutomationElement.AutomationIdProperty, AutomationElement.ClassNameProperty,
-        AutomationElement.LocalizedControlTypeProperty, AutomationElement.FrameworkIdProperty,
-        AutomationElement.ProcessIdProperty, AutomationElement.NativeWindowHandleProperty,
-        AutomationElement.IsEnabledProperty, AutomationElement.IsOffscreenProperty,
-        AutomationElement.IsPasswordProperty, AutomationElement.HasKeyboardFocusProperty,
-        AutomationElement.IsKeyboardFocusableProperty, AutomationElement.BoundingRectangleProperty,
-        AutomationElement.AcceleratorKeyProperty, AutomationElement.AccessKeyProperty,
-        AutomationElement.HelpTextProperty, AutomationElement.ItemStatusProperty,
-        AutomationElement.ItemTypeProperty
+        UiaProperties.ControlType, UiaProperties.Name,
+        UiaProperties.AutomationId, UiaProperties.ClassName,
+        UiaProperties.LocalizedControlType, UiaProperties.FrameworkId,
+        UiaProperties.ProcessId, UiaProperties.NativeWindowHandle,
+        UiaProperties.IsEnabled, UiaProperties.IsOffscreen,
+        UiaProperties.IsPassword, UiaProperties.HasKeyboardFocus,
+        UiaProperties.IsKeyboardFocusable, UiaProperties.BoundingRectangle,
+        UiaProperties.AcceleratorKey, UiaProperties.AccessKey,
+        UiaProperties.HelpText, UiaProperties.ItemStatus,
+        UiaProperties.ItemType
     };
 
     internal static string Serialize(IReadOnlyList<UiaElement> roots, NativeUiaClient client)
@@ -39,18 +38,13 @@ internal static class PageSourceSerializer
         }, client.EnumerateControlViewChildren);
     }
 
-    internal static PageSourceNode ReadMetadata(Func<AutomationProperty, object?> readProperty)
+    internal static PageSourceNode ReadMetadata(Func<UiaProperty, object?> readProperty)
     {
         var unavailable = new List<string>();
         var errors = new List<string>();
-        T? Read<T>(AutomationProperty property)
+        T? Read<T>(UiaProperty property)
         {
-            int lastSeparator = property.ProgrammaticName.LastIndexOf('.');
-            string name = property.ProgrammaticName[(lastSeparator + 1)..];
-            if (name.EndsWith("Property", StringComparison.Ordinal))
-            {
-                name = name[..^8];
-            }
+            string name = property.Name;
 
             object? value;
             try
@@ -75,7 +69,7 @@ internal static class PageSourceSerializer
                 return typed;
             }
 
-            if (value is null || ReferenceEquals(value, AutomationElement.NotSupported))
+            if (value is null || ReferenceEquals(value, UiaProperties.NotSupported))
             {
                 unavailable.Add(name);
                 return default;
@@ -83,30 +77,31 @@ internal static class PageSourceSerializer
             throw new InvalidOperationException($"Unexpected cached UIA property type for {name}.");
         }
 
-        var bounds = Read<System.Windows.Rect>(AutomationElement.BoundingRectangleProperty);
+        var bounds = Read<ScreenBounds>(UiaProperties.BoundingRectangle);
         return new PageSourceNode(
-            ControlType: Read<ControlType>(AutomationElement.ControlTypeProperty)?.ProgrammaticName,
-            Name: Read<string>(AutomationElement.NameProperty) ?? "",
-            AutomationId: Read<string>(AutomationElement.AutomationIdProperty) ?? "",
-            ClassName: Read<string>(AutomationElement.ClassNameProperty) ?? "",
-            LocalizedControlType: Read<string>(AutomationElement.LocalizedControlTypeProperty) ?? "",
-            FrameworkId: Read<string>(AutomationElement.FrameworkIdProperty) ?? "",
-            ProcessId: Read<int>(AutomationElement.ProcessIdProperty),
-            NativeWindowHandle: Read<int>(AutomationElement.NativeWindowHandleProperty),
-            IsEnabled: Read<bool>(AutomationElement.IsEnabledProperty),
-            IsOffscreen: Read<bool>(AutomationElement.IsOffscreenProperty),
-            IsPassword: Read<bool>(AutomationElement.IsPasswordProperty),
-            HasKeyboardFocus: Read<bool>(AutomationElement.HasKeyboardFocusProperty),
-            IsKeyboardFocusable: Read<bool>(AutomationElement.IsKeyboardFocusableProperty),
-            X: bounds.X,
-            Y: bounds.Y,
-            Width: bounds.Width,
-            Height: bounds.Height,
-            AcceleratorKey: Read<string>(AutomationElement.AcceleratorKeyProperty) ?? "",
-            AccessKey: Read<string>(AutomationElement.AccessKeyProperty) ?? "",
-            HelpText: Read<string>(AutomationElement.HelpTextProperty) ?? "",
-            ItemStatus: Read<string>(AutomationElement.ItemStatusProperty) ?? "",
-            ItemType: Read<string>(AutomationElement.ItemTypeProperty) ?? "",
+            ControlType: Read<string>(UiaProperties.ControlType),
+            Name: Read<string>(UiaProperties.Name) ?? "",
+            AutomationId: Read<string>(UiaProperties.AutomationId) ?? "",
+            ClassName: Read<string>(UiaProperties.ClassName) ?? "",
+            LocalizedControlType: Read<string>(UiaProperties.LocalizedControlType) ?? "",
+            FrameworkId: Read<string>(UiaProperties.FrameworkId) ?? "",
+            ProcessId: Read<int>(UiaProperties.ProcessId),
+            NativeWindowHandle: Read<int>(UiaProperties.NativeWindowHandle),
+            IsEnabled: Read<bool>(UiaProperties.IsEnabled),
+            IsOffscreen: Read<bool>(UiaProperties.IsOffscreen),
+            IsPassword: Read<bool>(UiaProperties.IsPassword),
+            HasKeyboardFocus: Read<bool>(UiaProperties.HasKeyboardFocus),
+            IsKeyboardFocusable: Read<bool>(UiaProperties.IsKeyboardFocusable),
+            // Unavailable bounds stay 0, as the old default(Rect) did.
+            X: bounds?.X ?? 0,
+            Y: bounds?.Y ?? 0,
+            Width: bounds?.Width ?? 0,
+            Height: bounds?.Height ?? 0,
+            AcceleratorKey: Read<string>(UiaProperties.AcceleratorKey) ?? "",
+            AccessKey: Read<string>(UiaProperties.AccessKey) ?? "",
+            HelpText: Read<string>(UiaProperties.HelpText) ?? "",
+            ItemStatus: Read<string>(UiaProperties.ItemStatus) ?? "",
+            ItemType: Read<string>(UiaProperties.ItemType) ?? "",
             UnavailableProperties: unavailable,
             PropertyErrors: errors);
     }

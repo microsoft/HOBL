@@ -149,10 +149,10 @@ class _SearchContext:
     }
 
     def find_element(self, by="name", value=None):
-        return self._driver._find(by, value, self._root, multiple=False)
+        return self._driver._find(by, value, self._search_scope, multiple=False)
 
     def find_elements(self, by="name", value=None):
-        return self._driver._find(by, value, self._root, multiple=True)
+        return self._driver._find(by, value, self._search_scope, multiple=True)
 
     def __getattr__(self, name):
         # Preserve the familiar legacy locator spellings without a WebDriver.
@@ -166,7 +166,7 @@ class _SearchContext:
 
     @property
     def page_source(self):
-        result = self._driver._request("GetPageSource", self._root)
+        result = self._driver._request("GetPageSource", self._search_scope)
         source = result.get("Source")
         if not isinstance(source, str):
             raise InputInjectUIAError("GetPageSource returned no XML string.")
@@ -187,16 +187,18 @@ class UiaDriver(_SearchContext):
         self.timeout = timeout
         self.scenario = scenario
         self._closed = False
+        # WinAppDriver closed apps its session launched on quit(); _launchUia sets this.
+        self.close_on_quit = False
         self._implicit_wait = 0.0
         self._deadline = None
         self.window_handle = window_handle
         self._driver = self
-        self._root = "desktop"
+        self._search_scope = "desktop"
         if window_handle is not None:
             if (not isinstance(window_handle, int) or
                     isinstance(window_handle, bool) or window_handle <= 0):
                 raise ValueError("window_handle must be a positive decimal HWND integer.")
-            self._root = f"window:{window_handle}"
+            self._search_scope = f"window:{window_handle}"
 
     def with_window(self, window_handle):
         return type(self)(self.host, self.port, self.timeout,
@@ -219,10 +221,16 @@ class UiaDriver(_SearchContext):
         response_text = call_rpc.plugin_call(
             self.host, self.port, "InputInject", method, *args, timeout=timeout,
         )
+        # call_rpc returns "CALLBACK" when its timeout expires before any reply.
+        if response_text == "CALLBACK":
+            raise InputInjectUIAError(
+                f"InputInject {method} {list(args)} got no reply within {timeout:.1f}s.")
         try:
             response = json.loads(response_text)
         except (TypeError, ValueError) as error:
-            raise InputInjectUIAError("InputInject returned no valid JSON RPC response.") from error
+            # raise InputInjectUIAError("InputInject returned no valid JSON RPC response.") from error
+            raise InputInjectUIAError(
+                f"InputInject {method} returned no valid JSON RPC response: {str(response_text)[:200]!r}") from error
         if not isinstance(response, dict):
             raise InputInjectUIAError("Unexpected RPC response envelope.")
         if response.get("error") is not None:
@@ -249,7 +257,7 @@ class UiaDriver(_SearchContext):
             raise InputInjectUIAError(message)
         return result
 
-    def _find(self, by, value, root, multiple):
+    def _find(self, by, value, search_scope, multiple):
         if by not in self._find_by_suffixes.values():
             raise ValueError(f"Unsupported locator strategy: {by!r}")
         if not isinstance(value, str) or not value.strip():
@@ -263,7 +271,7 @@ class UiaDriver(_SearchContext):
             while True:
                 try:
                     result = self._request("FindElements" if multiple else "FindElement",
-                                           by, value, root)
+                                           by, value, search_scope)
                     matches = result.get("Elements")
                     if not isinstance(matches, list) or (not multiple and len(matches) != 1):
                         raise InputInjectUIAError("Unexpected UIA element list.")
@@ -343,11 +351,11 @@ class UiaDriver(_SearchContext):
 
     def close(self, process_name=None):
         """Close this driver's window via UIA WindowPattern; on failure, _kill process_name if given."""
-        if self._root == "desktop":
-            # logging.info("UiaDriver.close(): desktop root has no window to close; ignored.")
+        if self._search_scope == "desktop":
+            # logging.info("UiaDriver.close(): desktop search scope has no window to close; ignored.")
             return
         try:
-            self._request("CloseWindow", self._root)
+            self._request("CloseWindow", self._search_scope)
         except (InputInjectUIAError, StaleElementReferenceException) as error:
             if process_name is None or self.scenario is None:
                 raise
@@ -356,6 +364,11 @@ class UiaDriver(_SearchContext):
 
     def quit(self):
         # Detach only this Python context; never dispose the shared plugin.
+        if self.close_on_quit and not self._closed:
+            try:
+                self.close()
+            except Exception as error:
+                logging.debug(f"UiaDriver.quit(): close failed ({error}).")
         self._closed = True
 
 
@@ -380,12 +393,12 @@ class UiaElement(_SearchContext):
         if not isinstance(token, str) or not token.startswith("uia:"):
             raise InputInjectUIAError("Missing UIA element context token.")
         self._driver = driver
-        self._root = token
+        self._search_scope = token
         self._snapshot = dict(snapshot)
 
     @property
     def id(self):
-        return self._root
+        return self._search_scope
 
     @property
     def text(self):

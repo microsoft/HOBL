@@ -1,4 +1,3 @@
-using System.Windows.Automation;
 using Interop.UIAutomationClient;
 using UiaElement = Interop.UIAutomationClient.IUIAutomationElement;
 using NativeTreeScope = Interop.UIAutomationClient.TreeScope;
@@ -10,8 +9,7 @@ namespace InputInject.UIAutomation;
 /// <summary>
 /// Calls the Windows UI Automation COM API (commonly called UIA3).
 /// Create and use this client only on ElementFinder's dedicated MTA worker.
-/// Managed property/control-type descriptors are metadata for our existing schema;
-/// this class never uses managed AutomationElement objects to query the desktop.
+/// Property and control-type IDs come from Interop.UIAutomationClient (UiaIds.cs).
 /// </summary>
 internal sealed class NativeUiaClient
 {
@@ -39,14 +37,12 @@ internal sealed class NativeUiaClient
         return automation.ElementFromHandle(windowHandle);
     }
 
-    internal IUIAutomationCondition CreatePropertyCondition(AutomationProperty property, object value)
+    internal IUIAutomationCondition CreatePropertyCondition(UiaProperty property, object value)
     {
-        // COM expects the numeric control-type ID, not the managed descriptor.
-        object nativeValue = value is ControlType controlType ? controlType.Id : value;
-        return automation.CreatePropertyCondition(property.Id, nativeValue);
+        return automation.CreatePropertyCondition(property.Id, value);
     }
 
-    internal IUIAutomationCondition CreateSubstringCondition(AutomationProperty property, string value)
+    internal IUIAutomationCondition CreateSubstringCondition(UiaProperty property, string value)
     {
         // XPath contains() with an empty literal matches every element.
         if (value.Length == 0)
@@ -79,13 +75,13 @@ internal sealed class NativeUiaClient
     }
 
     internal IEnumerable<UiaElement> FindDescendants(
-        UiaElement root, IUIAutomationCondition condition, bool multiple, IUIAutomationCacheRequest cache)
+        UiaElement searchScope, IUIAutomationCondition condition, bool multiple, IUIAutomationCacheRequest cache)
     {
         // Keep the original ControlView contract. Do not silently broaden to RawView.
         var controlViewCondition = automation.CreateAndCondition(automation.ControlViewCondition, condition);
         if (!multiple)
         {
-            var found = root.FindFirstBuildCache(NativeTreeScope.TreeScope_Descendants, controlViewCondition, cache);
+            var found = searchScope.FindFirstBuildCache(NativeTreeScope.TreeScope_Descendants, controlViewCondition, cache);
             if (found is not null)
             {
                 yield return found;
@@ -94,7 +90,7 @@ internal sealed class NativeUiaClient
             yield break;
         }
 
-        var matches = root.FindAllBuildCache(NativeTreeScope.TreeScope_Descendants, controlViewCondition, cache);
+        var matches = searchScope.FindAllBuildCache(NativeTreeScope.TreeScope_Descendants, controlViewCondition, cache);
         for (int index = 0; index < matches.Length; index++)
         {
             yield return matches.GetElement(index);
@@ -112,14 +108,14 @@ internal sealed class NativeUiaClient
         }
     }
 
-    internal object? ReadCurrentProperty(UiaElement element, AutomationProperty property)
+    internal object? ReadCurrentProperty(UiaElement element, UiaProperty property)
     {
         object? value = element.GetCurrentPropertyValueEx(property.Id, ignoreDefaultValue: 1);
         return Normalize(property, value);
     }
 
     internal object? ReadCachedProperty(
-        UiaElement element, AutomationProperty property, bool ignoreDefaultValue = true)
+        UiaElement element, UiaProperty property, bool ignoreDefaultValue = true)
     {
         // XML needs "unsupported" markers; lookup snapshots retain UIA's defaults.
         // COM represents this BOOL parameter as an integer in the interop definition.
@@ -128,13 +124,13 @@ internal sealed class NativeUiaClient
         return Normalize(property, value);
     }
 
-    internal UiaElement CreateCachedElement(UiaElement element, IEnumerable<AutomationProperty> properties)
+    internal UiaElement CreateCachedElement(UiaElement element, IEnumerable<UiaProperty> properties)
     {
         var request = automation.CreateCacheRequest();
         request.TreeScope = NativeTreeScope.TreeScope_Element;
         request.TreeFilter = automation.CreateTrueCondition();
 
-        // Mode None: a property-only snapshot for page source, not a live navigation root.
+        // Mode None: a property-only snapshot for page source, not a live search scope.
         request.AutomationElementMode = NativeElementMode.AutomationElementMode_None;
         foreach (var property in properties)
         {
@@ -144,13 +140,13 @@ internal sealed class NativeUiaClient
         return element.BuildUpdatedCache(request);
     }
 
-    internal IUIAutomationCacheRequest CreateSnapshotCacheRequest(IEnumerable<AutomationProperty> properties)
+    internal IUIAutomationCacheRequest CreateSnapshotCacheRequest(IEnumerable<UiaProperty> properties)
     {
         var request = automation.CreateCacheRequest();
         request.TreeScope = NativeTreeScope.TreeScope_Element;
         request.TreeFilter = automation.CreateTrueCondition();
 
-        // Full mode: the returned element is both the property snapshot and a live token root.
+        // Full mode: the returned element is both the property snapshot and a live token search scope.
         request.AutomationElementMode = NativeElementMode.AutomationElementMode_Full;
         foreach (var property in properties)
         {
@@ -167,7 +163,7 @@ internal sealed class NativeUiaClient
 
     internal bool TryCloseWindow(UiaElement element)
     {
-        if (element.GetCurrentPattern(WindowPattern.Pattern.Id) is not IUIAutomationWindowPattern pattern)
+        if (element.GetCurrentPattern(UIA_PatternIds.UIA_WindowPatternId) is not IUIAutomationWindowPattern pattern)
         {
             return false;
         }
@@ -176,32 +172,39 @@ internal sealed class NativeUiaClient
         return true;
     }
 
-    private object? Normalize(AutomationProperty property, object? value)
+    private object? Normalize(UiaProperty property, object? value)
     {
         bool unsupported = value is not null && value.Equals(notSupportedValue);
         return NormalizePropertyValue(property, value, unsupported);
     }
 
-    // Native COM returns IDs and SAFEARRAYs where the managed serializer expects
-    // ControlType and Rect. Unsupported values must not turn into fabricated defaults.
-    internal static object? NormalizePropertyValue(AutomationProperty property, object? value, bool unsupported)
+    // Native COM returns IDs and SAFEARRAYs; convert them to the strings and bounds our results use.
+    // Unsupported values must not turn into fabricated defaults.
+    internal static object? NormalizePropertyValue(UiaProperty property, object? value, bool unsupported)
     {
         if (unsupported)
         {
-            return AutomationElement.NotSupported;
+            return UiaProperties.NotSupported;
         }
 
-        if (property == AutomationElement.ControlTypeProperty && value is int typeId)
+        if (property == UiaProperties.ControlType && value is int typeId)
         {
-            return ControlType.LookupById(typeId);
+            return UiaControlTypes.ProgrammaticName(typeId);
         }
 
-        if (property == TogglePattern.ToggleStateProperty && value is int toggleState)
+        if (property == UiaProperties.ToggleState && value is int toggleState)
         {
-            return (System.Windows.Automation.ToggleState)toggleState;
+            // Same names the managed ToggleState enum produced.
+            return toggleState switch
+            {
+                (int)ToggleState.ToggleState_Off => "Off",
+                (int)ToggleState.ToggleState_On => "On",
+                (int)ToggleState.ToggleState_Indeterminate => "Indeterminate",
+                _ => toggleState.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            };
         }
 
-        if (property == AutomationElement.BoundingRectangleProperty && value is double[] bounds)
+        if (property == UiaProperties.BoundingRectangle && value is double[] bounds)
         {
             if (bounds.Length != 4)
             {
@@ -209,7 +212,7 @@ internal sealed class NativeUiaClient
             }
 
             // UIA returns x, y, width, height in physical screen pixels. No DPI scaling.
-            return new System.Windows.Rect(bounds[0], bounds[1], bounds[2], bounds[3]);
+            return new ScreenBounds(bounds[0], bounds[1], bounds[2], bounds[3]);
         }
 
         return value;

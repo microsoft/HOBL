@@ -111,7 +111,6 @@ class LVP(core.app_scenario.Scenario):
         try:
             # Try to launch new Media Player
             desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
-            # TODO: verify window name on DUT.
             desired_caps["uiaWindow"] = "/Window[@Name='Media Player']"
             driver = self._launchApp(desired_caps)
             time.sleep(5)
@@ -131,7 +130,6 @@ class LVP(core.app_scenario.Scenario):
 
             # Launch Movies and TV
             desired_caps["app"] = "Microsoft.ZuneVideo_8wekyb3d8bbwe!microsoft.ZuneVideo"
-            # TODO: verify window name on DUT.
             desired_caps["uiaWindow"] = "/Window[@Name='Movies & TV']"
             driver = self._launchApp(desired_caps)
 

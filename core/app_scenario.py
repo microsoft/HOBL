@@ -25,9 +25,6 @@ import io
 import glob
 import random
 import requests
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from selenium.webdriver.common import utils as common_utils
 from selenium.webdriver.remote.remote_connection import RemoteConnection
@@ -1391,7 +1388,10 @@ class Scenario(unittest.TestCase):
         window = uia.WebDriverWait(desktop, 30).until(
             uia.EC.presence_of_element_located((uia.By.XPATH, window_xpath)),
             "App window not found: " + window_xpath)
-        return desktop.with_window(int(window.get_attribute("NativeWindowHandle")))
+        # return desktop.with_window(int(window.get_attribute("NativeWindowHandle")))
+        driver = desktop.with_window(int(window.get_attribute("NativeWindowHandle")))
+        driver.close_on_quit = True
+        return driver
 
     def _launchWeb(self, desired_caps):
         app_port = Params.get('global', 'web_port')

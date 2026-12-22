@@ -193,10 +193,10 @@ internal sealed class LocatorXPath
 
     // Track path-prefix matches while walking once in ControlView preorder. Position counters
     // belong to a parent and predicate, so //ListItem[1] is not (//ListItem)[1].
-    internal IEnumerable<T> Select<T>(T root, Func<T, IEnumerable<T>> children,
+    internal IEnumerable<T> Select<T>(T searchScope, Func<T, IEnumerable<T>> children,
         Func<T, string, bool> typeMatches, Func<T, Test, bool> testMatches)
     {
-        return Walk(root, new bool[Steps.Count], new bool[Steps.Count], 0);
+        return Walk(searchScope, new bool[Steps.Count], new bool[Steps.Count], 0);
 
         IEnumerable<T> Walk(T parent, bool[] parentMatches, bool[] ancestorMatches, int depth)
         {

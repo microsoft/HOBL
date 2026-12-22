@@ -1,9 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Windows.Automation;
 using UiaElement = Interop.UIAutomationClient.IUIAutomationElement;
 using UiaCondition = Interop.UIAutomationClient.IUIAutomationCondition;
 using IUIAutomationCacheRequest = Interop.UIAutomationClient.IUIAutomationCacheRequest;
@@ -40,11 +38,7 @@ public sealed class ElementFinder : IDisposable
         }
     }
 
-    // These are static metadata descriptors, not managed UIA desktop queries.
-    private static readonly IReadOnlyDictionary<string, ControlType> ControlTypes = typeof(ControlType)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Where(field => field.FieldType == typeof(ControlType))
-        .ToDictionary(field => field.Name, field => (ControlType)field.GetValue(null)!, StringComparer.Ordinal);
+    private static readonly IReadOnlyDictionary<string, int> ControlTypes = UiaControlTypes.ByName;
 
     public ElementFinder()
     {
@@ -69,16 +63,16 @@ public sealed class ElementFinder : IDisposable
         return thread;
     }
 
-    public GenericLookupResult Find(string strategy, string value, string root = "desktop", bool multiple = false)
+    public GenericLookupResult Find(string strategy, string value, string searchScope = "desktop", bool multiple = false)
     {
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
         }
 
-        if (string.IsNullOrWhiteSpace(strategy) || value is null || string.IsNullOrWhiteSpace(root))
+        if (string.IsNullOrWhiteSpace(strategy) || value is null || string.IsNullOrWhiteSpace(searchScope))
         {
-            return GenericLookupResult.Failure("InvalidArgument", "Strategy, locator value, and root are required.");
+            return GenericLookupResult.Failure("InvalidArgument", "Strategy, locator value, and search scope are required.");
         }
 
         if (strategy is not ("name" or "class name" or "accessibility id" or "xpath" or "tag name"))
@@ -107,49 +101,49 @@ public sealed class ElementFinder : IDisposable
             return GenericLookupResult.Failure("InvalidArgument", "Tag name must be a UIA control type such as Button or ListItem.");
         }
 
-        if (!IsValidRoot(root))
+        if (!IsValidSearchScope(searchScope))
         {
-            return GenericLookupResult.Failure("InvalidArgument", "Root must be desktop, window:<decimal HWND>, or a returned element token.");
+            return GenericLookupResult.Failure("InvalidArgument", "Search scope must be desktop, window:<decimal HWND>, or a returned element token.");
         }
 
         return Enqueue(
-            () => query(strategy, value, root, multiple),
+            () => query(strategy, value, searchScope, multiple),
             () => GenericLookupResult.Failure("Busy", "The UIA request queue is full; no lookup was performed."));
     }
 
-    public PageSourceResult GetPageSource(string root = "desktop")
+    public PageSourceResult GetPageSource(string searchScope = "desktop")
     {
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
         }
 
-        if (string.IsNullOrWhiteSpace(root) || !IsValidRoot(root))
+        if (string.IsNullOrWhiteSpace(searchScope) || !IsValidSearchScope(searchScope))
         {
-            return PageSourceResult.Failure("InvalidArgument", "A desktop, window, or returned element root is required.");
+            return PageSourceResult.Failure("InvalidArgument", "A desktop, window, or returned element search scope is required.");
         }
 
         return Enqueue(
-            () => pageSourceQuery(root),
+            () => pageSourceQuery(searchScope),
             () => PageSourceResult.Failure("Busy", "The UIA request queue is full; no page source was captured."));
     }
 
-    public UiaActionResult CloseWindow(string root)
+    public UiaActionResult CloseWindow(string searchScope)
     {
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
         }
 
-        if (string.IsNullOrWhiteSpace(root) || root == "desktop" || !IsValidRoot(root))
+        if (string.IsNullOrWhiteSpace(searchScope) || searchScope == "desktop" || !IsValidSearchScope(searchScope))
         {
-            return UiaActionResult.Failure("InvalidArgument", "Root must be window:<decimal HWND> or a returned element token.");
+            return UiaActionResult.Failure("InvalidArgument", "Search scope must be window:<decimal HWND> or a returned element token.");
         }
 
         return Enqueue(
-            () => WithRoots(
-                root,
-                roots => NativeUia.TryCloseWindow(roots[0])
+            () => WithSearchScope(
+                searchScope,
+                scopeElements => NativeUia.TryCloseWindow(scopeElements[0])
                     ? UiaActionResult.Done()
                     : UiaActionResult.Failure("PatternNotSupported", "The element does not support WindowPattern."),
                 UiaActionResult.Failure),
@@ -176,15 +170,15 @@ public sealed class ElementFinder : IDisposable
         return completion.Task.GetAwaiter().GetResult();
     }
 
-    private static bool IsValidRoot(string root)
+    private static bool IsValidSearchScope(string searchScope)
     {
-        if (root == "desktop" || root.StartsWith("uia:", StringComparison.Ordinal))
+        if (searchScope == "desktop" || searchScope.StartsWith("uia:", StringComparison.Ordinal))
         {
             return true;
         }
 
-        return root.StartsWith("window:", StringComparison.Ordinal)
-            && TryWindowHandle(root[7..], out _);
+        return searchScope.StartsWith("window:", StringComparison.Ordinal)
+            && TryWindowHandle(searchScope[7..], out _);
     }
 
     internal static bool TryWindowHandle(string value, out IntPtr handle)
@@ -240,15 +234,15 @@ public sealed class ElementFinder : IDisposable
         // Never block shutdown on an unresponsive unmanaged provider. The worker drains and releases its references.
     }
 
-    private GenericLookupResult Query(string strategy, string value, string root, bool multiple)
+    private GenericLookupResult Query(string strategy, string value, string searchScope, bool multiple)
     {
-        return WithRoots(root, roots =>
+        return WithSearchScope(searchScope, scopeElements =>
         {
             var cache = NativeUia.CreateSnapshotCacheRequest(SnapshotProperties);
             var matches = new List<UiaElement>();
-            foreach (UiaElement scope in roots)
+            foreach (UiaElement scopeElement in scopeElements)
             {
-                foreach (UiaElement match in Search(scope, strategy, value, multiple, cache))
+                foreach (UiaElement match in Search(scopeElement, strategy, value, multiple, cache))
                 {
                     matches.Add(match);
                     if (matches.Count > MaximumElements)
@@ -274,7 +268,7 @@ public sealed class ElementFinder : IDisposable
             }
 
             // Build every snapshot before publishing tokens, so failures cannot evict references or publish a partial response.
-            var snapshots = matches.Select(element => Snapshot(element, root)).ToArray();
+            var snapshots = matches.Select(element => Snapshot(element, searchScope)).ToArray();
             var tokens = elements.AddBatch(matches);
             for (int index = 0; index < snapshots.Length; index++)
             {
@@ -285,15 +279,15 @@ public sealed class ElementFinder : IDisposable
         }, GenericLookupResult.Failure);
     }
 
-    private PageSourceResult QueryPageSource(string root)
+    private PageSourceResult QueryPageSource(string searchScope)
     {
-        return WithRoots(
-            root,
-            roots => PageSourceResult.Found(PageSourceSerializer.Serialize(roots, NativeUia)),
+        return WithSearchScope(
+            searchScope,
+            scopeElements => PageSourceResult.Found(PageSourceSerializer.Serialize(scopeElements, NativeUia)),
             PageSourceResult.Failure);
     }
 
-    private T WithRoots<T>(string root, Func<IReadOnlyList<UiaElement>, T> action, Func<string, string, T> failure)
+    private T WithSearchScope<T>(string searchScope, Func<IReadOnlyList<UiaElement>, T> action, Func<string, string, T> failure)
     {
         using var process = System.Diagnostics.Process.GetCurrentProcess();
         if (!Environment.UserInteractive || process.SessionId == 0)
@@ -304,28 +298,21 @@ public sealed class ElementFinder : IDisposable
         // Bounds use the process DPI awareness, the same space Tap normalizes in.
         try
         {
-            var roots = ResolveRoots(root);
-            if (roots.Count == 0)
+            var scopeElements = ResolveSearchScope(searchScope);
+            if (scopeElements.Count == 0)
             {
                 return failure("ScopeNotFound", "The requested window was not found.");
             }
 
-            return action(roots);
+            return action(scopeElements);
         }
         catch (StaleTokenException exception)
         {
             return failure("StaleElementReference", exception.Message);
         }
-        catch (ElementNotAvailableException exception)
-        {
-            string errorCode = root.StartsWith("uia:", StringComparison.Ordinal)
-                ? "StaleElementReference"
-                : "ProviderFailure";
-            return failure(errorCode, exception.Message);
-        }
         catch (COMException exception)
         {
-            return failure(NativeErrorCode(root, exception.HResult), exception.Message);
+            return failure(NativeErrorCode(searchScope, exception.HResult), exception.Message);
         }
         catch (Win32Exception exception)
         {
@@ -337,38 +324,34 @@ public sealed class ElementFinder : IDisposable
         }
     }
 
-    internal static string NativeErrorCode(string root, int hresult)
+    internal static string NativeErrorCode(string searchScope, int hresult)
     {
         bool tokenBecameUnavailable = hresult == NativeUiaClient.ElementNotAvailableHResult
-            && root.StartsWith("uia:", StringComparison.Ordinal);
+            && searchScope.StartsWith("uia:", StringComparison.Ordinal);
 
         return tokenBecameUnavailable ? "StaleElementReference" : "ProviderFailure";
     }
 
-    private IReadOnlyList<UiaElement> ResolveRoots(string root)
+    private IReadOnlyList<UiaElement> ResolveSearchScope(string searchScope)
     {
-        if (root.StartsWith("uia:", StringComparison.Ordinal))
+        if (searchScope.StartsWith("uia:", StringComparison.Ordinal))
         {
-            if (!elements.TryGet(root, out UiaElement? element))
+            if (!elements.TryGet(searchScope, out UiaElement? element))
             {
                 throw new StaleTokenException();
             }
 
             // A token can still be cached even after its provider has destroyed the element.
-            _ = NativeUia.ReadCurrentProperty(element!, AutomationElement.ProcessIdProperty);
+            _ = NativeUia.ReadCurrentProperty(element!, UiaProperties.ProcessId);
             return new[] { element! };
         }
-        if (root.StartsWith("window:", StringComparison.Ordinal))
+        if (searchScope.StartsWith("window:", StringComparison.Ordinal))
         {
-            TryWindowHandle(root[7..], out IntPtr handle);
+            TryWindowHandle(searchScope[7..], out IntPtr handle);
             try
             {
                 var element = NativeUia.GetElementFromHandle(handle);
                 return element is null ? Array.Empty<UiaElement>() : new[] { element };
-            }
-            catch (ElementNotAvailableException)
-            {
-                return Array.Empty<UiaElement>();
             }
             catch (ArgumentException)
             {
@@ -386,31 +369,31 @@ public sealed class ElementFinder : IDisposable
 
     // Every returned element carries SnapshotProperties in its cache.
     private IEnumerable<UiaElement> Search(
-        UiaElement root, string strategy, string value, bool multiple, IUIAutomationCacheRequest cache)
+        UiaElement searchScope, string strategy, string value, bool multiple, IUIAutomationCacheRequest cache)
     {
         if (strategy != "xpath")
         {
             // Build COM conditions directly, without initializing the managed search API.
             UiaCondition condition = strategy switch
             {
-                "name" => NativeUia.CreatePropertyCondition(AutomationElement.NameProperty, value),
-                "class name" => NativeUia.CreatePropertyCondition(AutomationElement.ClassNameProperty, value),
-                "accessibility id" => NativeUia.CreatePropertyCondition(AutomationElement.AutomationIdProperty, value),
-                _ => NativeUia.CreatePropertyCondition(AutomationElement.ControlTypeProperty, ControlTypes[value])
+                "name" => NativeUia.CreatePropertyCondition(UiaProperties.Name, value),
+                "class name" => NativeUia.CreatePropertyCondition(UiaProperties.ClassName, value),
+                "accessibility id" => NativeUia.CreatePropertyCondition(UiaProperties.AutomationId, value),
+                _ => NativeUia.CreatePropertyCondition(UiaProperties.ControlType, ControlTypes[value])
             };
-            return NativeUia.FindDescendants(root, condition, multiple, cache);
+            return NativeUia.FindDescendants(searchScope, condition, multiple, cache);
         }
 
         LocatorXPath path = LocatorXPath.Parse(value);
         if (CanUseNativeXPathSearch(path))
         {
-            return SearchSingleXPathStep(root, path.Steps[0], multiple, cache);
+            return SearchSingleXPathStep(searchScope, path.Steps[0], multiple, cache);
         }
 
         // Positions, child axes and multi-step paths require a live ControlView walk.
         // This does not generate XML, search page source or retry a failed lookup.
         return path.Select(
-            root,
+            searchScope,
             NativeUia.EnumerateControlViewChildren,
             MatchesControlType,
             Matches).Select(element => NativeUia.BuildCache(element, cache));
@@ -423,13 +406,13 @@ public sealed class ElementFinder : IDisposable
     }
 
     private IEnumerable<UiaElement> SearchSingleXPathStep(
-        UiaElement root, LocatorXPath.Step step, bool multiple, IUIAutomationCacheRequest cache)
+        UiaElement searchScope, LocatorXPath.Step step, bool multiple, IUIAutomationCacheRequest cache)
     {
         var conditions = new List<UiaCondition>();
         if (step.Type != "*")
         {
             conditions.Add(NativeUia.CreatePropertyCondition(
-                AutomationElement.ControlTypeProperty, ControlTypes[step.Type]));
+                UiaProperties.ControlType, ControlTypes[step.Type]));
         }
 
         foreach (var predicate in step.Predicates)
@@ -439,7 +422,7 @@ public sealed class ElementFinder : IDisposable
                 .ToList()));
         }
 
-        return NativeUia.FindDescendants(root, NativeUia.CombineConditions(conditions), multiple, cache);
+        return NativeUia.FindDescendants(searchScope, NativeUia.CombineConditions(conditions), multiple, cache);
     }
 
     private UiaCondition Condition(LocatorXPath.Test test) => test.Contains
@@ -453,15 +436,15 @@ public sealed class ElementFinder : IDisposable
             return true;
         }
 
-        var actual = NativeUia.ReadCurrentProperty(element, AutomationElement.ControlTypeProperty);
-        return Equals(actual, ControlTypes[type]);
+        var actual = NativeUia.ReadCurrentProperty(element, UiaProperties.ControlType);
+        return Equals(actual, UiaControlTypes.ProgrammaticName(ControlTypes[type]));
     }
 
-    private static AutomationProperty Attribute(string name) => name switch
+    private static UiaProperty Attribute(string name) => name switch
     {
-        "Name" => AutomationElement.NameProperty,
-        "ClassName" => AutomationElement.ClassNameProperty,
-        "AutomationId" => AutomationElement.AutomationIdProperty,
+        "Name" => UiaProperties.Name,
+        "ClassName" => UiaProperties.ClassName,
+        "AutomationId" => UiaProperties.AutomationId,
         _ => throw new InvalidOperationException("Unsupported compiled XPath attribute.")
     };
 
@@ -476,49 +459,49 @@ public sealed class ElementFinder : IDisposable
         return actual == test.Value;
     }
 
-    private static readonly AutomationProperty[] SnapshotProperties =
+    private static readonly UiaProperty[] SnapshotProperties =
     {
-        AutomationElement.NameProperty,
-        AutomationElement.ControlTypeProperty,
-        AutomationElement.AutomationIdProperty,
-        AutomationElement.ClassNameProperty,
-        AutomationElement.ProcessIdProperty,
-        AutomationElement.IsEnabledProperty,
-        AutomationElement.IsOffscreenProperty,
-        AutomationElement.NativeWindowHandleProperty,
-        AutomationElement.BoundingRectangleProperty,
-        TogglePattern.ToggleStateProperty,
-        SelectionItemPattern.IsSelectedProperty
+        UiaProperties.Name,
+        UiaProperties.ControlType,
+        UiaProperties.AutomationId,
+        UiaProperties.ClassName,
+        UiaProperties.ProcessId,
+        UiaProperties.IsEnabled,
+        UiaProperties.IsOffscreen,
+        UiaProperties.NativeWindowHandle,
+        UiaProperties.BoundingRectangle,
+        UiaProperties.ToggleState,
+        UiaProperties.IsSelected
     };
 
     // The element must come from Search, which already cached SnapshotProperties.
     private GenericElementSnapshot Snapshot(UiaElement element, string scope)
     {
-        T Read<T>(AutomationProperty property)
+        T Read<T>(UiaProperty property)
         {
             // Lookup snapshots historically used defaults for unsupported properties.
             return (T)NativeUia.ReadCachedProperty(element, property, ignoreDefaultValue: false)!;
         }
 
         // Null when the element does not support the pattern, rather than UIA's default value.
-        var toggleState = NativeUia.ReadCachedProperty(element, TogglePattern.ToggleStateProperty) as ToggleState?;
-        var isSelected = NativeUia.ReadCachedProperty(element, SelectionItemPattern.IsSelectedProperty) as bool?;
+        var toggleState = NativeUia.ReadCachedProperty(element, UiaProperties.ToggleState) as string;
+        var isSelected = NativeUia.ReadCachedProperty(element, UiaProperties.IsSelected) as bool?;
 
-        var bounds = Read<System.Windows.Rect>(AutomationElement.BoundingRectangleProperty);
+        var bounds = Read<ScreenBounds>(UiaProperties.BoundingRectangle);
         return new GenericElementSnapshot(
             ElementId: "", // Assigned only after every snapshot in the batch succeeds.
-            Name: Read<string>(AutomationElement.NameProperty),
-            ControlType: Read<ControlType>(AutomationElement.ControlTypeProperty).ProgrammaticName,
-            AutomationId: Read<string>(AutomationElement.AutomationIdProperty),
-            ClassName: Read<string>(AutomationElement.ClassNameProperty),
-            ProcessId: Read<int>(AutomationElement.ProcessIdProperty),
-            IsEnabled: Read<bool>(AutomationElement.IsEnabledProperty),
-            IsOffscreen: Read<bool>(AutomationElement.IsOffscreenProperty),
-            NativeWindowHandle: Read<int>(AutomationElement.NativeWindowHandleProperty),
-            Bounds: new ScreenBounds(bounds.X, bounds.Y, bounds.Width, bounds.Height),
+            Name: Read<string>(UiaProperties.Name),
+            ControlType: Read<string>(UiaProperties.ControlType),
+            AutomationId: Read<string>(UiaProperties.AutomationId),
+            ClassName: Read<string>(UiaProperties.ClassName),
+            ProcessId: Read<int>(UiaProperties.ProcessId),
+            IsEnabled: Read<bool>(UiaProperties.IsEnabled),
+            IsOffscreen: Read<bool>(UiaProperties.IsOffscreen),
+            NativeWindowHandle: Read<int>(UiaProperties.NativeWindowHandle),
+            Bounds: bounds,
             ClickPoint: new ScreenPoint(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2),
             Scope: scope,
-            ToggleState: toggleState?.ToString(),
+            ToggleState: toggleState,
             IsSelected: isSelected);
     }
 

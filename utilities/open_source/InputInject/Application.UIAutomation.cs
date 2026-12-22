@@ -12,27 +12,27 @@ public partial class Application : IDisposable
     private bool uiaDisposed;
 
     /// <summary>Finds the first matching descendant in the requested live UIA scope.</summary>
-    public GenericLookupResult FindElement(string strategy, string value, string root = "desktop")
+    public GenericLookupResult FindElement(string strategy, string value, string searchScope = "desktop")
     {
-        return GetElementFinder().Find(strategy, value, root, multiple: false);
+        return GetElementFinder().Find(strategy, value, searchScope, multiple: false);
     }
 
     /// <summary>Finds matching descendants, up to the finder's explicit result limit.</summary>
-    public GenericLookupResult FindElements(string strategy, string value, string root = "desktop")
+    public GenericLookupResult FindElements(string strategy, string value, string searchScope = "desktop")
     {
-        return GetElementFinder().Find(strategy, value, root, multiple: true);
+        return GetElementFinder().Find(strategy, value, searchScope, multiple: true);
     }
 
     /// <summary>Explicitly captures ControlView XML. Element lookups never call this method.</summary>
-    public PageSourceResult GetPageSource(string root = "desktop")
+    public PageSourceResult GetPageSource(string searchScope = "desktop")
     {
-        return GetElementFinder().GetPageSource(root);
+        return GetElementFinder().GetPageSource(searchScope);
     }
 
-    /// <summary>Closes a window root or element token through UIA WindowPattern.Close.</summary>
-    public UiaActionResult CloseWindow(string root)
+    /// <summary>Closes a window search scope or element token through UIA WindowPattern.Close.</summary>
+    public UiaActionResult CloseWindow(string searchScope)
     {
-        return GetElementFinder().CloseWindow(root);
+        return GetElementFinder().CloseWindow(searchScope);
     }
 
     private ElementFinder GetElementFinder()

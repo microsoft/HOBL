@@ -319,23 +319,23 @@ class TeamsInstall(core.app_scenario.Scenario):
                 # self._call(["powershell.exe", "start ms-teams"], blocking=False)
                 # time.sleep(15)
 
-                try:
-                    logging.info("Checking for Use another account or sign up")
-                    desktop.find_element_by_xpath("//*[contains(@Name, 'another account')]").click()
-                    logging.info("Clicked Use another account or sign up.")
-                    time.sleep(5)
+                # try:
+                #     logging.info("Checking for Use another account or sign up")
+                #     desktop.find_element_by_xpath("//*[contains(@Name, 'another account')]").click()
+                #     logging.info("Clicked Use another account or sign up.")
+                #     time.sleep(5)
 
-                    try:
-                        # Look for Use another account or sign up a seconed time since sometimes in other window
-                        logging.info("Checking for Use another account or sign up")
-                        desktop.find_element_by_xpath("//*[contains(@Name, 'another account')]").click()
-                        logging.info("Clicked Use another account or sign up.")
-                        time.sleep(5)
-                    except:
-                        logging.info("Did not see 'Use another account or sign up a second time.'")
+                #     try:
+                #         # Look for Use another account or sign up a seconed time since sometimes in other window
+                #         logging.info("Checking for Use another account or sign up")
+                #         desktop.find_element_by_xpath("//*[contains(@Name, 'another account')]").click()
+                #         logging.info("Clicked Use another account or sign up.")
+                #         time.sleep(5)
+                #     except:
+                #         logging.info("Did not see 'Use another account or sign up a second time.'")
 
-                except:
-                    logging.info("Did not see 'Use another account or sign up the first time.'")
+                # except:
+                #     logging.info("Did not see 'Use another account or sign up the first time.'")
 
                 # Get a new Teams window driver
                 logging.info("Creating Teams Driver")
@@ -355,30 +355,27 @@ class TeamsInstall(core.app_scenario.Scenario):
                 #Attempts to enter credentials
                 time.sleep(20)
                 # ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
-                self._send_text(self.msa_account + Keys.ENTER)
+                self._send_text(self.msa_account + Keys.ENTER)                
                 logging.info("Signing in.")
                 time.sleep(10)
 
             except:
                 logging.debug("Did not see 'Use another account or sign up.'")
 
-            # Look for Sign in field
+            # Look for sign in window
             try:
-                logging.info("Checking for sign in field...")
-                email_box = WebDriverWait(desktop, 30).until(EC.presence_of_element_located((By.XPATH, "//*[contains(@Name, 'mail, phone, or Skype') or contains(@Name, 'Sign in')]")))
-                time.sleep(1)
-                email_box.click()
+                logging.info("Checking for sign in window...")
+                email_box = WebDriverWait(desktop, 30).until(EC.presence_of_element_located((By.XPATH, "//*[contains(@Name, 'Email or phone')]")))
                 time.sleep(1)
                 email_box.click()
                 time.sleep(1)
                 # ActionChains(desktop).send_keys(self.msa_account + Keys.RETURN).perform()
-                self._send_text(self.msa_account + Keys.ENTER)
+                self._send_text(self.msa_account + Keys.ENTER)               
                 logging.info("Signing in.")
                 time.sleep(15)
             except:
                 # self._page_source(desktop)
                 logging.info("Did not find sign in field")
-
             # Look for Password field
             try:
                 logging.info("Checking for Password field...")

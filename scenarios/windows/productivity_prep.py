@@ -1166,7 +1166,16 @@ class ProductivityPrep(core.app_scenario.Scenario):
             self._page_source(self.word_driver)
             raise e
 
-        ribbon = self.word_driver.find_element_by_name("Ribbon")
+        # try:
+        #     self.word_driver.find_element_by_xpath("/Pane[@Name='MsoDockLeft']").find_element_by_name("Close pane").click()
+        #     logging.info("Closed Word Navigation pane.")
+        #     time.sleep(1)
+        # except:
+        #     pass
+
+        # ribbon = self.word_driver.find_element_by_name("Ribbon")
+        # Window-wide native Find can skip the ribbon dock in Word; walk to it instead.
+        ribbon = self.word_driver.find_element_by_xpath("/Pane/ToolBar/Pane[@Name='Ribbon']")
         try:
             # If "Ribbon Display Options" is present, then ribbon is visible
             ribbon.find_element_by_name("Ribbon Display Options")
@@ -1367,7 +1376,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     self.word_driver.find_element_by_name("Got it").click()
                 except:
                     pass
-                self.word_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+                # self.word_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+                self.word_driver.find_element_by_xpath("/Pane/ToolBar/Pane[@Name='Ribbon']").find_element_by_name("Close").click()
         except:
             logging.error("Unable to close Word.")
             pass
@@ -1528,7 +1538,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(3)
         except:
             pass
-        app_driver.find_element_by_name("File Tab").click()
+        self._page_source(app_driver, "file_tab")
+        # app_driver.find_element_by_name("File Tab").click()
+        # app_driver.find_element_by_xpath("/Pane[@Name='MsoDockTop']").find_element_by_name("File Tab").click()
+        # Window-wide native Find can skip the ribbon dock in Word; the dock is unnamed in Excel.
+        app_driver.find_element_by_xpath("/Pane/ToolBar/Pane[@Name='Ribbon']").find_element_by_name("File Tab").click()
         time.sleep(1)
         app_driver.find_element_by_name("Info").click()
         time.sleep(3)
