@@ -296,6 +296,11 @@ if (-not $WorkloadDrive) {
         "Run the FastAPI prep script first to install the correct Python version." | log
         Exit 1
     }
+} else {
+    # Refresh process-only PATH so prep-installed tools (e.g. git) are visible even when the RPC service has a stale PATH.
+    $machinePath = [System.Environment]::GetEnvironmentVariable('PATH', 'Machine')
+    $userPath = [System.Environment]::GetEnvironmentVariable('PATH', 'User')
+    $env:PATH = (@($machinePath, $userPath) | Where-Object { $_ }) -join ';'
 }
 
 $workload = & "$PSScriptRoot\fast_api_workload.ps1" -WorkloadDrive $WorkloadDrive -RequireDevDrive:$RequireDevDrive -MinFreeBytes 512MB
