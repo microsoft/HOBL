@@ -14,10 +14,6 @@ import os
 import core.app_scenario
 from core.parameters import Params
 import time
-# from selenium.webdriver.common.action_chains import ActionChains
-# from selenium.webdriver.common.keys import Keys
-# import selenium.common.exceptions as exceptions
-# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
 from core.inputinject_uia import Keys, TimeoutException, NoSuchElementException
 
 class LVP(core.app_scenario.Scenario):
@@ -165,12 +161,8 @@ class LVP(core.app_scenario.Scenario):
             time.sleep(2)
 
             # Inject space to pause video using ActionChains
-            # ActionChains(self.driver).send_keys(Keys.SPACE).perform()
             self._send_text(Keys.SPACE)
             
-            # ActionChains(self.driver).move_to_element(
-            #     self.driver.find_element_by_class_name("LandmarkTarget")
-            # ).perform()
 
             time.sleep(2)
 
@@ -193,10 +185,8 @@ class LVP(core.app_scenario.Scenario):
             ).click()
 
             # Inject space to resume
-            # ActionChains(self.driver).send_keys(Keys.SPACE).perform()
             self._send_text(Keys.SPACE)
 
-            # ActionChains(self.driver).move_by_offset(-200, -200).perform()
             self.driver.move_by_offset(-200, -200)
         except:
             # Navigate to Personal menu
@@ -226,7 +216,6 @@ class LVP(core.app_scenario.Scenario):
 
             # Move mouse away from the menu
             time.sleep(5)
-            # ActionChains(self.driver).move_by_offset(150, -150).perform()
             self.driver.move_by_offset(150, -150)
 
     def tearDown(self):

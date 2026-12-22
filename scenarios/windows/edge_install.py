@@ -10,14 +10,6 @@ import core.app_scenario
 from core.parameters import Params
 import os
 import time
-# from appium import webdriver
-# import selenium.common.exceptions as exceptions
-# from selenium.webdriver.common.keys import Keys
-# from selenium.webdriver.common.touch_actions import TouchActions
-# from selenium.webdriver.common.action_chains import ActionChains
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.inputinject_uia import Keys, WebDriverWait, EC, By
 
 
@@ -154,7 +146,6 @@ class EdgeInstall(core.app_scenario.Scenario):
             app_elem = self._get_app_tray(self.desktop).find_element_by_name("Microsoft Edge " + icon_version + "- 1 running window")
             # app_elem = self._get_app_tray(self.desktop).find_element_by_xpath('//Button[contains(@Name, "Edge ' + edge_version + '")]')
             error = "Can't context click Microsoft Edge icon"
-            # ActionChains(self.desktop).context_click(app_elem).perform()
             app_elem.context_click()
             time.sleep(1)
             error = "Can't find Pin to taskbar"
@@ -176,7 +167,6 @@ class EdgeInstall(core.app_scenario.Scenario):
                     try:
                         popup_btn.click()
                     except Exception:
-                        # ActionChains(self.desktop).move_to_element(popup_btn).click().perform()
                         popup_btn.click()
                 except Exception:
                     pass
@@ -209,7 +199,6 @@ class EdgeInstall(core.app_scenario.Scenario):
                 try:
                     popup_btn.click()
                 except Exception:
-                    # ActionChains(self.desktop).move_to_element(popup_btn).click().perform()
                     popup_btn.click()
             except Exception:
                 pass
@@ -238,7 +227,6 @@ class EdgeInstall(core.app_scenario.Scenario):
         try:
             maximize_elem = self.browser_driver.find_element_by_xpath('//Pane/Button[@Name="Maximize"]')
             if (maximize_elem.size["height"] != 0):
-                # ActionChains(self.browser_driver).move_to_element_with_offset(maximize_elem, 30, 30).click().perform()
                 maximize_elem.click()
                 time.sleep(3)
         except:

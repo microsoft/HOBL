@@ -12,13 +12,8 @@ import builtins
 import logging
 import os
 import time
-# import appium.common.exceptions as exceptions
 import core.app_scenario
-# import selenium.common.exceptions as exceptions
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.parameters import Params
-# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
 from core.inputinject_uia import EC, By, TimeoutException, NoSuchElementException
 
 

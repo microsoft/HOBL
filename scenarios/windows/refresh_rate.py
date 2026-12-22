@@ -8,9 +8,6 @@
 import time
 import logging
 
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.inputinject_uia import WebDriverWait, EC, By
 
 from core.parameters import Params

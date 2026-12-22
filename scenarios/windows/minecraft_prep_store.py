@@ -11,18 +11,8 @@ import builtins
 import logging
 import os
 import time
-# import appium.common.exceptions as exceptions
-# from appium import webdriver
 import core.app_scenario
-# import selenium.common.exceptions as exceptions
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.parameters import Params
-# from selenium import webdriver
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
-# from selenium.webdriver.common.keys import Keys
-# from selenium.webdriver.common.action_chains import ActionChains
 from core.inputinject_uia import EC, By, WebDriverWait, TimeoutException, NoSuchElementException, Keys
 
 
@@ -76,7 +66,6 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
         #     time.sleep(10)
         try:
             # If already isntalled, try to play
-            # ActionChains(driver).move_by_offset(-10, 10).perform()
             driver.move_by_offset(-10, 10)
             time.sleep(2)
             try:
@@ -147,7 +136,6 @@ class Minecraft_Prep_Store(core.scenarios.app_scenario.Scenario):
                 WebDriverWait(driver, 50).until(EC.presence_of_element_located((By.XPATH, '//Button[@Name="Install"]'))).click()
                 try:
                     time.sleep(5)
-                    # ActionChains(driver).send_keys(Keys.ESCAPE).perform()
                     self._send_text(Keys.ESCAPE)
                     #WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, '//Button[@Name="Cancel"]'))).click()
                 except:

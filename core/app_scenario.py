@@ -1357,14 +1357,14 @@ class Scenario(unittest.TestCase):
                     output2 = self._host_call(fail_callback + " " + os.path.abspath(self.result_dir))
                 self.fail()           
 
-    # Start Win App Driver on the DUT
-    def _startWinAppDriver(self, winAppDriverPath=None):
-        # Windows UI automation now uses the InputInject UIA plugin; no server to start.
-        logging.debug("_startWinAppDriver: not needed with InputInject UIA; skipped.")
-        # if winAppDriverPath is None:
-        #     winAppDriverPath = self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"
-        # self._call([winAppDriverPath, self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
-        # time.sleep(1)
+    # # Start Win App Driver on the DUT
+    # def _startWinAppDriver(self, winAppDriverPath=None):
+    #     # Windows UI automation now uses the InputInject UIA plugin; no server to start.
+    #     logging.debug("_startWinAppDriver: not needed with InputInject UIA; skipped.")
+    #     # if winAppDriverPath is None:
+    #     #     winAppDriverPath = self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"
+    #     # self._call([winAppDriverPath, self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
+    #     # time.sleep(1)
 
     # Create a new driver for the DUT
     def _launchApp(self, desired_caps, track_driver = True):

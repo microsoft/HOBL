@@ -5,8 +5,6 @@ import core.app_scenario
 from core.parameters import Params
 import logging
 import time
-# from selenium.webdriver.common.action_chains import ActionChains
-# from selenium.webdriver.common.keys import Keys
 from core.inputinject_uia import Keys
  
 # Tutorial for creating a scenario:
@@ -41,7 +39,6 @@ class HelloWorld(core.app_scenario.Scenario):
         # Launch Notepad
         logging.info("Launching Notepad.")
         self._get_search_button(self.desktop_driver).click()
-        # ActionChains(self.desktop_driver).send_keys("notepad" + Keys.ENTER).perform()
         self._send_text("notepad" + Keys.ENTER)
         time.sleep(6)
 

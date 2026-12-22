@@ -11,12 +11,7 @@ import logging
 import time
 import os
 import core.app_scenario
-# from selenium.webdriver.common.keys import Keys
 from core.parameters import Params
-# from selenium.webdriver.common.action_chains import ActionChains
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.inputinject_uia import Keys, WebDriverWait, EC, By
 import core.call_rpc as rpc
 
@@ -83,21 +78,18 @@ class oneDrivePrep(core.app_scenario.Scenario):
                 self.fail("Could not find email field to enter email address.")
 
             time.sleep(1)
-            # ActionChains(self.driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
             self._send_text(Keys.CONTROL + "a" + Keys.CONTROL)
             time.sleep(1)
             # self._call([os.path.join(self.dut_exec_path, "InputInject", "InputInject.exe"), r"""[{'cmd':'type','delay':['50'],'keys':'""" + self.onedrive_username + r"""'}]"""])
             rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", self.onedrive_username, 50) # Clear any previous input
 
             # email_field.send_keys(self.onedrive_username)
-            # ActionChains(self.driver).send_keys(self.onedrive_username).perform()
             time.sleep(1)
             self.driver.find_element_by_name("Sign in").click()
             time.sleep(10)
             try:
                 logging.info("Entering email password for OneDrive")
                 self.driver.find_element_by_xpath('//*[contains(@Name, "Enter the password for")]').click()
-                # ActionChains(self.driver).send_keys(self.onedrive_password).perform()
                 rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", self.onedrive_password, 50) # Clear any previous input
                 time.sleep(1)
                 self.driver.find_element_by_name("Sign in").click()
@@ -118,7 +110,6 @@ class oneDrivePrep(core.app_scenario.Scenario):
         time.sleep(2)
 
         # Inject ESCAPE just in case Start menu was left open
-        # ActionChains(self.driver).send_keys(Keys.ESCAPE).perform()
         self._send_text(Keys.ESCAPE)
         time.sleep(1)
 
@@ -171,20 +162,17 @@ class oneDrivePrep(core.app_scenario.Scenario):
         #         self.fail("Could not find email field to enter email address.")
 
         #     time.sleep(1)
-        #     ActionChains(self.driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
         #     time.sleep(1)
         #     # self._call([os.path.join(self.dut_exec_path, "InputInject", "InputInject.exe"), r"""[{'cmd':'type','delay':['50'],'keys':'""" + self.onedrive_username + r"""'}]"""])
         #     rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", self.onedrive_username, 50) # Clear any previous input
 
         #     # email_field.send_keys(self.onedrive_username)
-        #     # ActionChains(self.driver).send_keys(self.onedrive_username).perform()
         #     time.sleep(1)
         #     self.driver.find_element_by_name("Sign in").click()
         #     time.sleep(10)
         #     try:
         #         logging.info("Entering email password for OneDrive")
         #         self.driver.find_element_by_xpath('//*[contains(@Name, "Enter the password for")]').click()
-        #         # ActionChains(self.driver).send_keys(self.onedrive_password).perform()
         #         rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", self.onedrive_password, 50) # Clear any previous input
         #         time.sleep(1)
         #         self.driver.find_element_by_name("Sign in").click()
@@ -230,19 +218,16 @@ class oneDrivePrep(core.app_scenario.Scenario):
         #             except:
         #                 self.fail("Could not find email field to enter email address.")
         #             time.sleep(1)
-        #             ActionChains(self.driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
         #             time.sleep(1)
         #             # self._call([os.path.join(self.dut_exec_path, "InputInject", "InputInject.exe"), r"""[{'cmd':'type','delay':['50'],'keys':'""" + self.onedrive_username + r"""'}]"""])
         #             rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", self.onedrive_username, 50) # Clear any previous input
         #             # email_field.send_keys(self.onedrive_username)
-        #             # ActionChains(self.driver).send_keys(self.onedrive_username).perform()
         #             time.sleep(1)
         #             self.driver.find_element_by_name("Sign in").click()
         #             time.sleep(5)
         #             try:
         #                 logging.info("Entering email password for OneDrive")
         #                 self.driver.find_element_by_xpath('//*[contains(@Name, "Enter the password for")]').click()
-        #                 # ActionChains(self.driver).send_keys(self.onedrive_password).perform()
         #                 rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", self.onedrive_password, 50) # Clear any previous input
         #                 time.sleep(1)
         #                 self.driver.find_element_by_name("Sign in").click()
@@ -259,8 +244,6 @@ class oneDrivePrep(core.app_scenario.Scenario):
         #         time.sleep(3)
         #     except:
         #         pass
-        #     # ActionChains(self.driver).send_keys(Keys.TAB).perform()
-        #     # ActionChains(self.driver).send_keys(Keys.ENTER).perform()
         #     time.sleep(15)
         #     try:
         #         self.driver.find_element_by_name("Next").click()
@@ -345,7 +328,6 @@ class oneDrivePrep(core.app_scenario.Scenario):
         #     time.sleep(10)
         #     self._page_source(self.driver, name="password")
         #     self.driver.find_element_by_xpath('//*[contains(@Name, "Enter password")]')
-        #     ActionChains(self.driver).send_keys(self.onedrive_password).perform()
         #     time.sleep(1)
         #     self.driver.find_element_by_name("Sign in").click()
         #     time.sleep(20)
@@ -369,7 +351,6 @@ class oneDrivePrep(core.app_scenario.Scenario):
 
         #     # WebDriverWait(self.driver, 60).until(EC.presence_of_element_located((By.NAME, 'Results')))
         #     # app_item = self.driver.find_element_by_name("Results").find_element_by_xpath('//*[contains(@Name,"OneDrive")]')
-        #     # ActionChains(self.driver).click(app_item).perform()
         #     # time.sleep(5)
 
         #     ## Launch OneDrive by command
@@ -403,10 +384,8 @@ class oneDrivePrep(core.app_scenario.Scenario):
                 time.sleep(8)
                 pass
             ele = self.driver.find_element_by_xpath('//Button[contains(@Name,"OneDrive")]')
-            # ActionChains(self.driver).move_to_element(ele).perform()
             self.driver.move_to_element(ele)
             time.sleep(1)
-            # ActionChains(self.driver).context_click().perform()
             ele.context_click()
             time.sleep(5)
             try:
@@ -417,25 +396,19 @@ class oneDrivePrep(core.app_scenario.Scenario):
                 # This workaround seems to help onedrive to focus on gear icon (settings) when right clicking and selecting it once allows right click to function as intended. 
                 self.driver.find_element_by_xpath("//*[contains(@Name, 'Show Desktop')]").click()
                 time.sleep(1)
-                # ActionChains(self.driver).move_to_element(ele).perform()
                 self.driver.move_to_element(ele)
                 time.sleep(1)
-                # ActionChains(self.driver).context_click().perform()
                 ele.context_click()
                 time.sleep(1)
-                # ActionChains(self.driver).send_keys(Keys.ENTER).perform()
                 self._send_text(Keys.ENTER)
                 time.sleep(1)
                 self.driver.find_element_by_xpath("//*[contains(@Name, 'Show Desktop')]").click()
-                # ActionChains(self.driver).move_to_element(ele).perform()
                 self.driver.move_to_element(ele)
                 time.sleep(1)
-                # ActionChains(self.driver).context_click().perform()
                 ele.context_click()
                 time.sleep(5)
                 self.driver.find_element_by_xpath('//MenuItem[contains(@Name,"Settings")]').click()
             # try:
-            #     ActionChains(self.driver).context_click(self.driver.find_element_by_name("Control Host").find_element_by_name("OneDrive - Personal")).perform()
             #     time.sleep(1)
             # except:
             #     pass
@@ -453,10 +426,8 @@ class oneDrivePrep(core.app_scenario.Scenario):
             # time.sleep(2)
 
             # app_item = self.driver.find_element_by_name("Results").find_element_by_xpath('//*[contains(@Name,"OneDrive")]')
-            # ActionChains(self.driver).click(app_item).perform()
             # time.sleep(2)
 
-            # ActionChains(self.driver).context_click(self.driver.find_element_by_name("Control Host").find_element_by_name("OneDrive")).perform()
             # time.sleep(1)
             try:
                 # Finding "Settings" throws an exception in one of the latest OS and below one works
@@ -471,13 +442,10 @@ class oneDrivePrep(core.app_scenario.Scenario):
         #     time.sleep(1)
         # except:
         #     logging.info("Sending ESCAPE sequence")
-        #     ActionChains(self.driver).send_keys(Keys.ESCAPE).perform()
         #     time.sleep(1)
         #     logging.info("Trying to move cursor")
-        #     ActionChains(self.driver).move_by_offset(0, 10).perform()
         #     time.sleep(1)
         #     logging.info("Trying to right click on OneDrive")
-        #     ActionChains(self.driver).context_click().perform()
         #     time.sleep(1)
         #     logging.info("Trying to select Settings")
         #     self.driver.find_element_by_name("Settings").click()
@@ -594,7 +562,6 @@ class oneDrivePrep(core.app_scenario.Scenario):
 
     def slow_send_keys(self, keys):
         for key in keys:
-            # ActionChains(self.driver).send_keys(key).perform()
             self._send_text(key)
             time.sleep(0.5)
 

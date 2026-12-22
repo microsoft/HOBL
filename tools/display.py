@@ -675,9 +675,6 @@ class Tool(Scenario):
 
     def _find_drr_toggle(self, driver):
         """Scroll down and find the DRR toggle element."""
-        # from selenium.webdriver.common.keys import Keys
-        # from selenium.webdriver.common.action_chains import ActionChains
-        # ActionChains(driver).send_keys(Keys.PAGE_DOWN).perform()
         from core.inputinject_uia import Keys
         self._send_text(Keys.PAGE_DOWN)
         time.sleep(1)
@@ -711,9 +708,6 @@ class Tool(Scenario):
 
     def _set_refresh_rate(self, driver, hz):
         """Set refresh rate via dropdown. Returns previous Hz string or None if unchanged."""
-        # from selenium.webdriver.support.ui import WebDriverWait
-        # from selenium.webdriver.support import expected_conditions as EC
-        # from selenium.webdriver.common.by import By
         from core.inputinject_uia import WebDriverWait, EC, By
 
         rr_combo = self._find_rr_combo(driver)

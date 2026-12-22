@@ -13,12 +13,7 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 import os
-# from selenium.webdriver.common.action_chains import ActionChains
-# from selenium.webdriver.common.keys import Keys
 import time
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.inputinject_uia import Keys, WebDriverWait, EC, By
 import utilities.call_rpc as rpc
 
@@ -147,7 +142,6 @@ class OfficeInstall(core.app_scenario.Scenario):
             # desktop.implicitly_wait(30)
 
             # Inject ESCAPE just in case Start menu was left open
-            # ActionChains(desktop).send_keys(Keys.ESCAPE).perform()
             self._send_text(Keys.ESCAPE)
             # Open Word
             app = "Word"
@@ -155,7 +149,6 @@ class OfficeInstall(core.app_scenario.Scenario):
             time.sleep(5)        
             # Type slowly in Start menu, send 1 character at a time, otherwise Windows drops characters
             for key in "app:" + app:
-                # ActionChains(desktop).send_keys(key).perform()
                 self._send_text(key)
                 time.sleep(0.5)        
             time.sleep(10)

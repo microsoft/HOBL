@@ -14,8 +14,6 @@ import sys
 import core.app_scenario
 from core.parameters import Params
 import time
-# from appium import webdriver
-# from selenium.common.exceptions import NoSuchElementException
 from core.inputinject_uia import NoSuchElementException
 
 

@@ -158,6 +158,10 @@ class InputInjectUIAError(RuntimeError):
     """
 
 
+class UiaProviderFailure(InputInjectUIAError):
+    """The app's UIA provider failed the query, e.g. while a popup was being added."""
+
+
 class _SearchContext:
     _find_by_suffixes = {
         "name": "name",
@@ -273,6 +277,8 @@ class UiaDriver(_SearchContext):
                 raise NoSuchElementException(message)
             if code == "StaleElementReference":
                 raise StaleElementReferenceException(message)
+            if code == "ProviderFailure":
+                raise UiaProviderFailure(message)
             raise InputInjectUIAError(message)
         return result
 
@@ -286,6 +292,7 @@ class UiaDriver(_SearchContext):
         deadline = end if previous is None else min(end, previous)
         # A zero implicit wait must still allow one ordinary RPC.
         self._deadline = previous if self._implicit_wait == 0 else deadline
+        provider_retries = 3
         try:
             while True:
                 try:
@@ -302,6 +309,13 @@ class UiaDriver(_SearchContext):
                         raise  # FindElements must return an empty list, not NotFound.
                     if time.monotonic() >= deadline:
                         raise
+                except UiaProviderFailure as error:
+                    if provider_retries == 0:
+                        raise
+                    provider_retries -= 1
+                    logging.warning(f"UIA search {value!r} hit {error}; retrying.")
+                    time.sleep(0.5)
+                    continue
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     return []

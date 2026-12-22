@@ -12,18 +12,8 @@ import builtins
 import logging
 import os
 import time
-# import appium.common.exceptions as exceptions
-# from appium import webdriver
 import core.app_scenario
-# import selenium.common.exceptions as exceptions
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.parameters import Params
-# from selenium import webdriver
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
-# from selenium.webdriver.common.keys import Keys
-# from selenium.webdriver.common.action_chains import ActionChains
 from core.inputinject_uia import EC, By, WebDriverWait, TimeoutException, NoSuchElementException, Keys
 
 
@@ -57,7 +47,6 @@ class Netflix_app(core.app_scenario.Scenario):
         # Search for video
         self.driver.find_element_by_xpath('//*[contains(@Name,"Search")]').click()
         time.sleep(2)
-        # ActionChains(self.driver).send_keys(self.title + Keys.RETURN).perform()
         self._send_text(self.title + Keys.ENTER)
         time.sleep(2)
         self.driver.find_element_by_xpath('//*[contains(@Name,"' + self.title + '")]').click()
@@ -70,7 +59,6 @@ class Netflix_app(core.app_scenario.Scenario):
         # Maximize window
         self.driver.maximize_window()
         time.sleep(1)
-        # ActionChains(self.driver).move_by_offset(-50, -50).perform()
         self.driver.move_by_offset(-50, -50)
         fullscreen = self.driver.find_element_by_name("Fullscreen")
         fullscreen.click()

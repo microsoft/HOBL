@@ -9,8 +9,6 @@ from core.parameters import Params
 from core.app_scenario import Scenario
 import logging
 import time
-# from selenium.webdriver.common.action_chains import ActionChains
-# from selenium.webdriver.common.keys import Keys
 from core.inputinject_uia import Keys
 
 class Tool(Scenario):
@@ -34,7 +32,6 @@ class Tool(Scenario):
 
         logging.info("Starting Live Translation Ribbon")
 
-        # ActionChains(self.desktop).key_down(Keys.CONTROL).key_down(Keys.META).send_keys("l").key_up(Keys.META).key_up(Keys.CONTROL).perform()
         self._send_text(Keys.CONTROL + Keys.META + "l" + Keys.META + Keys.CONTROL)
         time.sleep(3)
         # Try to look for downloading of model

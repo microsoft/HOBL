@@ -10,17 +10,8 @@ import os
 import logging
 import time
 from core.parameters import Params
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
-# from selenium.common.exceptions import NoSuchWindowException
-# from selenium.common.exceptions import ElementNotVisibleException
-# from selenium.common.exceptions import TimeoutException
-# from selenium.common.exceptions import NoSuchElementException
-# from selenium.webdriver.common.keys import Keys
 from core.inputinject_uia import WebDriverWait, EC, By, StaleElementReferenceException, TimeoutException, NoSuchElementException, Keys
 import core.app_scenario
-# from selenium.webdriver.common.action_chains import ActionChains
 
 
 class StorePrep(core.app_scenario.Scenario):

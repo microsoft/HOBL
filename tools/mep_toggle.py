@@ -20,10 +20,6 @@ import builtins
 import logging
 import core.app_scenario
 from core.parameters import Params
-# from selenium.common.exceptions import NoSuchElementException
-# from selenium.webdriver.common.keys import Keys
-# import selenium.common.exceptions as exceptions
-# from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
 from core.inputinject_uia import Keys, TimeoutException, NoSuchElementException
 
 

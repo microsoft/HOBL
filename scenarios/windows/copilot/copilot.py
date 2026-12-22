@@ -10,13 +10,6 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 import time, os
-# from selenium.common.exceptions import NoSuchElementException
-# from selenium.webdriver.common.keys import Keys
-# from selenium.webdriver.common.action_chains import ActionChains
-# from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
-# from selenium.webdriver.support.ui import WebDriverWait
-# from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.common.by import By
 from core.inputinject_uia import NoSuchElementException, Keys, WebDriverWait, EC, By
 import core.action_list
 
@@ -145,18 +138,14 @@ class Copilot(core.app_scenario.Scenario):
             try:
                 apps_elem.find_element_by_xpath('//Button[contains(@Name,"Copilot")]')
             except:
-                # ActionChains(self.desktop).key_down(Keys.META).key_up(Keys.META).perform()
                 self._send_text(Keys.META + Keys.META)
                 time.sleep(1)
-                # ActionChains(self.desktop).send_keys("Copilot").perform()
                 self._send_text("Copilot")
                 time.sleep(1)
-                # ActionChains(self.desktop).key_down(Keys.ENTER).key_up(Keys.ENTER).perform()
                 self._send_text(Keys.ENTER)
                 time.sleep(5)
 
                 copilot_icon = apps_elem.find_element_by_xpath('//Button[contains(@Name,"Copilot")]')
-                # ActionChains(self.desktop).context_click(copilot_icon).perform()
                 copilot_icon.context_click()
                 time.sleep(1)
                 pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
@@ -171,7 +160,6 @@ class Copilot(core.app_scenario.Scenario):
             # Open copilot and look for copilot_driver
             self.launchOrSwitchApp(alist, "Copilot")
             #alist.recordTyping(self.desktop, Keys.META + "c", "open copilot with shortkey", type_now=False ,delay = self.typing_delay, perf="1")
-            #ActionChains(self.desktop).key_down(Keys.META).send_keys("c").key_up(Keys.META).perform()
             alist.recordSleep(10, "sleep", perf="1")
 
             self.copilot_driver = WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//Window[contains(@Name, "Copilot")]')))
@@ -205,8 +193,6 @@ class Copilot(core.app_scenario.Scenario):
                 # password.click()
                 # password.send_keys(self.dut_password)
                 # self.desktop.send_keys(self.dut_password)
-                # ActionChains(self.desktop).send_keys(self.dut_password).perform()
-                # ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
                 self._send_text(self.dut_password)
                 self._send_text(Keys.ENTER)
                 time.sleep(5)
@@ -806,7 +792,6 @@ class Copilot(core.app_scenario.Scenario):
                         logging.debug("Killing troubleshooter")
                         self._kill("GetHelp.exe")
                         time.sleep(5)
-                        # ActionChains(self.desktop).key_down(Keys.META).send_keys("c").key_up(Keys.META).perform() #launch copilot again
                         self._send_text(Keys.META + "c" + Keys.META) #launch copilot again
                     except:
                         pass
