@@ -62,7 +62,9 @@ try {
 
 "-- Installing OpenJDK 25" | log
 $jdkVersion = "25.0.5.103"  # WinGet version of Microsoft OpenJDK 25.0.5.1-1
-winget install --id Microsoft.OpenJDK.25 --source winget --version $jdkVersion --accept-source-agreements --accept-package-agreements
+winget install --id Microsoft.OpenJDK.25 --source winget --version $jdkVersion --accept-source-agreements --accept-package-agreements 2>&1 | log
+# WinGet can return nonzero when the pinned version is already installed.
+"winget exit code: $LASTEXITCODE" | log
 
 "-- Installing git" | log
 winget install --id git.git --source winget --accept-source-agreements --accept-package-agreements
@@ -75,6 +77,10 @@ if ($javaHome -and (Test-Path "$javaHome\bin\java.exe")) {
     $Env:JAVA_HOME = $javaHome
     "Set JAVA_HOME to: $javaHome" | log
 } else {
+    $installed = Get-ChildItem "HKLM:\SOFTWARE\Microsoft\JDK" -ErrorAction SilentlyContinue | ForEach-Object PSChildName
+    if (-not $installed) { $installed = "none found" }
+    "Installed Microsoft JDK versions: $($installed -join ', ')" | log
+    winget list --id Microsoft.OpenJDK.25 --source winget --disable-interactivity 2>&1 | log
     " ERROR - Could not find Microsoft OpenJDK $jdkVersion after installation" | log
     Exit 1
 }
