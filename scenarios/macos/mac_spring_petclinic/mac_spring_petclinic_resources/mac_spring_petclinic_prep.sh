@@ -4,7 +4,10 @@
 
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
-RESOURCES=$(cd "$(dirname "$0")" && pwd) || exit 1
+RESOURCES=$(cd "$(dirname "$0")" && pwd) || {
+    echo " ERROR - Cannot locate resources for $0" >&2
+    exit 1
+}
 LOG_DIR="/Users/Shared/hobl_data"
 LOG_FILE="$LOG_DIR/mac_spring_petclinic_prep.log"
 mkdir -p "$LOG_DIR"
@@ -98,7 +101,10 @@ else
     git clone https://github.com/spring-projects/spring-petclinic.git
     check_status "Git clone"
 fi
-cd "$BIN_DIR/spring-petclinic" || exit 1
+cd "$BIN_DIR/spring-petclinic" || {
+    log " ERROR - Failed to change to $BIN_DIR/spring-petclinic"
+    exit 1
+}
 git checkout --detach "$COMMIT"
 check_status "Checking out Spring PetClinic"
 rev=$(git rev-parse HEAD) && [ "$rev" = "$COMMIT" ] || {
@@ -121,7 +127,10 @@ case "$(uname -m)" in
 esac
 url="https://aka.ms/download-jdk/microsoft-jdk-25.0.5.1-1-macos-$arch.tar.gz"
 (
-    archive=$(mktemp "$RESOURCES/jdk.tar.gz.XXXXXX") || exit 1
+    archive=$(mktemp "$RESOURCES/jdk.tar.gz.XXXXXX") || {
+        log " ERROR - Failed to create temporary JDK archive in $RESOURCES"
+        exit 1
+    }
     trap 'rm -f "$archive"' EXIT
     log "-- Downloading $url"
     curl -fsSL -o "$archive" "$url" || { log " ERROR - JDK download failed: $url"; exit 1; }
@@ -132,8 +141,12 @@ url="https://aka.ms/download-jdk/microsoft-jdk-25.0.5.1-1-macos-$arch.tar.gz"
         exit 1
     fi
     # The macOS archive starts with ./jdk-<version>/Contents/Home.
-    rm -rf "$RESOURCES/jdk" && mkdir -p "$RESOURCES/jdk" &&
-        tar -xzf "$archive" -C "$RESOURCES/jdk" --strip-components 2
+    rm -rf "$RESOURCES/jdk" || { log " ERROR - Failed to remove JDK directory: $RESOURCES/jdk"; exit 1; }
+    mkdir -p "$RESOURCES/jdk" || { log " ERROR - Failed to create JDK directory: $RESOURCES/jdk"; exit 1; }
+    tar -xzf "$archive" -C "$RESOURCES/jdk" --strip-components 2 || {
+        log " ERROR - Failed to extract JDK archive $archive to $RESOURCES/jdk"
+        exit 1
+    }
 )
 check_status "Installing Microsoft OpenJDK"
 
