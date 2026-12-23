@@ -114,7 +114,7 @@
     {
         "children": [],
         "delay": "4",
-        "description": "Activate Animations KeyTips and expand the animation gallery (Alt+A, S)",
+        "description": "Activate Animations KeyTips and expand the animation gallery Alt+AS",
         "enabled": true,
         "id": "PPR1T04",
         "text": "\ue00aas",
@@ -140,7 +140,7 @@
     {
         "children": [],
         "delay": "10",
-        "description": "Apply Fly In from the animation gallery (Home, Down, Right twice, Enter)",
+        "description": "Apply Fly In from the animation gallery Home Down Right twice Enter",
         "enabled": true,
         "id": "PPR1T04B",
         "text": "\ue011\ue015\ue014\ue014\ue007",

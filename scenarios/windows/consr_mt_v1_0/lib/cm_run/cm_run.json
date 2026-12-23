@@ -548,8 +548,8 @@
                 "delay": "0",
                 "description": "",
                 "enabled": true,
-                "id": "1X53J1F",
-                "include_path": "scenarios\\windows\\_library\\Teams\\teams_leave_meeting",
+                "id": "206XFKK",
+                "include_path": "scenarios\\windows\\_library\\Teams\\teams_collect_call_health",
                 "type": "Include"
             },
             {
@@ -562,32 +562,18 @@
             },
             {
                 "children": [],
-                "delay": "0",
+                "delay": "0.0",
                 "description": "",
                 "enabled": true,
-                "id": "1YFT02X",
-                "include_path": "scenarios\\windows\\_library\\Teams\\teams_switch_to",
-                "type": "Include"
+                "file_name": [
+                    "code_206YLXW.py"
+                ],
+                "id": "206YLXW",
+                "type": "Code"
             },
             {
                 "children": [],
                 "delay": "10",
-                "description": "Wait for Teams to launch",
-                "enabled": true,
-                "id": "1YFVUTA",
-                "type": "Delay"
-            },
-            {
-                "children": [],
-                "delay": "0.0",
-                "description": "Maximize Teams Window",
-                "enabled": true,
-                "id": "1YFT0FW",
-                "type": "Window Maximize"
-            },
-            {
-                "children": [],
-                "delay": "3",
                 "description": "",
                 "enabled": true,
                 "id": "1YFT1NL",

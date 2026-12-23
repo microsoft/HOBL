@@ -14,7 +14,7 @@ import time
 
 class ConsrMtV10(core.app_scenario.Scenario):
     # Set default parameters:
-    prep_scenarios = ["edge_install", "web_prep", "teams_install", "office_install", "onedrive_prep", "productivity_prep"]
+    prep_scenarios = ["edge_install", "web_prep", "office_install", "onedrive_prep", "productivity_prep"]
 
     default_params.run()
 
