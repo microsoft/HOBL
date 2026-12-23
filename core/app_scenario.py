@@ -124,7 +124,7 @@ class Scenario(unittest.TestCase):
         self.async_comm = Params.get('global', 'async_comm')
         self.password = Params.get('global', 'dut_password')
         self.training_mode = Params.get('global', 'training_mode')
-        self.typing_delay = Params.get('global', 'typing_delay')
+        self.typing_delay = int(Params.get('global', 'typing_delay'))
         self.dut_scaling_override = Params.get('global', 'dut_scaling_override')
         self.dut_coord_scaler = float(Params.get('global', 'dut_coord_scaler'))
         self.dashboard_url = Params.get('global', 'dashboard_url')
