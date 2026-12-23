@@ -3966,6 +3966,11 @@ class Scenario(unittest.TestCase):
                 logging.warning("Invalid scenario_events.csv header; recording timing omitted")
                 return
 
+            rows.append({
+                'Event': 'Scenario reference clock: ' + datetime.fromtimestamp(reference_time).astimezone().isoformat(timespec='microseconds'),
+                'Time': '0.000'
+            })
+
             # Add saved recordings, converting host timestamps to relative seconds.
             for filename, events in self._pending_events.items():
                 path = os.path.join(self.result_dir, filename)
