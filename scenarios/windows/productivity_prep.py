@@ -7,18 +7,12 @@
 # Setup instructions:
 ##
 
-import builtins
 import logging
 import core.app_scenario
 from core.parameters import Params
 import os
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
 import time
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+from core.inputinject_uia import Keys, WebDriverWait, EC, By, NoSuchElementException, TimeoutException
 
 class ProductivityPrep(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]
@@ -142,8 +136,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
         self._call(["cmd.exe", f'/C reg add "{key}" /v "VersionHistoryRenameCalloutWord" /t REG_DWORD /d 2 /f > null 2>&1'])
         self._call(["cmd.exe", f'/C reg add "{key}" /v "Word_Paste_MergeFormatByDefault" /t REG_DWORD /d 2 /f > null 2>&1'])
 
-        logging.info("Launching WinAppDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -167,7 +159,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
             #     error = "Can't find ABL TOAST2020 - 1 running window"
             #     app_elem = self._get_app_tray(self.desktop).find_element_by_name("ABL TOAST2020 - 1 running window")
             #     error = "Can't context click ABL TOAST2020"
-            #     ActionChains(self.desktop).context_click(app_elem).perform()
             #     time.sleep(1)
             #     error = "Can't find Pin to taskbar"
             #     pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
@@ -188,7 +179,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
             #     self.slow_send_keys("app:" + app).perform()
             #     time.sleep(2)
             #     app_item = self.desktop.find_element_by_name("Results").find_element_by_name("Windows PowerShell, App, Press right to switch preview")
-            #     ActionChains(self.desktop).context_click(app_item).perform()
             #     time.sleep(1)
             #     error = "Can't find Pin to taskbar"
             #     pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
@@ -204,7 +194,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
             error = "Can't find Windows PowerShell - 1 running window"
             app_elem = self._get_app_tray(self.desktop).find_element_by_name("Windows PowerShell - 1 running window")
             error = "Can't context click Powershell"
-            ActionChains(self.desktop).context_click(app_elem).perform()
+            app_elem.context_click()
             time.sleep(1)
             error = "Can't find Pin to taskbar"
             pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
@@ -219,7 +209,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
             error = "Can't find SimpleRemoteConsole_Admin - 1 running window"
             app_elem = self._get_app_tray(self.desktop).find_element_by_name("SimpleRemoteConsole_Admin - 1 running window")
             error = "Can't context click SRC"
-            ActionChains(self.desktop).context_click(app_elem).perform()
+            app_elem.context_click()
             time.sleep(1)
             error = "Can't find Pin to taskbar"
             pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
@@ -230,7 +220,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
             logging.info(error)
 
         # Dismiss context menu with ESCAPE (needed for early Win11 bug)
-        ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+        self._send_text(Keys.ESCAPE)
         time.sleep(2)
 
         self._pin_apps()
@@ -276,7 +266,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
         logging.info("Attaching to Outlook (new) window: %s", win_handle)
         self.outlook_new_driver = self._launchApp(
             {"appTopLevelWindow": win_handle}, track_driver=False)
-        self.outlook_new_driver.switch_to_window(win_handle)
+        # self.outlook_new_driver.switch_to_window(win_handle)
         self.outlook_new_driver.maximize_window()
         self._page_source(self.outlook_new_driver, name="outlook_new_window")
         logging.info("Outlook (new) window attached and maximized.")
@@ -299,6 +289,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 "Getting better together": "outlook_new_diagnostics_next",
                 "Powering your experiences": "outlook_new_experiences_next",
                 "Welcome to the new Outlook": "outlook_new_onboarding_next",
+                "Let's make Outlook familiar": "outlook_new_familiar_skip",
+                "Check your recovery method": "outlook_new_recovery_not_now",
+            }
+            modal_popup_buttons = {
+                "Let's make Outlook familiar": "Skip",
+                "Check your recovery method": "Not now",
             }
             welcome_tour_heading = (
                 "//Group[Group/Text[@Name='Welcome to the new Outlook'] "
@@ -310,6 +306,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
             onboarding_controls = (
                 "//Window/Group/Text[@Name='Microsoft respects your privacy' or "
                 "@Name='Getting better together' or @Name='Powering your experiences'] | "
+                "//Window/Text[@Name=\"Let's make Outlook familiar\" or "
+                "@Name='Check your recovery method'] | "
                 + welcome_tour_heading
             )
             outlook_ready_controls = (
@@ -439,9 +437,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
                                     == "Welcome to the new Outlook")
                                  if element.is_displayed() and element.is_enabled()), None))
                     except TimeoutException:
-                        WebDriverWait(driver, 15).until(
-                            EC.visibility_of_element_located((
-                                By.XPATH, "//*[@AutomationId='topSearchInput']")))
+                        ready_control = WebDriverWait(driver, 15).until(
+                            lambda app: next(
+                                (element for element in app.find_elements_by_xpath(outlook_ready_controls)
+                                 if element.is_displayed() and element.is_enabled()), None))
+                        if ready_control.get_attribute("AutomationId") != "topSearchInput":
+                            continue    
                         logging.info("Outlook (new) onboarding is clear; mailbox is visible.")
                         break
 
@@ -450,7 +451,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     logging.info("Outlook (new) onboarding pass %s: %s", popup_pass + 1, popup_name)
                     popup_heading = (
                         By.XPATH, welcome_tour_heading if popup_name == "Welcome to the new Outlook"
-                        else f"//Text[@Name='{popup_name}']"
+                        else f"//Text[@Name=\"{popup_name}\"]"
                     )
                     popup_dialog = f"//Window[Group/Text[@Name='{popup_name}']]/Group"
                     if popup_name == "Getting better together":
@@ -484,6 +485,10 @@ class ProductivityPrep(core.app_scenario.Scenario):
                                 By.XPATH,
                                 "//Group[Group/Text[@Name='Welcome to the new Outlook']]"
                                 "/Button[@Name='Not interested']"))).click()
+                    elif popup_name in modal_popup_buttons:
+                        driver.find_element_by_xpath(
+                            f"//Window[Text[@Name=\"{popup_name}\"]]"
+                            f"/Button[@Name='{modal_popup_buttons[popup_name]}']").click()
                     else:
                         button_name = "Next" if popup_name == "Microsoft respects your privacy" else "Continue"
                         WebDriverWait(driver, 15).until(
@@ -522,7 +527,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 home_tab = WebDriverWait(driver, 15).until(
                     EC.element_to_be_clickable((
                         By.XPATH, "//Group[@Name='Ribbon']//TabItem[@Name='Home']")))
-                if home_tab.get_attribute("IsSelected") != "True":
+                # if home_tab.get_attribute("IsSelected") != "True":
+                if str(home_tab.get_attribute("IsSelected")).lower() != "true":
                     home_tab.click()
                 new_button = WebDriverWait(driver, 15).until(
                     EC.visibility_of_element_located(ribbon_new))
@@ -769,13 +775,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
             else:
                 logging.info("Account setup window is present")
                 open_windows += 1
-                ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
-                # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+                self._send_text(Keys.CONTROL + "a" + Keys.CONTROL + self.email_account)
                 self.desktop.find_element_by_name("Connect").click()
                 time.sleep(10)
-                ActionChains(self.desktop).send_keys(self.email_password).send_keys(Keys.ENTER).perform()
+                self._send_text(self.email_password + Keys.ENTER)
                 time.sleep(5)
-                ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                self._send_text(Keys.ENTER)
                 time.sleep(10)
             
             try:
@@ -795,13 +800,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
             else:
                 logging.info("Sign in window is present")
                 open_windows += 1
-                ActionChains(self.desktop).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
-                # ActionChains(self.desktop).send_keys(Keys.TAB).send_keys(Keys.TAB).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(self.email_account).perform()
+                self._send_text(Keys.CONTROL + "a" + Keys.CONTROL + self.email_account)
                 self.desktop.find_element_by_name("Next").click()
                 time.sleep(7)
-                ActionChains(self.desktop).send_keys(self.email_password).send_keys(Keys.ENTER).perform()
+                self._send_text(self.email_password + Keys.ENTER)
                 time.sleep(5)
-                ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                self._send_text(Keys.ENTER)
                 time.sleep(10)
 
             try:
@@ -906,10 +910,10 @@ class ProductivityPrep(core.app_scenario.Scenario):
             self.outlook_driver = self.getDriverFromWin(win)
             # self.outlook_driver.maximize_window()
             # Restore window first to handle the case we accidentally went into Zen mode
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" r").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " r" + Keys.ALT)
             time.sleep(1)
             # Maximize window
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " x" + Keys.ALT)
             time.sleep(2)
 
             try:
@@ -933,7 +937,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     # If successful, then ribbon already pinned.
                 except:
                     # Do ctrl-F1 to pin ribbon
-                    ActionChains(self.outlook_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
+                    self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
                     time.sleep(2)
 
             except Exception as e :
@@ -941,15 +945,15 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 raise e
 
             # Set ribbon to Simplified
-            ActionChains(self.outlook_driver).key_down(Keys.ALT).perform()
+            # time.sleep(0.5)
+            # time.sleep(0.5)
+            # Type holds a lone modifier for delay/2, releases it, then waits delay/2.
+            self._send_text(Keys.ALT, typing_delay=1000)
+            self._send_text("z")
             time.sleep(0.5)
-            ActionChains(self.outlook_driver).key_up(Keys.ALT).perform()
+            self._send_text("r")
             time.sleep(0.5)
-            ActionChains(self.outlook_driver).send_keys("z").perform()
-            time.sleep(0.5)
-            ActionChains(self.outlook_driver).send_keys("r").perform()
-            time.sleep(0.5)
-            ActionChains(self.outlook_driver).send_keys("i").perform()
+            self._send_text("i")
             time.sleep(3)
 
             ribbon = self.outlook_driver.find_element_by_name("Ribbon")
@@ -957,7 +961,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
             time.sleep(3)
 
             # Maximize new email window
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " x" + Keys.ALT)
             time.sleep(2)
 
             # Discard instead of send
@@ -1006,11 +1010,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(5)
                 # Check for email prompt
                 self.desktop.find_element_by_xpath("//*[contains(@Name, 'Email, phone')]")
-                ActionChains(self.desktop).send_keys(self.email_account).send_keys(Keys.ENTER).perform()
+                self._send_text(self.email_account + Keys.ENTER)
                 time.sleep(10)
                 # check for password prompt
                 self.desktop.find_element_by_xpath("//*[contains(@Name, 'assword')]")
-                ActionChains(self.desktop).send_keys(self.password).send_keys(Keys.ENTER).perform()
+                # self._send_text(self.password + Keys.ENTER)
+                self._send_text(self.email_password + Keys.ENTER)
                 time.sleep(10)
             except:
                 pass
@@ -1067,9 +1072,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 pass
 
             # Maximize window
-            ActionChains(self.desktop).key_down(Keys.ALT).send_keys(" x").key_up(Keys.ALT).perform()
+            self._send_text(Keys.ALT + " x" + Keys.ALT)
             time.sleep(2)
-            ActionChains(self.onenote_driver).send_keys(Keys.ESCAPE).perform()
+            self._send_text(Keys.ESCAPE)
 
             # Pin ribbon
             ribbon = self.onenote_driver.find_element_by_name("Ribbon")
@@ -1079,19 +1084,19 @@ class ProductivityPrep(core.app_scenario.Scenario):
             except:
                 # Do ctrl-F1 to pin ribbon
                 logging.info("Pin ribbon")
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys(Keys.F1).key_up(Keys.CONTROL).perform()
+                self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
                 time.sleep(1)
 
             # Set ribbon to Simplified
-            ActionChains(self.onenote_driver).key_down(Keys.ALT).perform()
+            # time.sleep(0.5)
+            # time.sleep(0.5)
+            # Type holds a lone modifier for delay/2, releases it, then waits delay/2.
+            self._send_text(Keys.ALT, typing_delay=1000)
+            self._send_text("z")
             time.sleep(0.5)
-            ActionChains(self.onenote_driver).key_up(Keys.ALT).perform()
+            self._send_text("r")
             time.sleep(0.5)
-            ActionChains(self.onenote_driver).send_keys("z").perform()
-            time.sleep(0.5)
-            ActionChains(self.onenote_driver).send_keys("r").perform()
-            time.sleep(0.5)
-            ActionChains(self.onenote_driver).send_keys("i").perform()
+            self._send_text("i")
 
             try:
                 logging.info("Checking if sidebar is collapsed")
@@ -1142,13 +1147,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     time.sleep(4)
                     logging.info("Opening notebook.")
                     # down - Open
-                    ActionChains(self.onenote_driver).send_keys(Keys.DOWN).perform()
+                    self._send_text(Keys.DOWN)
                     # pause 5s for list of notebooks to populate
                     time.sleep(5)
                     # # right, down, down - select top notebook
-                    # ActionChains(self.onenote_driver).send_keys(Keys.RIGHT).send_keys(Keys.DOWN).send_keys(Keys.DOWN).perform()
                     # # enter to open
-                    # ActionChains(self.onenote_driver).send_keys(Keys.ENTER).perform()
                     # Click first notebook under "My Notebooks" if it exists.
                     try:
                         first_notebook = WebDriverWait(self.onenote_driver, 10).until(
@@ -1162,23 +1165,23 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     except:
                         # Go to new notebook section and select edit box for notebook name
                         logging.info("Didn't detect a notebook opened, will create new notebook.")
-                        ActionChains(self.onenote_driver).key_down(Keys.ALT).perform()
+                        # time.sleep(0.5)
+                        # time.sleep(0.5)
+                        # Type holds a lone modifier for delay/2, releases it, then waits delay/2.
+                        self._send_text(Keys.ALT, typing_delay=1000)
+                        self._send_text("n")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).key_up(Keys.ALT).perform()
+                        self._send_text("k")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("n").perform()
+                        self._send_text("y")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("k").perform()
+                        self._send_text("2")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("y").perform()
+                        self._send_text("HoblTest")
                         time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("2").perform()
-                        time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys("HoblTest").perform()
-                        time.sleep(0.5)
-                        ActionChains(self.onenote_driver).send_keys(Keys.ENTER).perform()
+                        self._send_text(Keys.ENTER)
                         time.sleep(5)
-                        ActionChains(self.onenote_driver).send_keys(Keys.ESCAPE).perform()
+                        self._send_text(Keys.ESCAPE)
                         time.sleep(15)
 
                     logging.info("Checking if notebook opened.")
@@ -1188,7 +1191,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
             logging.info("Notebook is open")
 
             # Force sync
-            ActionChains(self.onenote_driver).key_down(Keys.SHIFT).send_keys(Keys.F9).key_up(Keys.SHIFT).perform()
+            self._send_text(Keys.SHIFT + Keys.F9 + Keys.SHIFT)
             logging.info("Waiting 10s for sync.")
             time.sleep(10)
             self.onenote_driver.implicitly_wait(5)
@@ -1214,9 +1217,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     logging.info("Deleting page " + name)
                     page.click()
                     time.sleep(1)
-                    ActionChains(self.onenote_driver).key_down(Keys.CONTROL).key_down(Keys.SHIFT).send_keys("a").key_up(Keys.SHIFT).key_up(Keys.CONTROL).perform()
+                    self._send_text(Keys.CONTROL + Keys.SHIFT + "a" + Keys.SHIFT + Keys.CONTROL)
                     time.sleep(1)
-                    ActionChains(self.onenote_driver).send_keys(Keys.DELETE).perform()
+                    self._send_text(Keys.DELETE)
                     # page.send_keys(Keys.DELETE)
                     time.sleep(2)
                     try:
@@ -1234,8 +1237,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(1)
                 page.click()
 
-                ActionChains(self.onenote_driver).send_keys("Default Page" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.ALT).send_keys("npf").key_up(Keys.ALT).perform()
+                self._send_text("Default Page" + Keys.ENTER)
+                self._send_text(Keys.ALT + "npf" + Keys.ALT)
                 time.sleep(2)
 
                 # file_elem = self.onenote_driver.find_element_by_xpath('//Edit[@Name="File name:"]')  # This is not being found reliably even thought he tag is in the source.
@@ -1243,9 +1246,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(3)
                 file_elem.click()
                 time.sleep(0.5)
-                ActionChains(self.onenote_driver).send_keys(self.onedrive_path).perform()
+                self._send_text(self.onedrive_path)
                 logging.info("Onedrive Path: " + self.onedrive_path)
-                ActionChains(self.onenote_driver).send_keys("Manarola1.png" + Keys.ENTER).perform()
+                self._send_text("Manarola1.png" + Keys.ENTER)
                 time.sleep(10)
 
                 try:
@@ -1254,31 +1257,31 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 except:
                     pass
 
-                ActionChains(self.onenote_driver).send_keys(Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("b").key_up(Keys.CONTROL).perform()
-                ActionChains(self.onenote_driver).send_keys("Packing List" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("b").key_up(Keys.CONTROL).perform()
-                ActionChains(self.onenote_driver).key_down(Keys.CONTROL).send_keys("1").key_up(Keys.CONTROL).perform()
-                ActionChains(self.onenote_driver).send_keys(Keys.TAB).perform()
-                ActionChains(self.onenote_driver).send_keys("D5 2x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Spare charger" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("50 Prime" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Passport" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Light Box" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Transmitter & receiver" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Gaffer tape" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Lens hood" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Headphones" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Batteries" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Lighting rig" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Models" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Location reservations" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Motorcycles 6x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Trail jacket 4x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Radios 10x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("MB Jeep 2x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys("Boat 2x" + Keys.ENTER).perform()
-                ActionChains(self.onenote_driver).send_keys(Keys.PAGE_UP).perform()
+                self._send_text(Keys.ENTER)
+                self._send_text(Keys.CONTROL + "b" + Keys.CONTROL)
+                self._send_text("Packing List" + Keys.ENTER)
+                self._send_text(Keys.CONTROL + "b" + Keys.CONTROL)
+                self._send_text(Keys.CONTROL + "1" + Keys.CONTROL)
+                self._send_text(Keys.TAB)
+                self._send_text("D5 2x" + Keys.ENTER)
+                self._send_text("Spare charger" + Keys.ENTER)
+                self._send_text("50 Prime" + Keys.ENTER)
+                self._send_text("Passport" + Keys.ENTER)
+                self._send_text("Light Box" + Keys.ENTER)
+                self._send_text("Transmitter & receiver" + Keys.ENTER)
+                self._send_text("Gaffer tape" + Keys.ENTER)
+                self._send_text("Lens hood" + Keys.ENTER)
+                self._send_text("Headphones" + Keys.ENTER)
+                self._send_text("Batteries" + Keys.ENTER)
+                self._send_text("Lighting rig" + Keys.ENTER)
+                self._send_text("Models" + Keys.ENTER)
+                self._send_text("Location reservations" + Keys.ENTER)
+                self._send_text("Motorcycles 6x" + Keys.ENTER)
+                self._send_text("Trail jacket 4x" + Keys.ENTER)
+                self._send_text("Radios 10x" + Keys.ENTER)
+                self._send_text("MB Jeep 2x" + Keys.ENTER)
+                self._send_text("Boat 2x" + Keys.ENTER)
+                self._send_text(Keys.PAGE_UP)
 
                 logging.info("Syncing for 10s.")
                 time.sleep(10)
@@ -1351,8 +1354,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
             file_elem = self.word_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
             time.sleep(0.5)
-            file_elem.send_keys(self.onedrive_path)
-            file_elem.send_keys(self.word_long_doc)
+            # UiaElement.send_keys clicks first, which would move the caret between the two parts.
+            # file_elem.send_keys(self.onedrive_path)
+            # file_elem.send_keys(self.word_long_doc)
+            self._send_text(self.onedrive_path)
+            self._send_text(self.word_long_doc)
             time.sleep(0.5)
             self.word_driver.find_element_by_xpath('//SplitButton[@Name="Open"]').click()
             # time.sleep(5)
@@ -1362,13 +1368,24 @@ class ProductivityPrep(core.app_scenario.Scenario):
             self._page_source(self.word_driver)
             raise e
 
-        ribbon = self.word_driver.find_element_by_name("Ribbon")
+        # try:
+        #     self.word_driver.find_element_by_xpath("/Pane[@Name='MsoDockLeft']").find_element_by_name("Close pane").click()
+        #     logging.info("Closed Word Navigation pane.")
+        #     time.sleep(1)
+        # except:
+        #     pass
+
+        # ribbon = self.word_driver.find_element_by_name("Ribbon")
+        # Window-wide native Find can skip the ribbon dock in Word; walk to it instead.
+        ribbon = self.word_driver.find_element_by_xpath("/Pane/ToolBar/Pane[@Name='Ribbon']")
         try:
             # If "Ribbon Display Options" is present, then ribbon is visible
             ribbon.find_element_by_name("Ribbon Display Options")
         except:
             # If not, send ctrl-F1 to pin it.
-            ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            # UiaElement.send_keys would click the ribbon first.
+            # ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
             time.sleep(2)
 
 
@@ -1419,8 +1436,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
             file_elem = self.excel_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
             time.sleep(0.5)
-            file_elem.send_keys(self.onedrive_path)
-            file_elem.send_keys(self.excel_doc)
+            # UiaElement.send_keys clicks first, which would move the caret between the two parts.
+            # file_elem.send_keys(self.onedrive_path)
+            # file_elem.send_keys(self.excel_doc)
+            self._send_text(self.onedrive_path)
+            self._send_text(self.excel_doc)
             time.sleep(0.5)
             self.excel_driver.find_element_by_xpath('//SplitButton[@Name="Open"]').click()
             # time.sleep(5)
@@ -1436,7 +1456,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
             ribbon.find_element_by_name("Ribbon Display Options")
         except:
             # If not, send ctrl-F1 to pin it.
-            ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            # UiaElement.send_keys would click the ribbon first.
+            # ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
             time.sleep(2)
 
         try:
@@ -1488,8 +1510,11 @@ class ProductivityPrep(core.app_scenario.Scenario):
             file_elem = self.ppt_driver.find_element_by_xpath('//Edit[@Name="File name:"]')
             file_elem.click()
             time.sleep(0.5)
-            file_elem.send_keys(self.onedrive_path)
-            file_elem.send_keys(self.ppt_doc)
+            # UiaElement.send_keys clicks first, which would move the caret between the two parts.
+            # file_elem.send_keys(self.onedrive_path)
+            # file_elem.send_keys(self.ppt_doc)
+            self._send_text(self.onedrive_path)
+            self._send_text(self.ppt_doc)
             time.sleep(0.5)
             self.ppt_driver.find_element_by_xpath('//SplitButton[@Name="Open"]').click()
             # time.sleep(5)
@@ -1505,7 +1530,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
             ribbon.find_element_by_name("Ribbon Display Options")
         except:
             # If not, send ctrl-F1 to pin it.
-            ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            # UiaElement.send_keys would click the ribbon first.
+            # ribbon.send_keys(Keys.CONTROL + Keys.F1)
+            self._send_text(Keys.CONTROL + Keys.F1 + Keys.CONTROL)
             time.sleep(2)
 
 
@@ -1540,8 +1567,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 raise RuntimeError("Unable to read the PowerPoint PDF checkbox state.")
             if state == "1":
                 checkbox.click()
-            WebDriverWait(checkbox, 10).until(
-                lambda control: control.get_attribute("Toggle.ToggleState") == "0")
+            # WebDriverWait(checkbox, 10).until(
+            #     lambda control: control.get_attribute("Toggle.ToggleState") == "0")
+            # Element attributes are a lookup-time snapshot, so re-find the checkbox each poll.
+            WebDriverWait(dialog, 10).until(
+                lambda control: control.find_element_by_name("Open file after publishing")
+                .get_attribute("Toggle.ToggleState") == "0")
             dialog.find_element_by_name("Publish").click()
             WebDriverWait(self.desktop, 60).until(
                 lambda desktop: not desktop.find_elements_by_name("Publish as PDF or XPS"))
@@ -1580,13 +1611,15 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     if not pdf_setup_failed:
                         raise
 
-        logging.info("Returning to the Outlook (new) main window.")
-        self.outlook_new_driver.switch_to_window(self.outlook_new_driver.current_window_handle)
-        self.outlook_new_driver.maximize_window()
-        WebDriverWait(self.outlook_new_driver, 15).until(
-            EC.visibility_of_element_located((
-                By.XPATH, "//Group[@AutomationId='app']/Button[@AutomationId='windowIconClose']")))
-        self._page_source(self.outlook_new_driver, name="outlook_new_return")
+        # logging.info("Returning to the Outlook (new) main window.")
+        # # self.outlook_new_driver.switch_to_window(self.outlook_new_driver.current_window_handle)
+        # self.launchOrSwitchApp(self.desktop, "Outlook (new)")
+        # time.sleep(2)
+        # self.outlook_new_driver.maximize_window()
+        # WebDriverWait(self.outlook_new_driver, 15).until(
+        #     EC.visibility_of_element_located((
+        #         By.XPATH, "//Group[@AutomationId='app']/Button[@AutomationId='windowIconClose']")))
+        # self._page_source(self.outlook_new_driver, name="outlook_new_return")
 
         self.success = True
 
@@ -1601,7 +1634,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     self.word_driver.find_element_by_name("Got it").click()
                 except:
                     pass
-                self.word_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+                # self.word_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+                self.word_driver.find_element_by_xpath("/Pane/ToolBar/Pane[@Name='Ribbon']").find_element_by_name("Close").click()
         except:
             logging.error("Unable to close Word.")
             pass
@@ -1645,16 +1679,18 @@ class ProductivityPrep(core.app_scenario.Scenario):
             if self.outlook_driver:
                 time.sleep(2)
                 self.outlook_driver.implicitly_wait(5)
+                # Relaunching a running Outlook opens another window; close this one via UIA instead.
                 self.launchOrSwitchApp(self.desktop, "Outlook (classic)")
                 try:
                     self.outlook_driver.find_element_by_name("Got it").click()
                 except:
                     pass
-                try:
-                    self._page_source(self.desktop)
-                except:
-                    pass
-                self.outlook_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+                # try:
+                #     self._page_source(self.desktop)
+                # except:
+                #     pass
+                # self.outlook_driver.find_element_by_name("Ribbon").find_element_by_name("Close").click()
+                self.outlook_driver.close()
                 time.sleep(2)
         except Exception:
             self.success = False
@@ -1663,16 +1699,19 @@ class ProductivityPrep(core.app_scenario.Scenario):
         try:
             if self.outlook_new_driver:
                 logging.info("Closing the Outlook (new) main window gracefully.")
-                self.outlook_new_driver.switch_to_window(
-                    self.outlook_new_driver.current_window_handle)
-                WebDriverWait(self.outlook_new_driver, 15).until(
-                    EC.element_to_be_clickable((
-                        By.XPATH,
-                        "//Group[@AutomationId='app']/Button[@AutomationId='windowIconClose']"))
-                ).click()
-                WebDriverWait(self.desktop, 30).until(
-                    lambda desktop: not desktop.find_elements_by_xpath(
-                        "//Window[@ClassName='Outlook Host'][.//Group[@AutomationId='app']]"))
+                # self.outlook_new_driver.switch_to_window(
+                #     self.outlook_new_driver.current_window_handle)
+                self.launchOrSwitchApp(self.desktop, "Outlook (new)")
+                time.sleep(2)
+                # WebDriverWait(self.outlook_new_driver, 15).until(
+                #     EC.element_to_be_clickable((
+                #         By.XPATH,
+                #         "//Group[@AutomationId='app']/Button[@AutomationId='windowIconClose']"))
+                # ).click()
+                self.outlook_new_driver.close()
+                # WebDriverWait(self.desktop, 30).until(
+                #     lambda desktop: not desktop.find_elements_by_xpath(
+                #         "//Window[@ClassName='Outlook Host'][.//Group[@AutomationId='app']]"))
                 logging.info("Outlook (new) main window closed gracefully.")
         except Exception:
             self.success = False
@@ -1683,7 +1722,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 logging.warning("Could not save the Outlook (new) teardown XML.")
 
         core.app_scenario.Scenario.tearDown(self)
-        self._call(["taskkill.exe", "/F /IM WinAppDriver.exe"])
 
         # try:
         #     # Upload outlook_rule for deleting new emails.
@@ -1701,7 +1739,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
 
     def slow_send_keys(self, keys):
         for key in keys:
-            ActionChains(self.desktop).send_keys(key).perform()
+            self._send_text(key)
 
     def launchWord(self, desktop_driver):
         self.launchOrSwitchApp(desktop_driver, "Word")
@@ -1783,7 +1821,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 time.sleep(3)
         except:
             pass
-        app_driver.find_element_by_name("File Tab").click()
+        # app_driver.find_element_by_name("File Tab").click()
+        # Window-wide native Find can skip the ribbon dock in Word; the dock is unnamed in Excel.
+        app_driver.find_element_by_xpath("/Pane/ToolBar/Pane[@Name='Ribbon']").find_element_by_name("File Tab").click()
         time.sleep(1)
         app_driver.find_element_by_name("Info").click()
         time.sleep(3)
@@ -1836,10 +1876,10 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 self._call(["cmd.exe", '/C start "" ' + app_cmd], blocking=False)
                 icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
 
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            icon.context_click()
             time.sleep(3)
             if self.desktop.find_elements_by_name("Unpin from taskbar"):
-                ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+                self._send_text(Keys.ESCAPE)
                 logging.info("%s already pinned.", app)
                 continue
 
@@ -1848,27 +1888,28 @@ class ProductivityPrep(core.app_scenario.Scenario):
             for command in ("Unpin from taskbar", "Pin to taskbar"):
                 time.sleep(3)
                 icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
-                ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+                icon.context_click()
                 WebDriverWait(self.desktop, 10).until(
                     EC.element_to_be_clickable((By.NAME, command))).click()
             time.sleep(3)
             icon = WebDriverWait(self.desktop, 30).until(lambda _: find_icon())
-            ActionChains(self.desktop).move_to_element(icon).context_click().perform()
+            icon.context_click()
             WebDriverWait(self.desktop, 10).until(
                 EC.presence_of_element_located((By.NAME, "Unpin from taskbar")))
-            ActionChains(self.desktop).send_keys(Keys.ESCAPE).perform()
+            self._send_text(Keys.ESCAPE)
             logging.info("%s pinned to taskbar.", app)
 
     def launchOrSwitchApp(self, driver, app):
         # app argument should be one of: Outlook (classic), Outlook (new), Word, Excel, PowerPoint, OneNote
         logging.info("Launching " + app)
-        if app == "Outlook (new)":
-            app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
-            self._call(["cmd.exe", f'/C start "" explorer.exe "shell:AppsFolder\\{app_id}"'], blocking=False)
-            return
-        if app == "Outlook (classic)":
-            self._call(["cmd.exe", '/C start "" OUTLOOK.EXE'], blocking=False)
-            return
+        # Starting an already-running Outlook opens another main window; use the taskbar icon instead.
+        # if app == "Outlook (new)":
+        #     app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
+        #     self._call(["cmd.exe", f'/C start "" explorer.exe "shell:AppsFolder\\{app_id}"'], blocking=False)
+        #     return
+        # if app == "Outlook (classic)":
+        #     self._call(["cmd.exe", '/C start "" OUTLOOK.EXE'], blocking=False)
+        #     return
         self._get_start_button(driver).click()
         time.sleep(1.5)
 
@@ -1885,13 +1926,21 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 app_cmd = "WINWORD"
             elif app == "PowerPoint":
                 app_cmd = "POWERPNT"
+            elif app == "Outlook (classic)":
+                app_cmd = "OUTLOOK"
             app_cmd += ".EXE"
+            app_id = f"Microsoft.Office.{app_cmd}.15"
+            # The Outlook (new) taskbar button is named just "Outlook".
+            if app == "Outlook (new)":
+                app_id = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows"
             # Try both known accessibility ID formats
             try:
-                app_button = apps_elem.find_element_by_accessibility_id(f"Appid: Microsoft.Office.{app_cmd}.15")
+                # app_button = apps_elem.find_element_by_accessibility_id(f"Appid: Microsoft.Office.{app_cmd}.15")
+                app_button = apps_elem.find_element_by_accessibility_id(f"Appid: {app_id}")
             except:
                 try:
-                    app_button = apps_elem.find_element_by_accessibility_id(f"Microsoft.Office.{app_cmd}.15")
+                    # app_button = apps_elem.find_element_by_accessibility_id(f"Microsoft.Office.{app_cmd}.15")
+                    app_button = apps_elem.find_element_by_accessibility_id(app_id)
                 except:
                     logging.error(f"Could not locate taskbar icon for {app}")
         app_button.click()
@@ -1909,12 +1958,12 @@ class ProductivityPrep(core.app_scenario.Scenario):
         desired_caps["appTopLevelWindow"] = win_handle
         driver = self._launchApp(desired_caps, track_driver = False)
         time.sleep(2)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         # driver.maximize_window()
         return driver
 
     def kill(self):
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
@@ -1979,7 +2028,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
                 pass
 
         try:
-            logging.debug("Killing Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
-            self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe WinAppDriver.exe")
+            logging.debug("Killing Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
+            self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
         except:
             pass

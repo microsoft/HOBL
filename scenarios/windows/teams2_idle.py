@@ -12,12 +12,8 @@ import logging
 import time
 import os
 import core.app_scenario
-from selenium.webdriver.common.keys import Keys
 from core.parameters import Params
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+from core.inputinject_uia import Keys, WebDriverWait, EC, By
 import requests
 import json
 
@@ -49,7 +45,6 @@ class Teams2Idle(core.app_scenario.Scenario):
             self._assert(assert_list)
 
     def setUp(self):
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -156,7 +151,6 @@ class Teams2Idle(core.app_scenario.Scenario):
         #             logging.debug("Teams window found")
         #             try:
         #                 WebDriverWait(self.driver, 30).until(EC.presence_of_element_located((By.XPATH,"//*[contains(@Name, 'Pick an account')]")))
-        #                 ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
         #             except:
         #                 pass
 
@@ -185,9 +179,9 @@ class Teams2Idle(core.app_scenario.Scenario):
 
         elif self.minimize_teams_only == '1':
             # Minimize Teams window
-            ActionChains(self.driver).key_down(Keys.LEFT_ALT).key_down(Keys.SPACE).key_up(Keys.SPACE).key_up(Keys.LEFT_ALT).perform()
+            self._send_text(Keys.LEFT_ALT + Keys.SPACE + Keys.LEFT_ALT)
             time.sleep(3)
-            ActionChains(self.driver).key_down("n").key_up("n").perform()
+            self._send_text("n")
 
 
         # Long sleep to enter teams idle power period (5min + 30s for extra)
@@ -238,11 +232,6 @@ class Teams2Idle(core.app_scenario.Scenario):
         time.sleep(5)
 
         try:
-            self._kill("winappdriver.exe")
-        except:
-            pass
-
-        try:
             logging.debug("Killing " + "Teams.exe")
             # Do it again because some windows can still be left open
             self._kill("Teams.exe", force = True)
@@ -265,4 +254,4 @@ class Teams2Idle(core.app_scenario.Scenario):
 
         
     def clickCenter(self, driver, elem):
-        ActionChains(driver).move_to_element(elem).click().perform()
+        elem.click()

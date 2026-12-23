@@ -5,8 +5,6 @@ import core.app_scenario
 from core.parameters import Params
 import logging
 import time
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
 import os
 import core.call_rpc as rpc
 from . import default_params

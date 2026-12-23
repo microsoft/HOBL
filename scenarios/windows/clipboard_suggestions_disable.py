@@ -18,14 +18,6 @@ class ClipboardSuggestionsDisable(core.app_scenario.Scenario):
 
 
     def runTest(self):
-        logging.info("Launching WinAppDriver.exe on DUT")
-
-        self._call([
-            (self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-            (self.dut_resolved_ip + " " + self.app_port)],
-            blocking=False
-        )
-
         desired_caps = {}
         desired_caps["app"] = "Root"
 
@@ -61,19 +53,10 @@ class ClipboardSuggestionsDisable(core.app_scenario.Scenario):
         logging.debug("Killing SystemSettings.exe")
         self._kill("SystemSettings")
 
-        logging.debug("Killing WinAppDriver.exe")
-        self._kill("WinAppDriver")
-
 
     def kill(self):
         try:
             logging.debug("Killing SystemSettings.exe")
             self._kill("SystemSettings.exe")
-        except:
-            pass
-
-        try:
-            logging.debug("Killing WinAppDriver.exe")
-            self._kill("WinAppDriver.exe")
         except:
             pass

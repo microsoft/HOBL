@@ -46,9 +46,6 @@ import core.call_rpc as rpc
 import ntpath
 import binascii
 import scenarios.windows.recharge as recharge
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
 
 
 class WinbuildsInstall(core.app_scenario.Scenario):

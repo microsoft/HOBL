@@ -15,11 +15,7 @@ import logging
 import time
 import core.app_scenario
 from core.parameters import Params
-from selenium.common.exceptions import TimeoutException
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
+from core.inputinject_uia import WebDriverWait, EC, By, TimeoutException, Keys
 
 
 class msaPrep(core.app_scenario.Scenario):
@@ -55,8 +51,6 @@ class msaPrep(core.app_scenario.Scenario):
         self._call(["cmd.exe", '/C reg delete "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v DefaultUserName /f > null 2>&1'], expected_exit_code="")
         self._call(["cmd.exe", '/C reg delete "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v AutoAdminlogon /f > null 2>&1'], expected_exit_code="")
 
-        logging.info("Launching WinAppDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         desired_caps = {}
         desired_caps["app"] = "Root"
         self.driver = self._launchApp(desired_caps)
@@ -119,7 +113,8 @@ class msaPrep(core.app_scenario.Scenario):
         else:
             otp_input.click()
             otp_code = self.get_totp(self.msa_otp_secret)
-            otp_input.send_keys(otp_code + Keys.RETURN)
+            # otp_input.send_keys(otp_code + Keys.RETURN)
+            otp_input.send_keys(otp_code + Keys.ENTER)
             # self._send_text(otp_code)
             # self.driver.find_element_by_name("Next").click()
             time.sleep(3)
@@ -177,19 +172,12 @@ class msaPrep(core.app_scenario.Scenario):
     def tearDown(self):
         core.app_scenario.Scenario.tearDown(self)
         self._kill("SystemSettings")
-        self._kill("WinAppDriver")
 
 
     def kill(self):
         try:
             logging.debug("Killing SystemSettings.exe")
             self._kill("SystemSettings.exe")
-        except:
-            pass
-        
-        try:
-            logging.debug("Killing WinAppDriver.exe")
-            self._kill("WinAppDriver.exe")
         except:
             pass
 

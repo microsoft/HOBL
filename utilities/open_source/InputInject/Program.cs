@@ -56,7 +56,8 @@ namespace InputInject
         }
     }
 
-    public class Application
+    // Previously non-partial; Windows UIA is isolated in Application.UIAutomation.cs.
+    public partial class Application
     {
         public QOIEncoder Encoder;
         Interop interop;

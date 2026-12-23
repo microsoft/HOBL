@@ -11,14 +11,9 @@ import builtins
 import logging
 import os
 import time
-import appium.common.exceptions as exceptions
 import core.app_scenario
-import selenium.common.exceptions as exceptions
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
 from core.parameters import Params
-from selenium.common.exceptions import TimeoutException, WebDriverException, NoSuchElementException
-from selenium.webdriver.common.keys import Keys
+from core.inputinject_uia import EC, By, Keys, TimeoutException, NoSuchElementException
 
 
 class Groove_Prep(core.app_scenario.Scenario):
@@ -46,12 +41,12 @@ class Groove_Prep(core.app_scenario.Scenario):
             logging.info("Uploading music file " + self.music_file + " to " + dest)
             self._upload(source, dest)
 
-        logging.info("Launching WinappDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
 
         desired_caps = {}
         desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
+        # TODO: verify window name on DUT.
+        desired_caps["uiaWindow"] = "/Window[@Name='Media Player' or @Name='Groove Music']"
         groove_driver = self._launchApp(desired_caps)
         time.sleep(1)
         logging.info("Waiting for " + self.title + "app to setup")
@@ -62,11 +57,13 @@ class Groove_Prep(core.app_scenario.Scenario):
         except NoSuchElementException as EX:
             logging.info("Got it pop-up not found")
             pass
-        groove_driver.close()
+        # groove_driver.close()
+        groove_driver.close("Microsoft.Media.Player.exe Music.UI.exe")
         time.sleep(3)
 
         desired_caps = {}
         desired_caps["app"] = "Microsoft.ZuneMusic_8wekyb3d8bbwe!microsoft.ZuneMusic"
+        desired_caps["uiaWindow"] = "/Window[@Name='Media Player' or @Name='Groove Music']"
         groove_driver = self._launchApp(desired_caps)
         time.sleep(5)
         try:
@@ -75,7 +72,8 @@ class Groove_Prep(core.app_scenario.Scenario):
         except NoSuchElementException as EX:
             logging.info("Got it pop-up not found")
             pass
-        groove_driver.close()
+        # groove_driver.close()
+        groove_driver.close("Microsoft.Media.Player.exe Music.UI.exe")
         time.sleep(1)
 
     def tearDown(self):
@@ -83,4 +81,3 @@ class Groove_Prep(core.app_scenario.Scenario):
         logging.info("Performing teardown.")
         core.app_scenario.Scenario.tearDown(self)
         time.sleep(2)
-        self._kill("WinAppDriver.exe")

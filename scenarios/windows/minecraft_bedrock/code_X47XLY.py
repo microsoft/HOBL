@@ -20,7 +20,6 @@ def run(scenario):
     time.sleep(1)
     # scenario._upload(os.path.join("scenarios", "minecraft_resources", "TestMap"), userprofile + "\\AppData\\Local\\Packages\\Microsoft.MinecraftUWP_8wekyb3d8bbwe\\LocalState\\games\\com.mojang\\Minecraftworlds\\")
     scenario._upload(os.path.join("scenarios", "windows", "minecraft_bedrock", "minecraftWorlds"), userprofile + "\\AppData\\Roaming\\Minecraft Bedrock\\Users\\Shared\\games\\com.mojang")
-    scenario._call([scenario.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe", scenario.dut_ip + " " + scenario.app_port + " /forcequit"], blocking=False)
     time.sleep(3)
     logging.info("Map Reset Finished")
     logging.info("Launching Minecraft")

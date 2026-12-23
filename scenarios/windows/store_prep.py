@@ -10,17 +10,8 @@ import os
 import logging
 import time
 from core.parameters import Params
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
-from selenium.common.exceptions import NoSuchWindowException
-from selenium.common.exceptions import ElementNotVisibleException
-from selenium.common.exceptions import TimeoutException
-from selenium.common.exceptions import NoSuchElementException
-from selenium.webdriver.common.keys import Keys
+from core.inputinject_uia import WebDriverWait, EC, By, StaleElementReferenceException, TimeoutException, NoSuchElementException, Keys
 import core.app_scenario
-from appium.webdriver.common.mobileby import MobileBy
-from selenium.webdriver.common.action_chains import ActionChains
 
 
 class StorePrep(core.app_scenario.Scenario):
@@ -34,8 +25,6 @@ class StorePrep(core.app_scenario.Scenario):
     store_prep_enabled = Params.get(module, 'store_prep_enabled')
 
     def get_driver(self):
-        logging.info("Launching WinAppDriver.exe on DUT.")
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
         time.sleep(1)
         # desired_caps = {}
         # desired_caps["app"] = "Microsoft.WindowsStore_8wekyb3d8bbwe!App"
@@ -135,7 +124,9 @@ class StorePrep(core.app_scenario.Scenario):
                 # if self.new_store:
                 if True:
                     time.sleep(2)
-                    WebDriverWait(self.driver, timeout, poll_frequency=3.0, ignored_exceptions=(ElementNotVisibleException)).until(
+                    # UIA has no ElementNotVisibleException; element_clickable_by_names returns False until visible.
+                    # WebDriverWait(self.driver, timeout, poll_frequency=3.0, ignored_exceptions=(ElementNotVisibleException)).until(
+                    WebDriverWait(self.driver, timeout, poll_frequency=3.0).until(
                         lambda driver: self.element_clickable_by_names(driver, ["Get updates", "Check for updates"])
                     )
                     try:
@@ -143,7 +134,10 @@ class StorePrep(core.app_scenario.Scenario):
                         self.driver.find_element_by_name('Update all').click()
                     except:
                         break
-                    WebDriverWait(self.driver, timeout, poll_frequency=3.0, ignored_exceptions=(NoSuchElementException)).until_not(EC.presence_of_element_located((By.NAME, 'Update all')))
+                    # WebDriverWait(self.driver, timeout, poll_frequency=3.0, ignored_exceptions=(NoSuchElementException)).until_not(EC.presence_of_element_located((By.NAME, 'Update all')))
+                    WebDriverWait(self.driver, timeout, poll_frequency=3.0).until(
+                        lambda driver: len(driver.find_elements(By.NAME, 'Update all')) == 0
+                    )
                 # else:
                 #     try:
                 #         WebDriverWait(self.driver, 25).until(EC.element_to_be_clickable((By.XPATH, '//*[@Name="Update all" or @Name="Resume all" or @Name="Update"]'))).click()
@@ -161,7 +155,8 @@ class StorePrep(core.app_scenario.Scenario):
                 # Commenting this out because after several loops it clicks update way too quickly
                 # timeout = timeout // 2
 
-            except NoSuchWindowException:
+            # except NoSuchWindowException:
+            except StaleElementReferenceException:
                 logging.info("New window opened")
                 time.sleep(5)
                 self.navigate_to_store_downloads()
@@ -237,12 +232,10 @@ class StorePrep(core.app_scenario.Scenario):
         logging.info("Performing teardown.")
         core.app_scenario.Scenario.tearDown(self)
         time.sleep(2)
-        self._kill("WinAppDriver.exe")
         self._kill("WinStore.App.exe")
 
     def kill(self):
         try:
-            self._kill("WinAppDriver.exe")
             self._kill("WinStore.App.exe")
         except:
             pass

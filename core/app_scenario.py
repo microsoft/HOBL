@@ -25,12 +25,10 @@ import io
 import glob
 import random
 import requests
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from selenium.webdriver.common import utils as common_utils
 from selenium.webdriver.remote.remote_connection import RemoteConnection
+from core import inputinject_uia as uia
 import threading
 import time
 import ctypes
@@ -745,7 +743,9 @@ class Scenario(unittest.TestCase):
                     if self.platform.lower() != 'android':
                         rpc.call_rpc(self.dut_ip, self.rpc_port, "GetVersion", [])
                     
-                    if isinstance(exp, NoSuchElementException) or isinstance(exp, TimeoutException):
+                    # if isinstance(exp, NoSuchElementException) or isinstance(exp, TimeoutException):
+                    if isinstance(exp, (NoSuchElementException, TimeoutException,
+                                        uia.NoSuchElementException, uia.TimeoutException)):
                         logging.info("Launching Driver to Capture XML Dump.")
                         try:
                             if self.platform.lower() == 'android':
@@ -766,11 +766,6 @@ class Scenario(unittest.TestCase):
                                 temp_driver.close()
 
                             else:
-                                # Start WinAppDriver
-                                self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-                                           (self.dut_resolved_ip + " " + self.app_port)], blocking=False)
-                                time.sleep(1)
-
                                 # Create a temporary driver
                                 desired_caps = {}
                                 desired_caps["app"] = "Root"
@@ -1359,13 +1354,6 @@ class Scenario(unittest.TestCase):
                     output2 = self._host_call(fail_callback + " " + os.path.abspath(self.result_dir))
                 self.fail()           
 
-    # Start Win App Driver on the DUT
-    def _startWinAppDriver(self, winAppDriverPath=None):
-        if winAppDriverPath is None:
-            winAppDriverPath = self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"
-        self._call([winAppDriverPath, self.dut_resolved_ip + " " + self.app_port + " /forcequit"], blocking=False)
-        time.sleep(1)
-
     # Create a new driver for the DUT
     def _launchApp(self, desired_caps, track_driver = True):
         # If desired_caps is a string, convert it to a dictionary with desired_caps["app"] = desired_caps
@@ -1373,24 +1361,47 @@ class Scenario(unittest.TestCase):
             _desired_caps = {}
             _desired_caps["app"] = desired_caps
             desired_caps = _desired_caps
-        
+
         if self.platform.lower() == 'android':
             dut_url = "http://127.0.0.1:" + self.app_port #+ "/wd/hub" # removed this part for appium 2.0
             # Remove port forwarding on android dut
             self._host_call("adb -s " + self.dut_ip + ":5555 forward --remove tcp:" + str(Params.get('global', 'systemPort')), expected_exit_code="")
         else:
-            dut_url = "http://" + self.dut_resolved_ip + ":" + self.app_port
-            desired_caps["ms:experimental-webdriver"] = True
+            # dut_url = "http://" + self.dut_resolved_ip + ":" + self.app_port
+            # desired_caps["ms:experimental-webdriver"] = True
+            driver = self._launchUia(desired_caps)
+            if track_driver == True:
+                self.drivers.append(driver)
+            return driver
         RemoteConnection.set_timeout(None)
         driver = webdriver.Remote(command_executor = dut_url, desired_capabilities = desired_caps)
-        # driver = selenium_wd.Remote(command_executor = RemoteConnection(dut_url, resolve_ip=False), desired_capabilities = desired_caps)
-        # driver = webdriver.Remote(command_executor = RemoteConnection(dut_url, resolve_ip=False), desired_capabilities = desired_caps)
         if track_driver == True:
             self.drivers.append(driver)
         return driver
 
     def _launchDesktop(self, track_driver = True):
         return self._launchApp("Root", track_driver)
+
+    # WinAppDriver caps on InputInject UIA: "Root", "appTopLevelWindow" (hex HWND), or an AUMID "app".
+    def _launchUia(self, desired_caps):
+        desktop = uia.UiaDriver(self.dut_ip, self.rpc_port, scenario=self)
+        if "appTopLevelWindow" in desired_caps:
+            return desktop.with_window(int(desired_caps["appTopLevelWindow"], 16))
+        app = desired_caps.get("app")
+        if app == "Root":
+            return desktop
+        logging.info("Launching app: " + app)
+        self._call(["cmd.exe", "/C start shell:appsFolder\\" + app], blocking=False)
+        window_xpath = desired_caps.get("uiaWindow")
+        if window_xpath is None:
+            return desktop
+        window = uia.WebDriverWait(desktop, 30).until(
+            uia.EC.presence_of_element_located((uia.By.XPATH, window_xpath)),
+            "App window not found: " + window_xpath)
+        # return desktop.with_window(int(window.get_attribute("NativeWindowHandle")))
+        driver = desktop.with_window(int(window.get_attribute("NativeWindowHandle")))
+        driver.close_on_quit = True
+        return driver
 
     def _launchWeb(self, desired_caps):
         app_port = Params.get('global', 'web_port')
@@ -1402,7 +1413,8 @@ class Scenario(unittest.TestCase):
         return driver
 
     def _getDriverFromWinName(self, top_driver, win_name):
-        driver = self.getDriverFromWin(WebDriverWait(top_driver, 20).until(EC.presence_of_element_located((By.NAME, win_name))))
+        # driver = self.getDriverFromWin(WebDriverWait(top_driver, 20).until(EC.presence_of_element_located((By.NAME, win_name))))
+        driver = self.getDriverFromWin(uia.WebDriverWait(top_driver, 20).until(uia.EC.presence_of_element_located((uia.By.NAME, win_name))))
         return driver
 
 
@@ -1421,7 +1433,8 @@ class Scenario(unittest.TestCase):
         desired_caps["appTopLevelWindow"] = win_handle
         driver = self._launchApp(desired_caps, track_driver = False)
         time.sleep(2)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         # driver.maximize_window()
         return driver
 
@@ -2114,8 +2127,11 @@ class Scenario(unittest.TestCase):
             assert_list += "There is no network connection\n"
         
         # Check if WinApp Driver is available
-        if not self._check_remote_file_exists("WindowsApplicationDriver\\WinAppDriver.exe"):
-            assert_list += "WinApp Driver is missing on DUT \n"
+        # if not self._check_remote_file_exists("WindowsApplicationDriver\\WinAppDriver.exe"):
+        #     assert_list += "WinApp Driver is missing on DUT \n"
+        # Check if the InputInject UIA plugin is available
+        if not self._check_remote_file_exists("InputInject\\InputInject.dll"):
+            assert_list += "InputInject plugin is missing on DUT \n"
         
         # Check parameters are set
         if self.dut_ip == '':
@@ -2537,6 +2553,7 @@ class Scenario(unittest.TestCase):
             trace_ms = int(float(trace_len) * 1000)
 
         # Get the typing delay from the class if it is not provided
+
         typing_delay = self.typing_delay if typing_delay is None else typing_delay
         rpc.plugin_call(self.dut_ip, self.rpc_port, "InputInject", "Type", text, typing_delay, trace_label, trace_x, trace_y, trace_w, trace_h, trace_ms, trace_framerate, self.perf_trace_video)
 

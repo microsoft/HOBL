@@ -10,13 +10,7 @@ import logging
 import core.app_scenario
 from core.parameters import Params
 import time, os
-from selenium.common.exceptions import NoSuchElementException
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+from core.inputinject_uia import NoSuchElementException, Keys, WebDriverWait, EC, By
 import core.action_list
 
 
@@ -64,7 +58,6 @@ class Copilot(core.app_scenario.Scenario):
         else:
             logging.info("Training mode enabled")
             self.loops = '1'
-            self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
             time.sleep(1)
             # Connect to desktop to be able to launch apps with Start menu
             desired_caps = {}
@@ -144,15 +137,15 @@ class Copilot(core.app_scenario.Scenario):
             try:
                 apps_elem.find_element_by_xpath('//Button[contains(@Name,"Copilot")]')
             except:
-                ActionChains(self.desktop).key_down(Keys.META).key_up(Keys.META).perform()
+                self._send_text(Keys.META + Keys.META)
                 time.sleep(1)
-                ActionChains(self.desktop).send_keys("Copilot").perform()
+                self._send_text("Copilot")
                 time.sleep(1)
-                ActionChains(self.desktop).key_down(Keys.ENTER).key_up(Keys.ENTER).perform()
+                self._send_text(Keys.ENTER)
                 time.sleep(5)
 
                 copilot_icon = apps_elem.find_element_by_xpath('//Button[contains(@Name,"Copilot")]')
-                ActionChains(self.desktop).context_click(copilot_icon).perform()
+                copilot_icon.context_click()
                 time.sleep(1)
                 pinbutton = self.desktop.find_element_by_name("Pin to taskbar")
                 pinbutton.click()
@@ -166,7 +159,6 @@ class Copilot(core.app_scenario.Scenario):
             # Open copilot and look for copilot_driver
             self.launchOrSwitchApp(alist, "Copilot")
             #alist.recordTyping(self.desktop, Keys.META + "c", "open copilot with shortkey", type_now=False ,delay = self.typing_delay, perf="1")
-            #ActionChains(self.desktop).key_down(Keys.META).send_keys("c").key_up(Keys.META).perform()
             alist.recordSleep(10, "sleep", perf="1")
 
             self.copilot_driver = WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//Window[contains(@Name, "Copilot")]')))
@@ -200,8 +192,8 @@ class Copilot(core.app_scenario.Scenario):
                 # password.click()
                 # password.send_keys(self.dut_password)
                 # self.desktop.send_keys(self.dut_password)
-                ActionChains(self.desktop).send_keys(self.dut_password).perform()
-                ActionChains(self.desktop).send_keys(Keys.ENTER).perform()
+                self._send_text(self.dut_password)
+                self._send_text(Keys.ENTER)
                 time.sleep(5)
                 try:
                     logging.info("checking if pop up for signing into different apps appears")
@@ -483,7 +475,8 @@ class Copilot(core.app_scenario.Scenario):
 
                     #closing notepad
                     logging.info("closing notepad")
-                    notepad_driver = self.getDriverFromWin(WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//*[(@ClassName="Notepad")]'))))
+                    # notepad_driver = self.getDriverFromWin(WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//*[(@ClassName="Notepad")]'))))
+                    notepad_driver = self.getDriverFromWin(WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//*[@ClassName="Notepad"]'))))
                     alist.recordTyping(notepad_driver, Keys.CONTROL + "w", "Close Notepad", delay = self.typing_delay, perf="1")
 
                     alist.recordSleep(5, "sleeping for end of phase", perf="1")
@@ -582,7 +575,8 @@ class Copilot(core.app_scenario.Scenario):
                     alist.recordSleep(5, "wait for notepad to launch")
 
                     self.launchOrSwitchApp(alist, "Notepad")
-                    notepad_driver = self.getDriverFromWin(WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//*[(@ClassName="Notepad")]'))))
+                    # notepad_driver = self.getDriverFromWin(WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//*[(@ClassName="Notepad")]'))))
+                    notepad_driver = self.getDriverFromWin(WebDriverWait(self.desktop, 60).until(EC.presence_of_element_located((By.XPATH,'//*[@ClassName="Notepad"]'))))
 
                     alist.recordTyping(notepad_driver, Keys.CONTROL + "a", "Copy all text", delay = self.typing_delay, perf="1")
                     alist.recordTyping(notepad_driver, Keys.CONTROL + "c", "Copy all text", delay = self.typing_delay, perf="1")
@@ -797,7 +791,7 @@ class Copilot(core.app_scenario.Scenario):
                         logging.debug("Killing troubleshooter")
                         self._kill("GetHelp.exe")
                         time.sleep(5)
-                        ActionChains(self.desktop).key_down(Keys.META).send_keys("c").key_up(Keys.META).perform() #launch copilot again
+                        self._send_text(Keys.META + "c" + Keys.META) #launch copilot again
                     except:
                         pass
                     time.sleep(10)
@@ -826,7 +820,6 @@ class Copilot(core.app_scenario.Scenario):
 
         if self.training_mode == "1":
             time.sleep(2)
-            self._kill("WinAppDriver.exe")
         else:
             self._kill("InputInject.exe")
 
@@ -890,7 +883,8 @@ class Copilot(core.app_scenario.Scenario):
         desired_caps["appTopLevelWindow"] = win_handle
         driver = self._launchApp(desired_caps, track_driver = False)
         time.sleep(2)  
-        driver.switch_to_window(win_handle)
+        # UiaDriver is already scoped to the window.
+        # driver.switch_to_window(win_handle)
         # driver.maximize_window()
         return driver
 
@@ -918,11 +912,6 @@ class Copilot(core.app_scenario.Scenario):
         try:
             logging.debug("Killing troubleshooter")
             self._kill("GetHelp.exe")
-        except:
-            pass
-        try:
-            logging.debug("Killing WinAppDriver.exe")
-            self._kill("WinAppDriver.exe")
         except:
             pass
         

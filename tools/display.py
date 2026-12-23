@@ -631,8 +631,6 @@ class Tool(Scenario):
 
     def _start_driver(self):
         """Start WinAppDriver and connect with Root desktop session."""
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
-        time.sleep(2)
         driver = self._launchApp({"app": "Root"})
         driver.implicitly_wait(10)
         return driver
@@ -644,7 +642,6 @@ class Tool(Scenario):
         except Exception:
             pass
         self._kill("SystemSettings.exe")
-        self._kill("WinAppDriver")
 
     def _navigate_to_advanced_display(self, driver):
         """Open Settings to Display page, then navigate to Advanced Display."""
@@ -675,9 +672,8 @@ class Tool(Scenario):
 
     def _find_drr_toggle(self, driver):
         """Scroll down and find the DRR toggle element."""
-        from selenium.webdriver.common.keys import Keys
-        from selenium.webdriver.common.action_chains import ActionChains
-        ActionChains(driver).send_keys(Keys.PAGE_DOWN).perform()
+        from core.inputinject_uia import Keys
+        self._send_text(Keys.PAGE_DOWN)
         time.sleep(1)
         try:
             return driver.find_element_by_xpath("//Button[contains(@Name, 'Dynamic refresh rate')]")
@@ -687,9 +683,13 @@ class Tool(Scenario):
     @staticmethod
     def _read_toggle_state(toggle):
         """Read a WinAppDriver toggle button state. Returns '1' or '0'."""
-        state = toggle.get_attribute("Toggle.ToggleState")
+        # state = toggle.get_attribute("Toggle.ToggleState")
+        # if state is not None:
+        #     return "1" if state == "1" else "0"
+        # InputInject UIA reports ToggleState as "On"/"Off"/"Indeterminate".
+        state = toggle.get_attribute("ToggleState")
         if state is not None:
-            return "1" if state == "1" else "0"
+            return "1" if state == "On" else "0"
         return "1" if toggle.is_selected() else "0"
 
     def _get_refresh_rate(self, driver):
@@ -705,9 +705,7 @@ class Tool(Scenario):
 
     def _set_refresh_rate(self, driver, hz):
         """Set refresh rate via dropdown. Returns previous Hz string or None if unchanged."""
-        from selenium.webdriver.support.ui import WebDriverWait
-        from selenium.webdriver.support import expected_conditions as EC
-        from selenium.webdriver.common.by import By
+        from core.inputinject_uia import WebDriverWait, EC, By
 
         rr_combo = self._find_rr_combo(driver)
         current_name = rr_combo.text

@@ -5,8 +5,7 @@ import core.app_scenario
 from core.parameters import Params
 import logging
 import time
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.keys import Keys
+from core.inputinject_uia import Keys
  
 # Tutorial for creating a scenario:
 #   - Launch Notepad, type, and exit
@@ -21,9 +20,6 @@ class HelloWorld(core.app_scenario.Scenario):
 
 
     def setUp(self):
-        # Start WinAppDriver server
-        self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
-        time.sleep(1)
         self.desktop_driver = self._launchDesktop()
 
         # Call base class setUp() to start power measurment
@@ -40,7 +36,7 @@ class HelloWorld(core.app_scenario.Scenario):
         # Launch Notepad
         logging.info("Launching Notepad.")
         self._get_search_button(self.desktop_driver).click()
-        ActionChains(self.desktop_driver).send_keys("notepad" + Keys.ENTER).perform()
+        self._send_text("notepad" + Keys.ENTER)
         time.sleep(6)
 
         # Find Notepad window and type
@@ -50,7 +46,8 @@ class HelloWorld(core.app_scenario.Scenario):
         logging.info("Typing Hello World.")
         text_editor = notepad_window.find_element_by_name("Text editor")
         text_editor.click()
-        text_editor.send_keys("Hello World" + Keys.RETURN)
+        # text_editor.send_keys("Hello World" + Keys.RETURN)
+        text_editor.send_keys("Hello World" + Keys.ENTER)
 
         # Wait for duration
         logging.info("Waiting for " + self.duration + " seconds")
@@ -73,12 +70,8 @@ class HelloWorld(core.app_scenario.Scenario):
             # Test data ready callback
             # Tool report callback
 
-        # Kill WinAppDriver to make sure it is not running for next scenario
-        self._kill("WinAppDriver.exe")
-
     
     def kill(self):
         # In case of scenario failure or termination, kill any applications left open
         logging.info("Killing open applications")
-        self._kill("WinAppDriver.exe")
         self._kill("notepad.exe")
