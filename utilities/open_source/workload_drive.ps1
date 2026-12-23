@@ -75,8 +75,7 @@ function Resolve-WorkloadDrive {
         [string]$WorkloadDrive = '',
         [Parameter(Mandatory)][string]$Scenario,
         [int64]$MinFreeBytes = 0,
-        [switch]$RequireDevDrive,
-        [string]$DefaultDrive = ''
+        [switch]$RequireDevDrive
     )
 
     if ($Scenario -cnotmatch '\A[A-Za-z0-9_-]+\z') {
@@ -104,14 +103,7 @@ function Resolve-WorkloadDrive {
             $temp = "$root\tmp"
             $receipt = "$root\.prep_complete"
         } else {
-            if ($DefaultDrive) {
-                if ($DefaultDrive.Trim() -cnotmatch '\A([A-Za-z])(?::[\\/]?)?\z') {
-                    throw "Expected a drive letter such as 'C:' for DefaultDrive."
-                }
-                $targetDrive = $Matches[1].ToUpperInvariant() + ':'
-            } else {
-                $targetDrive = Split-Path -Qualifier $PSScriptRoot
-            }
+            $targetDrive = Split-Path -Qualifier $PSScriptRoot
             try {
                 $volume = Get-Volume -DriveLetter $targetDrive[0] -ErrorAction Stop
             } catch {
@@ -131,6 +123,7 @@ function Resolve-WorkloadDrive {
         throw " ERROR - Cannot use $Scenario workload drive '$WorkloadDrive': $detail"
     }
 
+    $mode = if (-not $isExplicit) { 'default' } elseif ($RequireDevDrive) { 'devdrive' } else { 'explicit' }
     $fs = if ($volume -and $volume.FileSystem) { $volume.FileSystem } else { 'unknown' }
     $volId = if ($volume -and $volume.UniqueId) { $volume.UniqueId } else { 'unknown' }
     $size = if ($volume) { $volume.Size } else { $null }
@@ -151,6 +144,7 @@ function Resolve-WorkloadDrive {
 
     return @{
         IsExplicit         = $isExplicit
+        Mode               = $mode
         Scenario           = $Scenario
         Drive              = $targetDrive
         FileSystem         = $fs
@@ -216,10 +210,7 @@ function Clear-WorkloadReceipt {
 }
 
 function Write-WorkloadReceipt {
-    param(
-        [Parameter(Mandatory)][hashtable]$Workload,
-        [string]$Version = ''
-    )
+    param([Parameter(Mandatory)][hashtable]$Workload)
     if (-not $Workload.IsExplicit) { return }
 
     if ([string]::IsNullOrWhiteSpace($Workload.VolumeId) -or $Workload.VolumeId -eq 'unknown') {
@@ -231,7 +222,6 @@ function Write-WorkloadReceipt {
             "root=$($Workload.Root)"
             "volume=$($Workload.VolumeId)"
         )
-        if ($Version) { $lines += "version=$Version" }
         Set-Content -LiteralPath $Workload.Receipt -Value $lines -Encoding utf8 -ErrorAction Stop
     } catch {
         throw " ERROR - Failed to write workload prep receipt '$($Workload.Receipt)': $($_.Exception.Message)"
@@ -242,8 +232,7 @@ function Test-WorkloadPrepared {
     param(
         [Parameter(Mandatory)][string]$WorkloadDrive,
         [Parameter(Mandatory)][string]$Scenario,
-        [string]$RequiredPaths = '',
-        [string]$Version = ''
+        [string]$RequiredPaths = ''
     )
 
     if ($Scenario -cnotmatch '\A[A-Za-z0-9_-]+\z') {
@@ -275,12 +264,6 @@ function Test-WorkloadPrepared {
         $savedVol = if ($receipt.ContainsKey('volume')) { $receipt['volume'] } else { '' }
         if ($savedRoot -ine $root -or -not $savedVol -or $savedVol -eq 'unknown' -or -not $volId -or $savedVol -ne $volId) {
             $missing += 'receipt-mismatch'
-        }
-        if ($Version) {
-            $savedVer = if ($receipt.ContainsKey('version')) { $receipt['version'] } else { '' }
-            if ($savedVer -ne $Version) {
-                $missing += 'version-mismatch'
-            }
         }
     }
 
@@ -318,8 +301,7 @@ function Invoke-WorkloadDriveCli {
         [Parameter(Mandatory)][ValidateSet('Discover', 'CheckPrepared')][string]$Action,
         [string]$WorkloadDrive = '',
         [string]$Scenario = '',
-        [string]$RequiredPaths = '',
-        [string]$Version = ''
+        [string]$RequiredPaths = ''
     )
 
     switch ($Action) {
@@ -330,7 +312,7 @@ function Invoke-WorkloadDriveCli {
             if ([string]::IsNullOrWhiteSpace($WorkloadDrive) -or [string]::IsNullOrWhiteSpace($Scenario)) {
                 throw " ERROR - CheckPrepared requires -WorkloadDrive and -Scenario."
             }
-            Test-WorkloadPrepared -WorkloadDrive $WorkloadDrive -Scenario $Scenario -RequiredPaths $RequiredPaths -Version $Version
+            Test-WorkloadPrepared -WorkloadDrive $WorkloadDrive -Scenario $Scenario -RequiredPaths $RequiredPaths
         }
     }
 }

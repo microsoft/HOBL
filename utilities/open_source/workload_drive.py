@@ -70,7 +70,7 @@ def resolve_workload_drive(scenario):
     )
 
 
-def check_workload_prepared(scenario, drive, required_paths=(), version=""):
+def check_workload_prepared(scenario, drive, required_paths=()):
     """Verify the target workload drive receipt and required relative paths on the DUT."""
     match = _DRIVE_RE.fullmatch(drive.strip())
     if not match:
@@ -81,8 +81,6 @@ def check_workload_prepared(scenario, drive, required_paths=(), version=""):
         raise ValueError(f"Unsupported scenario name '{scenario.module}'.")
 
     joined_paths = _join_relative_paths("required_paths", required_paths)
-    if any(ch in version for ch in ('"', "\r", "\n")):
-        raise ValueError("version contains unsupported characters.")
 
     helper = _remote_helper_path(scenario)
     argv = [
@@ -99,8 +97,6 @@ def check_workload_prepared(scenario, drive, required_paths=(), version=""):
     ]
     if joined_paths:
         argv.extend(["-RequiredPaths", joined_paths])
-    if version:
-        argv.extend(["-Version", version])
 
     output = scenario._call(["pwsh", subprocess.list2cmdline(argv)]).strip()
     if any(line.strip() == "PREPARED: READY" for line in output.splitlines()):

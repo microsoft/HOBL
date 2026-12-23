@@ -328,7 +328,7 @@ if ($workload.IsExplicit) {
 $uvCacheLog = if ($uvCacheDir) { $uvCacheDir } elseif ($env:UV_CACHE_DIR) { $env:UV_CACHE_DIR } else { '<default>' }
 "FastAPI workload paths: checkout=$repoDir; venv=$venvDir; uv_cache=$uvCacheLog; temp=$env:TEMP" | log
 
-$effectiveMarker = if ($PrepMarker) { $PrepMarker } elseif ($WorkloadDrive) { "fast_api11_drive_$($workload.Drive[0])" } else { "fast_api11" }
+$effectiveMarker = if ($PrepMarker) { $PrepMarker } elseif ($WorkloadDrive) { "fast_api<version>_drive_$($workload.Drive[0])" } else { "fast_api<version>" }
 $reprepHint = "delete $scriptDrive\hobl_bin\prep_status\$effectiveMarker on the DUT and re-run."
 if (-not (Test-Path -LiteralPath $repoDir -PathType Container)) {
     " ERROR - FastAPI checkout missing at $repoDir." | log
@@ -434,7 +434,7 @@ $scenarioRuntime = [math]::Round($buildTime + $testTime, 2)
 "Build Time:  ${buildTime}s" | log
 "Test Time:   ${testTime}s" | log
 "scenario_runtime (total): ${scenarioRuntime}s" | log
-"Workload Drive: $($workload.Drive) ($($workload.FileSystem), devdrive=$($workload.DevDrive))" | log
+"Workload Drive: $($workload.Drive) (mode=$($workload.Mode), $($workload.FileSystem), devdrive=$($workload.DevDrive))" | log
 "========================================" | log
 
 # Write metrics CSV file (key,value format)
@@ -442,6 +442,7 @@ $metricsContent = @"
 scenario_runtime,$scenarioRuntime
 build_time,$buildTime
 test_time,$testTime
+workload_mode,$($workload.Mode)
 workload_drive,$($workload.Drive)
 workload_filesystem,$($workload.FileSystem)
 workload_devdrive,$($workload.DevDrive)
