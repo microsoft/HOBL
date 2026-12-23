@@ -4,7 +4,10 @@
 param(
     [string]$logFile = "",
     [string]$startTime = (Get-Date).ToString("o"),
-    [string]$Workers = "0"
+    [string]$Workers = "0",
+    [string]$WorkloadDrive = "",
+    [string]$PrepMarker = "",
+    [switch]$RequireDevDrive
 )
 # Require PowerShell > 7
 $required = [version]"7.0"
@@ -103,9 +106,6 @@ function log {
     }
 }
 Set-Content -Path $logFile -encoding utf8 "-- fast_api run started"
-
-# Fix Windows Store Python PATH issue by prioritizing pyenv paths permanently
-"Optimizing Python PATH priority permanently..." | log
 
 $pyenvPaths = @(
     "$env:USERPROFILE\.pyenv\pyenv-win\shims",
@@ -276,34 +276,66 @@ function Set-OptimizedPathOrder {
     }
 }
 
-# Optimize PATH permanently
-Set-OptimizedPathOrder
-
-# PATH is now optimized: pyenv first (from User PATH), then system dirs (from Machine PATH)
-# Windows Store Python is at the end with lowest priority
-
-# Verify required commands are findable on PATH after Set-OptimizedPathOrder.
-# Fail fast with a clear diagnostic instead of a chain of "term not recognized" errors.
-foreach ($cmd in @('pyenv', 'python')) {
-    $resolved = Get-Command $cmd -ErrorAction SilentlyContinue
-    if (-not $resolved) {
-        " ERROR - Required command '$cmd' not found on PATH after PATH optimization." | log
-        " ERROR - Prep may not have completed, or the RPC service has a stale PATH." | log
-        " ERROR - PATH: $env:Path" | log
+if (-not $WorkloadDrive) {
+    "Optimizing Python PATH priority permanently..." | log
+    Set-OptimizedPathOrder
+    foreach ($cmd in @('pyenv', 'python')) {
+        $resolved = Get-Command $cmd -ErrorAction SilentlyContinue
+        if (-not $resolved) {
+            " ERROR - Required command '$cmd' not found on PATH after PATH optimization." | log
+            " ERROR - Prep may not have completed, or the RPC service has a stale PATH." | log
+            " ERROR - PATH: $env:Path" | log
+            Exit 1
+        }
+        "Found ${cmd}: $($resolved.Source)" | log
+    }
+    "Setting Python global version to $pythonVersion..." | log
+    pyenv global $pythonVersion
+    if ($LASTEXITCODE -ne 0) {
+        " ERROR - Failed to set Python version $pythonVersion. Make sure it's installed via pyenv." | log
+        "Run the FastAPI prep script first to install the correct Python version." | log
         Exit 1
     }
-    "Found ${cmd}: $($resolved.Source)" | log
+} else {
+    # Refresh process-only PATH so prep-installed tools (e.g. git) are visible even when the RPC service has a stale PATH.
+    $machinePath = [System.Environment]::GetEnvironmentVariable('PATH', 'Machine')
+    $userPath = [System.Environment]::GetEnvironmentVariable('PATH', 'User')
+    $env:PATH = (@($machinePath, $userPath) | Where-Object { $_ }) -join ';'
 }
 
-Set-Location "$scriptDrive\FastAPI"
-
-"Setting Python global version to $pythonVersion..." | log
-pyenv global $pythonVersion
-if ($LASTEXITCODE -ne 0) {
-    " ERROR - Failed to set Python version $pythonVersion. Make sure it's installed via pyenv." | log
-    "Run the FastAPI prep script first to install the correct Python version." | log
+. "$PSScriptRoot\workload_drive.ps1"
+try {
+    $workload = Resolve-WorkloadDrive -WorkloadDrive $WorkloadDrive -Scenario fast_api -MinFreeBytes 512MB -RequireDevDrive:$RequireDevDrive
+    $workload.LogLines | log
+    Set-WorkloadTemp -Workload $workload
+} catch {
+    $_.Exception.Message | log
     Exit 1
 }
+$repoDir = Join-Path $(if ($workload.IsExplicit) { $workload.Root } else { "$scriptDrive\" }) "fastapi"
+$venvDir = if ($workload.IsExplicit) { Join-Path $workload.Root ".venv" } else { "$scriptDrive\hobl_bin\fast_api_resources\.venv" }
+$uvCacheDir = if ($workload.IsExplicit) { Join-Path $workload.Root "uv-cache" } else { "" }
+if ($workload.IsExplicit) {
+    try {
+        New-Item -ItemType Directory -Path $uvCacheDir -Force -ErrorAction Stop | Out-Null
+    } catch {
+        " ERROR - Failed to create uv cache directory '$uvCacheDir': $($_.Exception.Message)" | log
+        Exit 1
+    }
+    [Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'Process')
+    [Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'Process')
+}
+$uvCacheLog = if ($uvCacheDir) { $uvCacheDir } elseif ($env:UV_CACHE_DIR) { $env:UV_CACHE_DIR } else { '<default>' }
+"FastAPI workload paths: checkout=$repoDir; venv=$venvDir; uv_cache=$uvCacheLog; temp=$env:TEMP" | log
+
+$effectiveMarker = if ($PrepMarker) { $PrepMarker } elseif ($WorkloadDrive) { "fast_api<version>_drive_$($workload.Drive[0])" } else { "fast_api<version>" }
+$reprepHint = "delete $scriptDrive\hobl_bin\prep_status\$effectiveMarker on the DUT and re-run."
+if (-not (Test-Path -LiteralPath $repoDir -PathType Container)) {
+    " ERROR - FastAPI checkout missing at $repoDir." | log
+    " ERROR - Re-prep required: $reprepHint" | log
+    Exit 1
+}
+Set-Location $repoDir
 
 # --- Validate per-scenario venv and required packages ---
 # Prep stages all Python packages into a private venv under this scenario's
@@ -311,28 +343,29 @@ if ($LASTEXITCODE -ne 0) {
 # bypass any pyenv/PATH instability caused by other scenarios. If the venv
 # is missing or an expected package is not importable, we fail fast with a
 # clear diagnostic instead of cryptic errors mid-build.
-$venvPython = "$scriptDrive\hobl_bin\fast_api_resources\.venv\Scripts\python.exe"
+$venvPython = Join-Path $venvDir "Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
     " ERROR - fast_api venv missing at $venvPython" | log
     " ERROR - Prep state is corrupt. Re-prep required:" | log
-    " ERROR -   delete $scriptDrive\hobl_bin\prep_status\fast_api<version> on the DUT and re-run." | log
+    " ERROR -   $reprepHint" | log
     Exit 1
 }
 "Using venv python: $venvPython" | log
 
 $venvUv = Join-Path (Split-Path -Parent $venvPython) "uv.exe"
 if (-not (Test-Path -LiteralPath $venvUv -PathType Leaf)) {
-    " ERROR - uv missing at $venvUv. Re-run FastAPI prep." | log
+    " ERROR - uv missing at $venvUv." | log
+    " ERROR - Re-prep required: $reprepHint" | log
     Exit 1
 }
 "Using uv: $venvUv" | log
 
 "Validating venv has required packages..." | log
-& $venvPython -c "import coverage, pytest; print('coverage', coverage.__version__, '| pytest', pytest.__version__)" 2>&1 | log
+& $venvPython -c "import coverage, pytest, sys; print('base_prefix:', sys.base_prefix, '| coverage', coverage.__version__, '| pytest', pytest.__version__)" 2>&1 | log
 if ($LASTEXITCODE -ne 0) {
     " ERROR - venv has missing/broken Python packages (coverage, pytest expected)." | log
     " ERROR - Possible causes: Defender quarantine, disk cleanup, or external tampering." | log
-    " ERROR - Re-prep required: delete $scriptDrive\hobl_bin\prep_status\fast_api<version> on the DUT and re-run." | log
+    " ERROR - Re-prep required: $reprepHint" | log
     Exit 1
 }
 
@@ -351,8 +384,9 @@ Write-RunPhaseMarker "phase.run_build.start"
 # so file redirection is the only way to capture build/test output.
 $buildLog = "$LOG_DIR\fast_api_build.log"
 "Build output: $buildLog" | log
+$uvCacheArgs = if ($uvCacheDir) { @('--cache-dir', $uvCacheDir) } else { @() }
 $buildTime = (Measure-Command {
-    & $venvUv build --python $venvPython --no-python-downloads --no-config --default-index $env:PIP_INDEX_URL --system-certs *> $buildLog
+    & $venvUv build @uvCacheArgs --python $venvPython --no-python-downloads --no-config --default-index $env:PIP_INDEX_URL --system-certs *> $buildLog
 }).TotalSeconds
 $buildExitCode = $LASTEXITCODE
 Write-RunPhaseMarker "phase.run_build.end"
@@ -400,6 +434,7 @@ $scenarioRuntime = [math]::Round($buildTime + $testTime, 2)
 "Build Time:  ${buildTime}s" | log
 "Test Time:   ${testTime}s" | log
 "scenario_runtime (total): ${scenarioRuntime}s" | log
+"Workload Drive: $($workload.Drive) (mode=$($workload.Mode), $($workload.FileSystem), devdrive=$($workload.DevDrive))" | log
 "========================================" | log
 
 # Write metrics CSV file (key,value format)
@@ -407,9 +442,18 @@ $metricsContent = @"
 scenario_runtime,$scenarioRuntime
 build_time,$buildTime
 test_time,$testTime
+workload_mode,$($workload.Mode)
+workload_drive,$($workload.Drive)
+workload_filesystem,$($workload.FileSystem)
+workload_devdrive,$($workload.DevDrive)
 "@
 
-Set-Content -Path $METRICS_FILE -Value $metricsContent -NoNewline
+try {
+    Set-Content -Path $METRICS_FILE -Value $metricsContent -NoNewline -ErrorAction Stop
+} catch {
+    " ERROR - Failed to write metrics CSV '$METRICS_FILE': $($_.Exception.Message)" | log
+    Exit 1
+}
 "Metrics saved to: $METRICS_FILE" | log
 
 $elapsedTime = ((Get-Date) - [DateTime]$startTime).TotalSeconds
