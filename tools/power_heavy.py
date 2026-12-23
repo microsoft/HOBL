@@ -69,7 +69,12 @@ class Tool(Scenario):
         logging.info("Power Heavy Tool - Running Parse_power_heavy.exe on " + etl_trace)
 
         base_name = self.scenario.result_dir + "\\" + self.scenario.testname
+        outputs = [self.scenario.testname + suffix for suffix in ("_cstate.trace", "_process.trace")]
         self._host_call("utilities\\proprietary\\ParsePowerHeavy\\Parse_power_heavy.exe -m all -i " + etl_trace + " -o " + base_name, expected_exit_code="")
+        start, end = self.scenario._etl_recording_span or (None, None)
+        for filename in outputs:
+            self.scenario._recording_event(filename, 'start', start)
+            self.scenario._recording_event(filename, 'end', end)
 
     #     power_light_file_path = base_name + "_power_light.csv"
     #     if os.path.exists(power_light_file_path):

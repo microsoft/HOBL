@@ -80,7 +80,13 @@ class Tool(Scenario):
         logging.info("Power Light Tool - Running parse_power_light.exe on " + etl_trace)
 
         base_name = self.scenario.result_dir + "\\" + self.scenario.testname
+        outputs = [self.scenario.testname + suffix for suffix in
+                   ("_Cstate.trace", "_pmi.trace", "_process.trace", "_thermal.trace")]
         self._host_call("utilities\\proprietary\\ParsePowerLight\\parse_power_light.exe -m all -f " + etl_trace + " -o " + base_name, expected_exit_code="")
+        start, end = self.scenario._etl_recording_span or (None, None)
+        for filename in outputs:
+            self.scenario._recording_event(filename, 'start', start)
+            self.scenario._recording_event(filename, 'end', end)
 
         power_light_file_path = base_name + "_power_light.csv"
         if os.path.exists(power_light_file_path):

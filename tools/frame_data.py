@@ -45,7 +45,13 @@ class Tool(Scenario):
             return
 
         logging.info("Frame Data Tool - Running ParseFrameData.exe on " + etl_trace)
+        outputs = [self.scenario.testname + suffix for suffix in
+                   ("_Estimated_Frame_Drops.trace", "_Frame_Rate.trace")]
         self._host_call("utilities\\proprietary\\ParseFrameData\\ParseFrameData.exe " + etl_trace, expected_exit_code="")
+        start, end = self.scenario._etl_recording_span or (None, None)
+        for filename in outputs:
+            self.scenario._recording_event(filename, 'start', start)
+            self.scenario._recording_event(filename, 'end', end)
 
 
     def testTimeoutCallback(self):

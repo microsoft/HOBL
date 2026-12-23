@@ -77,6 +77,10 @@ class Scenario(unittest.TestCase):
         # lock object for adb syncronization
         self.adbLock = threading.Lock()
         self.daq_start_time = 0
+        self._events_lock = threading.Lock()
+        self._pending_events = {}
+        self._events_reference_time = 0
+        self._events_finalized = False
         self.daq_prev_time = 0
         self.daq_accumulated_time = 0
         self.scenario_start_time = time.time()
@@ -88,6 +92,10 @@ class Scenario(unittest.TestCase):
         self.enable_tool_threading = False
         self.timeout_wake = '0'
         self.trace_started = False
+        self._etl_recording_start = None
+        self._etl_recording_span = None
+        self._daq_recording_start = None
+        self._daq_recording_end = None
         self.drivers = []
         self.activeHostCalls = []
         self.dut_conn_timeout = False
@@ -365,6 +373,8 @@ class Scenario(unittest.TestCase):
         # cleanup will be called after teardown or if setup fails, by the Python Unit Test framework.
         # if self.is_tool == False and self.is_prep == False and self.is_prep_tool == False:
         if self.is_tool == False and self.is_prep_tool == False:
+            # Cleanups run in reverse order, after the complete scenario teardown.
+            self.addCleanup(self._flush_recording_events)
             # This needs to be one in __init__() because tools can do testBeginEarlyCallback, which happens before setup.
             def cleanup():
                 logging.debug("Cleaning up tools")
@@ -468,6 +478,8 @@ class Scenario(unittest.TestCase):
         cls.toolCallBacks_backtrace.append(traceback_str)
 
     def setUp(self, callback_test_begin=None):
+        self._etl_recording_start = self._etl_recording_span = None
+        self._daq_recording_start = self._daq_recording_end = None
         if self.tool_failure_reason is not None:
             logging.error(self.tool_failure_reason)
             self.fail(self.tool_failure_reason)
@@ -652,6 +664,7 @@ class Scenario(unittest.TestCase):
 
             # Start ETL trace.
             try:
+                recording_start = time.time()
                 if Params.get('global', 'trace_filemode') == '1':
                     self._call(["cmd.exe", "/c wpr.exe" + wpr_command + " -filemode"])
                 else:
@@ -661,6 +674,7 @@ class Scenario(unittest.TestCase):
                 if "-984076287" in err_msg or "0xc5583001" in err_msg.lower():
                     logging.warning("WPR reported profiles already running. Retrying trace start after cancel.")
                     self._call(["cmd.exe", "/c wpr.exe -cancel > null 2>&1"], expected_exit_code="")
+                    recording_start = time.time()
                     if Params.get('global', 'trace_filemode') == '1':
                         self._call(["cmd.exe", "/c wpr.exe" + wpr_command + " -filemode"])
                     else:
@@ -668,15 +682,16 @@ class Scenario(unittest.TestCase):
                 else:
                     raise
 
+            self._etl_recording_start = recording_start
             # Mark beginning of test
             self._call(["cmd.exe", '/c wpr.exe -marker "test_begin"'])
             self.trace_started = True
 
         # Trigger global test begin callback
         if callback_test_begin == None:
-            self._callback(Params.get('global', 'callback_test_begin'))
+            self._callback(Params.get('global', 'callback_test_begin'), recording_phase='start')
         else:
-            self._callback(callback_test_begin)
+            self._callback(callback_test_begin, recording_phase='start')
 
     def runScenario(self):
         self.scenario_start_time = time.time()
@@ -688,6 +703,9 @@ class Scenario(unittest.TestCase):
             self.daq_accumulated_time = 0
             self.daq_start_time = time.time()
             self.daq_prev_time = self.daq_start_time
+            with self._events_lock:
+                if self._events_reference_time == 0:
+                    self._events_reference_time = self.daq_start_time
             self._record_phase_time('DAQ: DAQStartTime', self.daq_start_time, 0)
         self.runWithThreads()
 
@@ -1223,9 +1241,9 @@ class Scenario(unittest.TestCase):
         logging.info("triggering endtest callback")
         # Trigger endTest callback
         if callback_test_end == None:
-            self._callback(Params.get('global', 'callback_test_end'))
+            self._callback(Params.get('global', 'callback_test_end'), recording_phase='end')
         else:
-            self._callback(callback_test_end)
+            self._callback(callback_test_end, recording_phase='end')
 
         # if self.training_mode != '1' and (self.testname[:-4] == "abl" or self.testname[:-4] == "abl_active"):
         # if self.is_prep == False and callback_test_end != "" and self.training_mode != '1' and self.collection_enabled != '0':
@@ -1242,6 +1260,7 @@ class Scenario(unittest.TestCase):
         if self.trace_providers != "" and self.training_mode != '1' and self.collection_enabled != '0':
             if self.trace_started:
                 if self.dut_conn_timeout:
+                    self._etl_recording_span = None
                     #logging.info("Ending trace and cancelling etl tracing")
                     self._call(
                         ["cmd.exe", "/c wpr.exe -cancel > null 2>&1"], expected_exit_code="")
@@ -1253,10 +1272,13 @@ class Scenario(unittest.TestCase):
                         self.dut_data_path, self.testname + ".etl")
 
                     logging.info("Ending trace and saving at: " + outfile)
+                    recording_end = time.time()
                     if Params.get('global', 'trace_filemode') == '1':
                         self._call(["cmd.exe", f"/c wpr.exe -stop {outfile} -compress"])
                     else:
                         self._call(["cmd.exe", f"/c wpr.exe -stop {outfile} -compress"])
+                    if self._etl_recording_start is not None:
+                        self._etl_recording_span = (self._etl_recording_start, recording_end)
                 self.trace_started = False
 
         # Stop config info
@@ -1299,7 +1321,7 @@ class Scenario(unittest.TestCase):
         self.toolCallBacks("dataReadyCallback", fail_pass=True)
 
         # Framework Data Ready Callback
-        self._callback(Params.get('global', 'callback_data_ready'))
+        self._callback(Params.get('global', 'callback_data_ready'), recording_phase='data_ready')
 
         if(self.rundown_mode == "1" and int(self.stop_soc) == 0):
             self.check_battery_level()
@@ -1328,15 +1350,40 @@ class Scenario(unittest.TestCase):
             cls.fail(cls, msg=traceback_msg)
             pass
 
-    def _callback(self, cb):
+    def _callback(self, cb, recording_phase=None):
         if self.is_prep == False and cb != "" and self.training_mode != '1' and self.collection_enabled != '0':
+            if recording_phase is None:
+                phases = [phase for phase, parameter in (
+                    ('start', 'callback_test_begin'), ('end', 'callback_test_end'),
+                    ('data_ready', 'callback_data_ready')) if cb == Params.get('global', parameter)]
+                if len(phases) == 1:
+                    recording_phase = phases[0]
+                elif phases:
+                    logging.warning("Ambiguous acquisition callback; recording timing omitted")
+            if recording_phase == 'start':
+                self._daq_recording_start = self._daq_recording_end = None
+            trigger_time = time.time() if recording_phase is not None else None
             output = self._host_call(cb + " " + os.path.abspath(self.result_dir))
             if "CALLBACK_TIMEOUT" in output:
                 logging.error("CALLBACK_TIMEOUT for " + cb)
                 fail_callback = Params.get("global", "callback_test_fail")
                 if fail_callback != "":
                     output2 = self._host_call(fail_callback + " " + os.path.abspath(self.result_dir))
-                self.fail()           
+                self.fail()
+            if recording_phase == 'start':
+                self._daq_recording_start = trigger_time
+            elif recording_phase == 'end' and self._daq_recording_end is None:
+                self._daq_recording_end = trigger_time
+            elif (recording_phase == 'data_ready' and self._daq_recording_start is not None
+                    and self._daq_recording_end is not None):
+                outputs = [os.path.relpath(os.path.join(root, name), self.result_dir)
+                           for root, _, names in os.walk(self.result_dir)
+                           for name in names if name.lower().endswith('.daq')]
+                if len(outputs) == 1:
+                    self._recording_event(outputs[0], 'start', self._daq_recording_start)
+                    self._recording_event(outputs[0], 'end', self._daq_recording_end)
+                else:
+                    logging.warning("Expected one DAQ file, found %d; DAQ timing omitted", len(outputs))
 
     # Start Win App Driver on the DUT
     def _startWinAppDriver(self, winAppDriverPath=None):
@@ -3892,6 +3939,67 @@ class Scenario(unittest.TestCase):
         with open (eventsFilePath,'a', newline='') as eventsFile:
             csv_writter = csv.writer(eventsFile)
             csv_writter.writerow([tag, "{:.3f}".format(t_offset)])
+
+    def _flush_recording_events(self):
+        # Merge timing once, after the legacy workload writers have finished.
+        # A failed teardown can leave recording workers active during this cleanup.
+        with self._events_lock:
+            if self._events_finalized:
+                return
+            # Cleanup can run even if setup failed before measurement started.
+            if self._events_reference_time == 0:
+                if self._pending_events:
+                    logging.warning("No scenario DAQ reference; recording timing omitted")
+                return
+            # Use the original measurement start; teardown resets daq_start_time.
+            reference_time = self._events_reference_time
+            eventsFilePath = os.path.join(self.result_dir, 'scenario_events.csv')
+
+            # Preserve the existing column order: Event,Time or Time,Event.
+            fields, rows = ['Event', 'Time'], []
+            if os.path.exists(eventsFilePath):
+                with open(eventsFilePath, newline='') as stream:
+                    reader = csv.DictReader(stream)
+                    fields = reader.fieldnames or fields
+                    rows = list(reader)
+            if not {'Event', 'Time'}.issubset(fields):
+                logging.warning("Invalid scenario_events.csv header; recording timing omitted")
+                return
+
+            # Add saved recordings, converting host timestamps to relative seconds.
+            for filename, events in self._pending_events.items():
+                path = os.path.join(self.result_dir, filename)
+                if not os.path.isfile(path) or os.path.getsize(path) == 0:
+                    logging.warning("Recording output missing or empty; timing omitted: %s", filename)
+                    continue
+                rows.extend({'Event': description, 'Time': "{:.3f}".format(timestamp - reference_time)}
+                            for description, timestamp in events.items())
+
+            # Sort numerically while keeping equal-time order.
+            rows.sort(key=lambda row: float(row['Time']))
+
+            # Finish writing a replacement on the same filesystem before touching the original.
+            with tempfile.TemporaryDirectory(dir=self.result_dir) as temporary_dir:
+                temporary_path = os.path.join(temporary_dir, 'scenario_events.csv')
+                with open(temporary_path, 'w', newline='') as stream:
+                    writer = csv.DictWriter(stream, fieldnames=fields)
+                    writer.writeheader()
+                    writer.writerows(rows)
+                os.replace(temporary_path, eventsFilePath)
+
+            # Only mark success after replacement, allowing failed saves to be retried.
+            self._pending_events.clear()
+            self._events_finalized = True
+
+    def _recording_event(self, filename, event, timestamp):
+        """Buffer a recording description and host time; a new start replaces old entries."""
+        filename = os.path.normpath(filename).replace('\\', '/')
+        with self._events_lock:
+            key = os.path.normcase(filename)
+            if event == 'start':
+                self._pending_events.pop(key, None)
+            if timestamp is not None:
+                self._pending_events.setdefault(key, {})[f"Recording {event}: {filename}"] = timestamp
 
     def _status_window(self, message):
         message = "[color=lime]" + message + "[/color]"

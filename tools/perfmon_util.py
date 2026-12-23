@@ -119,6 +119,7 @@ class Tool(Scenario):
 
         # Keep a pointer to the scenario that this tools is being run with
         self.scenario = scenario
+        self.recording_start = self.recording_end = None
 
         blg_filename   = "perfmon_util.blg"
         csv_filename   = "perfmon_util.csv"
@@ -144,14 +145,19 @@ class Tool(Scenario):
         self.cleanup()
 
     def testBeginCallback(self):
+        self.recording_start = self.recording_end = None
         self.total_mem_bytes = int(self._call(["pwsh.exe", "-Command (Get-CimInstance -ClassName Win32_ComputerSystem).TotalPhysicalMemory"]).strip())
         self.num_logical_cores = int(self._call(["pwsh.exe", "-Command (Get-CimInstance Win32_Processor).NumberOfLogicalProcessors"]).strip())
         self.luid_to_name_map = csv_to_map(self._call([self.luid_to_name_map_path], log_output=False))
         self.pid_map = {}
+        recording_start = time.time()
         self._call(["typeperf.exe", f"{self.counters} -si 1 -f bin -o {self.blg_path_dut} -sc 0 -y"], blocking=False)
+        self.recording_start = recording_start
 
     def testEndCallback(self):
+        recording_end = time.time()
         self.cleanup()
+        self.recording_end = recording_end
         self._call(["relog.exe", f"{self.blg_path_dut} -c {self.counters} -f csv -o {self.csv_path_dut} -y"], log_output=False)
 
     def cleanup(self):
@@ -311,3 +317,9 @@ class Tool(Scenario):
         )
 
         df.to_csv(self.trace_path_result, index=False)
+        trace_filename = os.path.relpath(self.trace_path_result, self.scenario.result_dir)
+        if self.recording_start is not None and self.recording_end is not None:
+            self.scenario._recording_event(trace_filename, 'start', self.recording_start)
+            self.scenario._recording_event(trace_filename, 'end', self.recording_end)
+        else:
+            self.scenario._recording_event(trace_filename, 'start', None)
