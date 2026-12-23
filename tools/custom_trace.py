@@ -202,5 +202,8 @@ class EtlThread(threading.Thread):
                             self.error_msg = error_msg
                             return False
         else:
-            logging.info(top_ten_process + " not found.")
+            # logging.info(top_ten_process + " not found.")
+            self.error_msg = f"Cannot validate trace: {top_ten_process} not found. Check ParsePowerLight output."
+            logging.error(self.error_msg)
+            return False
         return True

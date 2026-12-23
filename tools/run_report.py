@@ -73,7 +73,9 @@ class Tool(Scenario):
         goals_arg = " -g " + str(self.goals)
 
         fail_on_args = self.fail_on.split("|")
-        fail_on_args = " -o " + ' '.join([x.strip().replace(" ", "_") for x in fail_on_args])
+        # fail_on_args = " -o " + ' '.join([x.strip().replace(" ", "_") for x in fail_on_args])
+        fail_on_metrics = [x.strip().strip('"').strip().replace(" ", "_") for x in fail_on_args]
+        fail_on_args = " -o " + ' '.join(f'"{metric}"' for metric in fail_on_metrics if metric)
 
         logging.info(".\\hobl.cmd -e utilities.open_source.rollup_metrics" + " -r" + " -d " + self.scenario.result_dir + " -f *ConfigPre.csv" + goals_arg + fail_on_args + " -w " + self.warn_limit + " -l " + self.goal_limit  + " -p " + self.phase_power_type.replace(" ", ""))
         self._host_call(".\\hobl.cmd -e utilities.open_source.rollup_metrics" + " -r" + " -d " + self.scenario.result_dir + " -f *ConfigPre.csv" + goals_arg + fail_on_args + " -w " + self.warn_limit + " -l " + self.goal_limit  + " -p " + self.phase_power_type.replace(" ", ""))
@@ -102,7 +104,9 @@ class Tool(Scenario):
         fail_on_args = ""
         if (self.fail_on != ""):
             fail_on_args = self.fail_on.split("|")
-            fail_on_args = " -o " + ' '.join([x.strip().replace(" ", "_") for x in fail_on_args])
+            # fail_on_args = " -o " + ' '.join([x.strip().replace(" ", "_") for x in fail_on_args])
+            fail_on_metrics = [x.strip().strip('"').strip().replace(" ", "_") for x in fail_on_args]
+            fail_on_args = " -o " + ' '.join(f'"{metric}"' for metric in fail_on_metrics if metric)
 
         logging.info(".\\hobl.cmd -e utilities.open_source.rollup_metrics" + " -r" + " -d " + self.scenario.result_dir + " -f " + self.files + goals_arg + fail_on_args + " -w " + self.warn_limit + " -l " + self.goal_limit  + " -p " + self.phase_power_type.replace(" ", ""))
         self._host_call(".\\hobl.cmd -e utilities.open_source.rollup_metrics" + " -r" + " -d " + self.scenario.result_dir + " -f " + self.files + goals_arg + fail_on_args + " -w " + self.warn_limit + " -l " + self.goal_limit  + " -p " + self.phase_power_type.replace(" ", ""))

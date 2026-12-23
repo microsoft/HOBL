@@ -602,6 +602,10 @@ class Scenario(unittest.TestCase):
             #         MessageToDisplay = '"Foreign Device Detected. Press OK to Continue.  Press CANCEL to Exit."'
             #         self._host_call('c:\\hobl\\utilities\\MsgPrompt.exe -MSG ' + MessageToDisplay  + ' -t 90')
 
+        # Run report checks ConfigPre against fail_on goals during testBeginCallback.
+        files_to_process = ["run_info.csv", "study_vars.csv", self.testname + "_ConfigPre.csv", self.testname + "_ConfigPost.csv", "Config.csv"]
+        self._register_roll_up_files(files_to_process)
+
         # Trigger test begin callbacks for tools:
         self.toolCallBacks("testBeginCallback")
 
@@ -672,11 +676,6 @@ class Scenario(unittest.TestCase):
             self._callback(Params.get('global', 'callback_test_begin'))
         else:
             self._callback(callback_test_begin)
-
-        # Create a list of files that need to be processed for roll_up metrics
-        files_to_process = ["run_info.csv", "study_vars.csv", self.testname + "_ConfigPre.csv", self.testname + "_ConfigPost.csv", "Config.csv"]
-
-        self._register_roll_up_files(files_to_process)
 
     def runScenario(self):
         self.scenario_start_time = time.time()

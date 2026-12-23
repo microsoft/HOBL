@@ -150,6 +150,17 @@ for root, dirs, files in os.walk(dirpath):
                 for row in table:
                     writer.writerow(row)
 
+            # Register the summary only for runs with an existing manifest.
+            roll_up_file = os.path.join(root, "roll_up_files.txt")
+            if os.path.isfile(roll_up_file):
+                entry = os.path.basename(csv_name)
+                with open(roll_up_file, "r+") as manifest:
+                    contents = manifest.read()
+                    if entry not in contents.splitlines():
+                        if contents and not contents.endswith("\n"):
+                            manifest.write("\n")
+                        manifest.write(entry + "\n")
+
 
     if not args.recurse:
         break
