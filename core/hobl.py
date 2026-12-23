@@ -59,6 +59,8 @@ params.setDefault('global', 'hardware_version', '', desc="Optional information t
 params.setDefault('global', 'hardware_type', '', desc="Optional information to pass to reporting.")
 params.setDefault('global', 'screen_size', '', desc="Approximate screen size in inches, measured diagonally.Optional information to pass to reporting.", valOptions=["10", "11", "12", "13", "14", "15", "16", "17"])
 params.setDefault('global', 'accessories', '', desc="Optional information to pass to reporting.")
+params.setDefault('global', 'owner', '', desc="Owner of the project to contact with questions.  Included in both the run report and README.txt in run folder.")
+params.setDefault('global', 'comments', '', desc="Comments to include in the run report and README.txt in the run folder.")
 params.setDefault('global', 'result_dir', 'c:\\hobl_results', desc="Base file path for storing test results.")
 params.setDefault('global', 'goals', '', desc="Path to a CSV file that has goals for each scenario to compare results with.")
 params.setDefault('global', 'charge_on_call', '', desc="A shell command to turn on an attached charger.") 

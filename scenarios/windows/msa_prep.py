@@ -23,17 +23,20 @@ from selenium.webdriver.common.keys import Keys
 
 
 class msaPrep(core.app_scenario.Scenario):
+    """Scenario to prepare a Microsoft account (MSA) on a Windows device."""
     module = __module__.split('.')[-1]
 
     # Set default parameters
-    Params.setDefault(module, 'local_admin_password', 'Toast')
+    Params.setDefault(module, 'local_admin_password', '')
 
     is_prep = True
     hide_ui = False
 
     def runTest(self):
         # Get parameters
-        self.msa_otp_secret = Params.get('global', 'msa_otp_secret').replace(" ", "")
+        self.msa_otp_secret = Params.get('global', 'msa_otp_secret')
+        if self.msa_otp_secret != None:
+            self.msa_otp_secret = self.msa_otp_secret.replace(" ", "")
         self.msa_account = Params.get('global', 'msa_account')
         self.dut_password = Params.get('global', 'dut_password')
         self.local_admin_password = Params.get(self.module, 'local_admin_password')
@@ -192,7 +195,7 @@ class msaPrep(core.app_scenario.Scenario):
 
     @staticmethod
     def get_totp(secret: str) -> str:
-        """Generate a six-digit TOTP using SHA-1 and a 30-second interval."""
+        # Generate a six-digit TOTP using SHA-1 and a 30-second interval.
         normalized = ''.join(char for char in secret.upper() if char in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567')
         if not normalized:
             raise ValueError("MSA OTP secret must contain a Base32 key.")

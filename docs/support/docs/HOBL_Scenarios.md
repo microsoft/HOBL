@@ -111,6 +111,57 @@ The Cinebench benchmark.
 
 Collect various system logs.
 
+## consr_mt_v1_0
+
+Clean up after any stopping point, including failed setup or teardown.
+
+
+<u>Parameters:</u>
+
+`parse_MSTeams_Logs` - Set to 1 to parse Teams logs after collecting them. **Default:** `1`  **Options:** `0, 1`
+
+`parser_location` - Sets the path to the parser to use to decode Teams logs. **Default:** `..\ScenarioAssets\Teamsdecode\bin\UnifiedLogging` 
+
+`meeting_time` - Set the time in minutes that the meeting can last up to. Default is teams:duration + 30 min. **Default:** `0` 
+
+`access_key` - The access key for the Teams Bots Server. Contact HOBL Support to inquire for a key. **Default:** `-1` 
+
+`number_of_bots` - Sets the number of bots to have in the meeting. **Default:** `1`  **Options:** `1, 2, 4, 8, 9`
+
+`bots_send_video` - Set to 1 if bots should have their cameras on. Set to 0 for audio only calls. **Default:** `1`  **Options:** `0, 1`
+
+`bots_send_audio` - Set to 1 to have bots send audio. Set to 0 to have bots be muted. **Default:** `1`  **Options:** `0, 1`
+
+`bots_share_screen` - Set to 1 to have the primary bot share its screen in the meeting. **Default:** `0`  **Options:** `0, 1`
+
+`bots_test_server` - For advanced use. Set to 1 to use the testing instance of the bots server. Not Recomended for general use. **Default:** `0`  **Options:** `0, 1`
+
+`send_video` - Set to 1 to have the DUT turn on its camera. Set to 0 to have the DUT camera off. **Default:** `1`  **Options:** `0, 1`
+
+`send_audio` - Set to 1 to have the DUT have its mic on. Set to 0 to have the DUT be muted. **Default:** `1`  **Options:** `0, 1`
+
+`send_screen` - Set to 1 to have the DUT share its screen in the meeting. **Default:** `0`  **Options:** `0, 1`
+
+`presentation_video_path` - Sets the path to the video file to use as the presented screen when the DUT is screen sharing. **Default:** `\teams_resources\ppt.mp4` 
+
+`show_desktop` - Set to 1 to have the DUT screen share their desktop when screen sharing. Set to 0 to share a video of a presentation instead. **Default:** `0`  **Options:** `0, 1`
+
+`bots_force_subscribe_resolution` - Force the bots to subscribe to a specific video resolution **Default:** `0`  **Options:** `0, 1080, 720, 480, 360`
+
+`duration` - The time in seconds to call for. Default is 600s or 5min. **Default:** `600`  **Options:** `60, 120, 300, 600`
+
+`collect_call_health` - Set to 1 to have the call health data collected. **Default:** `1`  **Options:** `0, 1`
+
+`web_workload` - Specific websites to run. **Default:** `amazonbsg amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos`  **Options:** `amazonbsg, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos`
+
+`background_teams` -  **Default:** `1`  **Options:** `0, 1`
+
+`powershell_download` -  **Default:** `1`  **Options:** `0, 1`
+
+`perf_run` -  **Default:** `0`  **Options:** `0, 1`
+
+`large_file_operations` - Create and zip large file for disk activity **Default:** `1`  **Options:** `0, 1`
+
 ## copilot
 
 Nonfunctional.  Needs to be updated for new architecture.
@@ -176,63 +227,14 @@ Please do not alter parameters as they have been set to meet the requirements of
 
 `radio_enable` - Enable or disable radio during video playback if airplane_mode parameter is set to 1 **Default:** `1`  **Options:** `0, 1`
 
-## mincp_all
+## msa_prep
 
-Microsoft Teams video call with 9 bot participants.
-Local camera and mic are on, other 9 participants are bots sending video and audio.
+Scenario to prepare a Microsoft account (MSA) on a Windows device.
 
 
 <u>Parameters:</u>
 
-`meeting_time` - Set the time in minutes that the meeting can last up to. Default is teams:duration + 30 min. **Default:** `0` 
-
-`access_key` - The access key for the Teams Bots Server. Contact HOBL Support to inquire for a key. **Default:** `-1` 
-
-`number_of_bots` - Sets the number of bots to have in the meeting. **Default:** `1`  **Options:** `1, 2, 4, 8, 9`
-
-`bots_send_video` - Set to 1 if bots should have their cameras on. Set to 0 for audio only calls. **Default:** `1`  **Options:** `0, 1`
-
-`bots_send_audio` - Set to 1 to have bots send audio. Set to 0 to have bots be muted. **Default:** `1`  **Options:** `0, 1`
-
-`bots_share_screen` - Set to 1 to have the primary bot share its screen in the meeting. **Default:** `0`  **Options:** `0, 1`
-
-`bots_test_server` - For advanced use. Set to 1 to use the testing instance of the bots server. Not Recomended for general use. **Default:** `0`  **Options:** `0, 1`
-
-`send_video` - Set to 1 to have the DUT turn on its camera. Set to 0 to have the DUT camera off. **Default:** `1`  **Options:** `0, 1`
-
-`send_audio` - Set to 1 to have the DUT have its mic on. Set to 0 to have the DUT be muted. **Default:** `1`  **Options:** `0, 1`
-
-`send_screen` - Set to 1 to have the DUT share its screen in the meeting. **Default:** `0`  **Options:** `0, 1`
-
-`presentation_video_path` - Sets the path to the video file to use as the presented screen when the DUT is screen sharing. **Default:** `\teams_resources\ppt.mp4` 
-
-`show_desktop` - Set to 1 to have the DUT screen share their desktop when screen sharing. Set to 0 to share a video of a presentation instead. **Default:** `0`  **Options:** `0, 1`
-
-`bots_force_subscribe_resolution` - Force the bots to subscribe to a specific video resolution **Default:** `0`  **Options:** `0, 1080, 720, 480, 360`
-
-`duration` - The time in seconds to call for. Default is 600s or 5min. **Default:** `600`  **Options:** `60, 120, 300, 600`
-
-`parse_MSTeams_Logs` - Set to 1 to parse Teams logs after collecting them. **Default:** `1`  **Options:** `0, 1`
-
-`parser_location` - Sets the path to the parser to use to decode Teams logs. **Default:** `..\ScenarioAssets\Teamsdecode\bin\UnifiedLogging` 
-
-`collect_call_health` - Set to 1 to have the call health data collected. **Default:** `1`  **Options:** `0, 1`
-
-`collect_MSTeams_Logs` - Set to 1 to collect MS Teams logs of the meeting after exiting the meeting. **Default:** `1`  **Options:** `0, 1`
-
-`web_workload` - Specific websites to run. **Default:** `amazongot amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos`  **Options:** `amazonbsg, amazongot, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos`
-
-`mincp_workloads` -  **Default:** `live_captions copilot_query semantic_search click_todo productivity studioeffect_blur`  **Options:** `live_captions, copilot_query, semantic_search, click_todo, studioeffect_blur, productivity`
-
-`background_timers` -  **Default:** `1`  **Options:** `0, 1`
-
-`background_teams` -  **Default:** `1`  **Options:** `0, 1`
-
-`background_onedrive_copy` -  **Default:** `1`  **Options:** `0, 1`
-
-`simple_office_launch` -  **Default:** `0`  **Options:** `1, 0`
-
-`perf_run` -  **Default:** `0`  **Options:** `0, 1`
+`local_admin_password` -  **Default:** `` 
 
 ## net_prep_wifi
 
@@ -308,7 +310,7 @@ Install pyenv + Python + numpy/psutil on DUT for percentile_stress.py
 
 `perftrack_app_launch` -  **Default:** `1`  **Options:** `0, 1`
 
-`provider` - WPRP file to use for perf_utc tracing. **Default:** `perf_utc.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, web_perf.wprp`
+`provider` - WPRP file to use for perf_utc tracing. **Default:** `perf_utc.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, utc_codemarkers.wprp, web_perf.wprp`
 
 `bg_heavy_capture` - 1 = launch collect_5min_traces.ps1 in the background on the DUT alongside the core trace. Uses a named WPR instance (perfStressHeavy). Saves rolling ETLs to C:\hobl_bin\perf_stress_heavy\<RunName>\WPR_<timestamp>.etl. WARNING: dual-session WPR perturbs metrics - debug use only. **Default:** `0`  **Options:** `0, 1`
 
@@ -364,6 +366,8 @@ Performs various tasks that prepare a device for testing.
 `hibernate_enabled` - Enables or disables hibernation on the device **Default:** `1`  **Options:** `0, 1`
 
 `telemetry_enabled` - Enables or disables the gathering of optional diagnostic data in the OS **Default:** `0`  **Options:** `0, 1`
+
+`surface_diag_service_enable` - Enables and starts (1) or disables and stops (0) the Surface Diagnostic Service (SurfaceDiagDataV2), if installed **Default:** `0`  **Options:** `0, 1`
 
 `theme` - Change the Windows theme **Default:** `current`  **Options:** `current, light, dark`
 
@@ -815,6 +819,23 @@ Uploads a file or folder to the DUT
 `source_path` - Source path (file or folder) **Default:** `` 
 
 `target_path` - Target folder (defaults to hobl_bin) **Default:** `` 
+
+## web_tab_switch
+
+Runs browser tab switch test to measure switch power consumption.
+
+Tab switch steps:
+-Open web browser tabs
+-Switch tab every 60 seconds
+-Stay idle between switches
+-Close web browser
+
+
+<u>Parameters:</u>
+
+`web_workload` - Specific websites to run. **Default:** `amazonbsg amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos`  **Options:** `amazonbsg, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos`
+
+`new_tab_each_site` - Load each web site on a new tab **Default:** `0`  **Options:** `0, 1`
 
 ## youtube
 
