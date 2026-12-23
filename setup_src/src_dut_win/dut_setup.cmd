@@ -1,4 +1,4 @@
-set dut_setup_version=2.6
+set dut_setup_version=2.7
 
 REM Copyright (c) Microsoft. All rights reserved.
 REM Licensed under the MIT license. See LICENSE file in the project root for full license information.
@@ -214,8 +214,8 @@ echo Copy DeskTopImages to dut hobl_bin folder
 robocopy %usb_drive%\%dut_setup_folder%\DeskTopImages %hobl_bin_path%\DesktopImages /S /E
 echo Copy HOBLStatusWindow to dut hobl_bin folder
 robocopy %usb_drive%\%dut_setup_folder%\HOBLStatusWindow-!dut_architecture! %hobl_bin_path%\HOBLStatusWindow /S /E
-echo Copy WindowsApplicationDrivers to dut hobl_bin folder
-robocopy %usb_drive%\%dut_setup_folder%\WindowsApplicationDriver %hobl_bin_path%\WindowsApplicationDriver /S /E
+@REM echo Copy WindowsApplicationDrivers to dut hobl_bin folder
+@REM robocopy %usb_drive%\%dut_setup_folder%\WindowsApplicationDriver %hobl_bin_path%\WindowsApplicationDriver /S /E
 
 echo Copy InputInject folder to dut hobl_bin folder
 if not exist "%hobl_bin_path%\InputInject" (
@@ -305,7 +305,7 @@ if "!dut_architecture!" EQU "arm64" (
 )
 
 echo Install VC++ 2015 runtime
-%hobl_bin_path%\WindowsApplicationDriver\vc_redist.x86.exe /install /passive /norestart
+@REM %hobl_bin_path%\WindowsApplicationDriver\vc_redist.x86.exe /install /passive /norestart
 rem Install VC++ 2017 runtime for x64 apps (needed by tee.exe)
 rem %usb_drive%\%dut_setup_folder%\vc_redist.x64.exe /install /passive /norestart
 
@@ -362,13 +362,13 @@ if "%dut_wifi_name%" NEQ "" (
     ping 127.0.0.1 -n 10 > nul
 )
 
-echo Navigate to and enable the developer settings
-start /realtime ms-settings:developers
+@REM echo Navigate to and enable the developer settings
+@REM start /realtime ms-settings:developers
 
-echo Waiting for 5 seconds while developer package is installed
-rem timeout /t 5
-ping 127.0.0.1 -n 5 > nul
-taskkill /IM systemsettings.exe /f
+@REM echo Waiting for 5 seconds while developer package is installed
+@REM rem timeout /t 5
+@REM ping 127.0.0.1 -n 5 > nul
+@REM taskkill /IM systemsettings.exe /f
 
 
 rem Bypass feature to keep system from sleeping when using webdriver

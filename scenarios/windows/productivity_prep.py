@@ -753,13 +753,10 @@ class ProductivityPrep(core.app_scenario.Scenario):
 
             try:
                 logging.info("Checking for 'Get started' pop up")
-                get_started = self.desktop.find_element_by_name("Get started")
+                self.desktop.find_element_by_xpath('//Button[@Name="Get started"]').click()
             except:
                 pass
             else:
-                logging.info("'Get started' window is present")
-                open_windows += 1
-                get_started.find_element_by_name("Get started").click()
                 time.sleep(3)
 
             if self.fast_mode != '0':
@@ -1168,7 +1165,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
                         # time.sleep(0.5)
                         # time.sleep(0.5)
                         # Type holds a lone modifier for delay/2, releases it, then waits delay/2.
-                        self._send_text(Keys.ALT, typing_delay=1000)
+                        self._send_text(Keys.ALT + Keys.ALT, typing_delay=1000)
                         self._send_text("n")
                         time.sleep(0.5)
                         self._send_text("k")
