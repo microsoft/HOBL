@@ -4,7 +4,8 @@
 
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
-LOG_DIR="/Users/Shared/hobl_data"
+# LOG_DIR="/Users/Shared/hobl_data"
+LOG_DIR="/Users/Shared/hobl_data/mac_pytorch_inf"
 LOG_FILE="$LOG_DIR/mac_pytorch_inf_run.log"
 METRICS_FILE="$LOG_DIR/mac_pytorch_inf_results.csv"
 NO_GPU_FLAG=""
@@ -18,7 +19,7 @@ done
 
 # Create log directory if it doesn't exist
 if [ ! -d "$LOG_DIR" ]; then
-    mkdir -p "$LOG_DIR"
+    mkdir -p "$LOG_DIR" || exit 1
 fi
 
 log() {

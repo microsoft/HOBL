@@ -46,11 +46,17 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\pytorch_inf_run.log" }
+$logDir = "$scriptDrive\hobl_data\pytorch_inf"
+New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\pytorch_inf_run.log" }
+if (-not $logFile) { $logFile = "$logDir\pytorch_inf_run.log" }
 
-$timeTraceFile = "$scriptDrive\hobl_data\run_time.trace"
-$totalTokenTraceFile = "$scriptDrive\hobl_data\total_tokens.trace"
-$tpsTraceFile = "$scriptDrive\hobl_data\tokens_per_second.trace"
+# $timeTraceFile = "$scriptDrive\hobl_data\run_time.trace"
+# $totalTokenTraceFile = "$scriptDrive\hobl_data\total_tokens.trace"
+# $tpsTraceFile = "$scriptDrive\hobl_data\tokens_per_second.trace"
+$timeTraceFile = "$logDir\run_time.trace"
+$totalTokenTraceFile = "$logDir\total_tokens.trace"
+$tpsTraceFile = "$logDir\tokens_per_second.trace"
 
 
 function log {

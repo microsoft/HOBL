@@ -3,13 +3,13 @@
 
 # Initialize logging IMMEDIATELY (before anything else) so we catch all failures
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
-$logFile = "$scriptDrive\hobl_data\ollama_setup.log"
-$logDir = Split-Path $logFile -Parent
+# $logFile = "$scriptDrive\hobl_data\ollama_setup.log"
+# $logDir = Split-Path $logFile -Parent
+$logDir = "$scriptDrive\hobl_data\ollama"
+$logFile = Join-Path $logDir "ollama_setup.log"
 
 # Create log directory and write first marker
-if (-not (Test-Path $logDir)) { 
-    New-Item -ItemType Directory -Path $logDir -Force | Out-Null 
-}
+New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
 Add-Content -Path $logFile -encoding utf8 "=== ollama_setup.ps1 execution started at $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') ==="
 Add-Content -Path $logFile -encoding utf8 "Script location: $PSCommandPath"
 Add-Content -Path $logFile -encoding utf8 "PowerShell version: $($PSVersionTable.PSVersion)"

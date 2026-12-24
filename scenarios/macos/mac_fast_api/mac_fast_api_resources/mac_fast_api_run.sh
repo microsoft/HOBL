@@ -3,13 +3,14 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 WORKERS="${1:-0}"
-LOG_DIR="/Users/Shared/hobl_data"
+# LOG_DIR="/Users/Shared/hobl_data"
+LOG_DIR="/Users/Shared/hobl_data/mac_fast_api"
 METRICS_FILE="$LOG_DIR/mac_fast_api_results.csv"
 LOG_FILE="$LOG_DIR/mac_fast_api_run.log"
 
 # Create log directory if it doesn't exist
 if [ ! -d "$LOG_DIR" ]; then
-    mkdir -p "$LOG_DIR"
+    mkdir -p "$LOG_DIR" || exit 1
 fi
 
 log() {

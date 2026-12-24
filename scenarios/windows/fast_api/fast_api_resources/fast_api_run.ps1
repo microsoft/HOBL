@@ -59,7 +59,7 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-$timeTraceFile = "$scriptDrive\hobl_data\result_time.trace"
+# $timeTraceFile = "$scriptDrive\hobl_data\result_time.trace"
 
 # Determine processor architecture and set appropriate Python version
 $osInfo = Get-CimInstance Win32_OperatingSystem
@@ -80,14 +80,16 @@ if ($arch -eq "64-bit" -and $processorArch -eq "AMD64") {
 Write-Host "Detected architecture: $arch (Processor: $processorArch)" -ForegroundColor Green
 Write-Host "Using Python version: $pythonVersion for $logSuffix" -ForegroundColor Green
 
-$LOG_DIR = "$scriptDrive\hobl_data"
+# $LOG_DIR = "$scriptDrive\hobl_data"
+$LOG_DIR = "$scriptDrive\hobl_data\fast_api"
+$timeTraceFile = "$LOG_DIR\result_time.trace"
 $METRICS_FILE = "$LOG_DIR\fast_api_results.csv"
 
 Write-RunPhaseMarker "phase.run_prep.start"
 
 # Create log directory if it doesn't exist
 if (-not (Test-Path $LOG_DIR)) {
-    New-Item -ItemType Directory -Path $LOG_DIR -Force | Out-Null
+    New-Item -ItemType Directory -Path $LOG_DIR -Force -ErrorAction Stop | Out-Null
 }
 
 if (-not $logFile) { $logFile = "$LOG_DIR\fast_api_run.log" }

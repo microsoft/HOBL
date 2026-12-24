@@ -17,7 +17,7 @@ from datetime import datetime
 class Llvm(scenarios.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "10"
+    prep_version = "11"
     resources = module + "_resources"
 
 
@@ -132,6 +132,8 @@ class Llvm(scenarios.app_scenario.Scenario):
                 CompilerVersion=self.compiler_version, InstallerSha256=self.installer_sha256,
             ), fail_on_exception=False)
 
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

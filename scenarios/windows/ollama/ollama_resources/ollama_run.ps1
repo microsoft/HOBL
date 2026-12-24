@@ -18,11 +18,17 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\ollama_run.log" }
+$outputDir = "$scriptDrive\hobl_data\ollama"
+New-Item -ItemType Directory -Path $outputDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\ollama_run.log" }
+if (-not $logFile) { $logFile = "$outputDir\ollama_run.log" }
 
-$timeTraceFile = "$scriptDrive\hobl_data\run_time.trace"
-$totalTokenTraceFile = "$scriptDrive\hobl_data\total_tokens.trace"
-$tpsTraceFile = "$scriptDrive\hobl_data\tokens_per_second.trace"
+# $timeTraceFile = "$scriptDrive\hobl_data\run_time.trace"
+# $totalTokenTraceFile = "$scriptDrive\hobl_data\total_tokens.trace"
+# $tpsTraceFile = "$scriptDrive\hobl_data\tokens_per_second.trace"
+$timeTraceFile = "$outputDir\run_time.trace"
+$totalTokenTraceFile = "$outputDir\total_tokens.trace"
+$tpsTraceFile = "$outputDir\tokens_per_second.trace"
 
 
 # Require PowerShell > 7

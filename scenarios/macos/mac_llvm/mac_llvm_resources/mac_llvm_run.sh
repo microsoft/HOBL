@@ -8,13 +8,14 @@
 BIN_DIR="/Users/Shared/hobl_bin"
 BUILD_DIR="$BIN_DIR/build_llvm"
 LLVM_SRC_DIR="$BIN_DIR/llvm-project"
-DATA_DIR="/Users/Shared/hobl_data"
+# DATA_DIR="/Users/Shared/hobl_data"
+DATA_DIR="/Users/Shared/hobl_data/mac_llvm"
 METRICS_FILE="$DATA_DIR/mac_llvm_results.csv"
 LOG_FILE="$DATA_DIR/mac_llvm_run.log"
 
 # Create data directory if it doesn't exist
 if [ ! -d "$DATA_DIR" ]; then
-    mkdir -p "$DATA_DIR"
+    mkdir -p "$DATA_DIR" || exit 1
 fi
 
 log() {

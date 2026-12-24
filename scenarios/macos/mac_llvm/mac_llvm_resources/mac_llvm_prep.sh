@@ -10,9 +10,10 @@ BIN_DIR="/Users/Shared/hobl_bin"
 LLVM_SRC_DIR="$BIN_DIR/llvm-project"
 BUILD_DIR="$BIN_DIR/build_llvm"
 export SUDO_ASKPASS=$BIN_DIR/get_password.sh
-LOG_DIR="/Users/Shared/hobl_data"
+# LOG_DIR="/Users/Shared/hobl_data"
+LOG_DIR="/Users/Shared/hobl_data/mac_llvm"
 LOG_FILE="$LOG_DIR/mac_llvm_prep.log"
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" || exit 1
 
 log() {
     echo "$1"

@@ -7,7 +7,12 @@ param(
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\foundrylocal_setup.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\foundrylocal_setup.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\foundrylocal"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "foundrylocal_setup.log"
+}
 
 # Require PowerShell > 7
 $required = [version]"7.0"

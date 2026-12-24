@@ -8,7 +8,12 @@ param(
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\ollama_teardown.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\ollama_teardown.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\ollama"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "ollama_teardown.log"
+}
 
 # Require PowerShell > 7
 $required = [version]"7.0"

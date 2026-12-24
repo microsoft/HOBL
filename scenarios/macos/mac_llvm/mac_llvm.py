@@ -14,7 +14,7 @@ import time
 class MacLlvm(scenarios.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "6"
+    prep_version = "7"
     resources = module + "_resources"
 
 
@@ -61,6 +61,8 @@ class MacLlvm(scenarios.app_scenario.Scenario):
             # triggers a false positive in _call's output scanning.
             self._call(["zsh", f"{self.target}/{self.module}_run.sh"], fail_on_exception=False)
 
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

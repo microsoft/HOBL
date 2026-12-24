@@ -17,9 +17,13 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-$timeTraceFile = "$scriptDrive\hobl_data\result_time.trace"
+$outputDir = "$scriptDrive\hobl_data\spring_petclinic"
+New-Item -ItemType Directory -Path $outputDir -Force -ErrorAction Stop | Out-Null
+# $timeTraceFile = "$scriptDrive\hobl_data\result_time.trace"
+$timeTraceFile = "$outputDir\result_time.trace"
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\spring_petclinic_run.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\spring_petclinic_run.log" }
+if (-not $logFile) { $logFile = "$outputDir\spring_petclinic_run.log" }
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -127,7 +131,8 @@ Set-Location "$scriptDrive\spring-petclinic"
 # Measure-Command which DISCARDS stdout entirely, so file redirection is the
 # only way to capture their output.
 "-- spring_petclinic clean started" | log
-$mavenCleanLog = "$scriptDrive\hobl_data\spring_petclinic_maven_clean_$($logSuffix.ToLower()).log"
+# $mavenCleanLog = "$scriptDrive\hobl_data\spring_petclinic_maven_clean_$($logSuffix.ToLower()).log"
+$mavenCleanLog = "$outputDir\spring_petclinic_maven_clean_$($logSuffix.ToLower()).log"
 "-- Maven clean output: $mavenCleanLog" | log
 .\mvnw.cmd "-Dmaven.repo.local=$scriptDrive\temp\m2-spring-petclinic" clean *> $mavenCleanLog
 check($lastexitcode)
@@ -140,7 +145,8 @@ check($lastexitcode)
 Write-RunPhaseMarker "phase.run_prep.end"
 Write-RunPhaseMarker "phase.run_build.start"
 
-$mavenBuildLog = "$scriptDrive\hobl_data\spring_petclinic_maven_build_$($logSuffix.ToLower()).log"
+# $mavenBuildLog = "$scriptDrive\hobl_data\spring_petclinic_maven_build_$($logSuffix.ToLower()).log"
+$mavenBuildLog = "$outputDir\spring_petclinic_maven_build_$($logSuffix.ToLower()).log"
 "-- Maven build output: $mavenBuildLog" | log
 
 $buildDuration = Measure-Command {
@@ -161,7 +167,8 @@ Write-RunPhaseMarker "phase.run_test.start"
 # ============================================================================
 "-- spring_petclinic test started" | log
 
-$mavenTestLog = "$scriptDrive\hobl_data\spring_petclinic_maven_test_$($logSuffix.ToLower()).log"
+# $mavenTestLog = "$scriptDrive\hobl_data\spring_petclinic_maven_test_$($logSuffix.ToLower()).log"
+$mavenTestLog = "$outputDir\spring_petclinic_maven_test_$($logSuffix.ToLower()).log"
 "-- Maven test output: $mavenTestLog" | log
 
 $testDuration = Measure-Command {

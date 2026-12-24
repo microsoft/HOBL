@@ -14,7 +14,7 @@ import time
 class mlperf(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "6"
+    prep_version = "7"
     resources = module + "_resources"
 
 
@@ -87,6 +87,8 @@ class mlperf(core.app_scenario.Scenario):
             logging.info(f"Running loop {i + 1}")
             self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -mlperfConfigFile {self.mlperf_client_path}\\{self.config_file}"], timeout=7200)
 
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

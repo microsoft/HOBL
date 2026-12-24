@@ -73,9 +73,14 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_run.log" }
-$metricsFile = "$scriptDrive\hobl_data\net_aspire_results.csv"
-$traceFile = "$scriptDrive\hobl_data\net_aspire_results.trace"
+$dataDir = "$scriptDrive\hobl_data\net_aspire"
+New-Item -ItemType Directory -Path $dataDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_run.log" }
+# $metricsFile = "$scriptDrive\hobl_data\net_aspire_results.csv"
+# $traceFile = "$scriptDrive\hobl_data\net_aspire_results.trace"
+if (-not $logFile) { $logFile = "$dataDir\net_aspire_run.log" }
+$metricsFile = "$dataDir\net_aspire_results.csv"
+$traceFile = "$dataDir\net_aspire_results.trace"
 $aspireDir = "$scriptDrive\aspire"
 
 # Ensure log directory exists
@@ -174,7 +179,8 @@ check($lastexitcode)
 # ============================================================================
 $buildArgs = @("build", "Aspire.slnx", "--no-restore")
 if ($binlog) {
-    $binlogFile = Join-Path "$scriptDrive\hobl_data" "net_aspire_build_$(Get-Date -Format 'yyyyMMdd_HHmmss_fffffff').binlog"
+    # $binlogFile = Join-Path "$scriptDrive\hobl_data" "net_aspire_build_$(Get-Date -Format 'yyyyMMdd_HHmmss_fffffff').binlog"
+    $binlogFile = Join-Path $dataDir "net_aspire_build_$(Get-Date -Format 'yyyyMMdd_HHmmss_fffffff').binlog"
     $buildArgs += "-bl:$binlogFile"
     "-- Binary logging enabled (adds build overhead): $binlogFile" | log
 }

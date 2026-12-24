@@ -14,7 +14,12 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_bin" -ForegroundColor Red
     Exit 1
 }
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\nodejs_prep.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\nodejs_prep.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\nodejs"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "nodejs_prep.log"
+}
 
 # Require PowerShell > 7
 $required = [version]"7.0"

@@ -17,7 +17,11 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\mlperf_run.log" }
+# $outputDir = "$scriptDrive\hobl_data"
+$outputDir = "$scriptDrive\hobl_data\mlperf"
+New-Item -ItemType Directory -Path $outputDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\mlperf_run.log" }
+if (-not $logFile) { $logFile = "$outputDir\mlperf_run.log" }
 
 # default config file is set to Phi3.5 WindowsML QNN NPU, which is the config for Qualcomm.
 if (-not $mlperfConfigFile) { $mlperfConfigFile = "$scriptDrive\hobl_bin\mlperf\phi3.5\Config_Phi3.5_WindowsML_QNN_NPU.json" }
@@ -137,14 +141,6 @@ if (-not (Test-Path $mlperfConfigFile)) {
 }
 
 "Using config file: $mlperfConfigFile" | log
-
-# Create output directory if it doesn't exist
-$outputDir = "$scriptDrive\hobl_data"
-
-if (-not (Test-Path $outputDir)) {
-    "Creating output directory: $outputDir" | log
-    New-Item -Path $outputDir -ItemType Directory -Force | Out-Null
-}
 
 # Delete existing results.json to prevent appended/corrupted results
 $resultsFile = Join-Path $outputDir "results.json"
