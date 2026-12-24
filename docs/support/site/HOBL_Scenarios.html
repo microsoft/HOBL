@@ -469,6 +469,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#bldt_battery_life" class="md-nav__link">
+    bldt_battery_life
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bldt_modern_standby" class="md-nav__link">
+    bldt_modern_standby
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bldt_sw_hygiene" class="md-nav__link">
+    bldt_sw_hygiene
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bldt_sysconfig" class="md-nav__link">
+    bldt_sysconfig
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#cinebench" class="md-nav__link">
     cinebench
   </a>
@@ -478,6 +506,13 @@
         <li class="md-nav__item">
   <a href="#collect_logs" class="md-nav__link">
     collect_logs
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#consr_mt_v1_0" class="md-nav__link">
+    consr_mt_v1_0
   </a>
   
 </li>
@@ -511,8 +546,8 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mincp_all" class="md-nav__link">
-    mincp_all
+  <a href="#msa_prep" class="md-nav__link">
+    msa_prep
   </a>
   
 </li>
@@ -623,6 +658,20 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#upload" class="md-nav__link">
+    upload
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web_tab_switch" class="md-nav__link">
+    web_tab_switch
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#youtube" class="md-nav__link">
     youtube
   </a>
@@ -653,6 +702,13 @@
         <li class="md-nav__item">
   <a href="#mac_teams2_10p_aud_dtop" class="md-nav__link">
     mac_teams2_10p_aud_dtop
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mac_youtube" class="md-nav__link">
+    mac_youtube
   </a>
   
 </li>
@@ -741,6 +797,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#bldt_battery_life" class="md-nav__link">
+    bldt_battery_life
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bldt_modern_standby" class="md-nav__link">
+    bldt_modern_standby
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bldt_sw_hygiene" class="md-nav__link">
+    bldt_sw_hygiene
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bldt_sysconfig" class="md-nav__link">
+    bldt_sysconfig
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#cinebench" class="md-nav__link">
     cinebench
   </a>
@@ -750,6 +834,13 @@
         <li class="md-nav__item">
   <a href="#collect_logs" class="md-nav__link">
     collect_logs
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#consr_mt_v1_0" class="md-nav__link">
+    consr_mt_v1_0
   </a>
   
 </li>
@@ -783,8 +874,8 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mincp_all" class="md-nav__link">
-    mincp_all
+  <a href="#msa_prep" class="md-nav__link">
+    msa_prep
   </a>
   
 </li>
@@ -895,6 +986,20 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#upload" class="md-nav__link">
+    upload
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web_tab_switch" class="md-nav__link">
+    web_tab_switch
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#youtube" class="md-nav__link">
     youtube
   </a>
@@ -929,6 +1034,13 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#mac_youtube" class="md-nav__link">
+    mac_youtube
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -945,6 +1057,67 @@
 
 
 <h1 id="scenarios">Scenarios</h1>
+<h2 id="bldt_battery_life">bldt_battery_life</h2>
+<p>Run Intel's Battery Life assessment through HOBL.</p>
+<p>Intel workload: Battery Life records system activity and checks Windows for
+power-efficiency problems, then produces native HTML, JSON and ZIP reports.</p>
+<p>HOBL lifecycle:
+1. Before: validate the collection durations and detect the DUT power source;
+   install or discover BLDT, then enter HOBL's normal measured lifecycle.
+2. Run: invoke batteryLife with no charge threshold or collection delay and use
+   independent durations for SoCWatch and Energy Report collection.
+3. After: stage current native reports, shared HTML assets and execution logs;
+   HOBL teardown stops measurement and retrieves the DUT data.</p>
+<p>This scenario does not control the charger or require a minimum charge level.
+Success requires a zero BLDT exit code and at least one current native report,
+not that every Intel diagnostic finding passes.</p>
+<p><u>Parameters:</u></p>
+<p><code>collection_duration</code> - Intel Battery Life SoCWatch collection duration in seconds (10-3600). <strong>Default:</strong> <code>600</code> </p>
+<p><code>energy_report_duration</code> - Intel Energy Report collection duration in seconds (10-3600). <strong>Default:</strong> <code>600</code> </p>
+<h2 id="bldt_modern_standby">bldt_modern_standby</h2>
+<p>Run Intel's Modern Standby assessment through HOBL.</p>
+<p>Intel workload: mosTest places the DUT into Modern Standby, gathers standby
+diagnostics and produces native reports including Windows Sleep Study.</p>
+<p>HOBL lifecycle:
+1. Before: validate the requested sleep duration, detect the DUT power source,
+   install or discover BLDT, and verify that an external host can wake the DUT.
+2. Run: start mosTest and leave the DUT undisturbed while the HOBL host sends one
+   wake pulse after the requested sleep duration plus Intel startup allowance.
+3. After: verify one complete standby interval, stage Intel's current reports and
+   shared assets, then let HOBL stop measurement and retrieve the DUT data.</p>
+<p>This scenario does not control the charger or require a minimum charge level.</p>
+<p><u>Parameters:</u></p>
+<p><code>sleep_duration_minutes</code> - Required uninterrupted Modern Standby duration in minutes. <strong>Default:</strong> <code>20</code> </p>
+<p><code>sleep_study_days</code> - Number of days included in the native Windows Sleep Study report. <strong>Default:</strong> <code>1</code> </p>
+<h2 id="bldt_sw_hygiene">bldt_sw_hygiene</h2>
+<p>Run Intel's Software Hygiene assessment with optional native AI analysis.</p>
+<p>Intel workload: Software Hygiene records software and system activity that can
+affect battery life, then produces native HTML, JSON and ZIP reports.</p>
+<p>HOBL lifecycle:
+1. Before: validate the durations and detect the DUT power source. Prepare the
+   standard BLDT edition, or the AI edition only when AI analysis is requested.
+2. Run: invoke SWHygiene with no charge threshold or collection delay and use
+   independent durations for SoCWatch and Windows Performance Recorder. When
+   requested, run AIAnalysis on the generated JSON and collect its native reports.
+3. After: stop HOBL measurement and retrieve the staged reports and logs.</p>
+<p>This scenario does not control the charger or require a minimum charge level.</p>
+<p><u>Parameters:</u></p>
+<p><code>collection_duration</code> - Intel Software Hygiene SoCWatch collection duration in seconds (10-3600). <strong>Default:</strong> <code>600</code> </p>
+<p><code>windows_performance_recorder_duration</code> - Intel Software Hygiene Windows Performance Recorder duration in seconds (10-3600). <strong>Default:</strong> <code>600</code> </p>
+<p><code>run_ai_analysis</code> - Run Intel AI analysis after the Software Hygiene collection (0 or 1). <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<h2 id="bldt_sysconfig">bldt_sysconfig</h2>
+<p>Intel's Battery Life Diagnostic Tool - System Config Checker.</p>
+<p>Intel workload: System Config examines configuration relevant to power efficiency
+and produces diagnostic findings in native HTML, JSON and ZIP reports.</p>
+<p>HOBL lifecycle:
+1. Before: refresh the DUT prep script, close existing BLDT sessions, and discover
+   either BLDT edition; install or repair only when needed.
+2. Run: invoke the discovered executable with the selected AC/DC assessment mode.
+   This scenario does not control the charger or use DAQ measurement.
+3. After: require fresh matching reports and stage them with shared HTML assets
+   and logs for host collection.</p>
+<p>No AI analysis or AI models are required.
+Success means complete execution and reports, not passing every Intel check.</p>
 <h2 id="cinebench">cinebench</h2>
 <p>The Cinebench benchmark.</p>
 <p><u>Parameters:</u></p>
@@ -953,6 +1126,31 @@
 <p><code>installer_path</code> - Path to Cinebench installer on host machine. This should be the directory for your device architecture, containing the extracted Cinebench files, including cinebench.exe <strong>Default:</strong> `` </p>
 <h2 id="collect_logs">collect_logs</h2>
 <p>Collect various system logs.</p>
+<h2 id="consr_mt_v1_0">consr_mt_v1_0</h2>
+<p>Clean up after any stopping point, including failed setup or teardown.</p>
+<p><u>Parameters:</u></p>
+<p><code>parse_MSTeams_Logs</code> - Set to 1 to parse Teams logs after collecting them. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>parser_location</code> - Sets the path to the parser to use to decode Teams logs. <strong>Default:</strong> <code>..\ScenarioAssets\Teamsdecode\bin\UnifiedLogging</code> </p>
+<p><code>meeting_time</code> - Set the time in minutes that the meeting can last up to. Default is teams:duration + 30 min. <strong>Default:</strong> <code>0</code> </p>
+<p><code>access_key</code> - The access key for the Teams Bots Server. Contact HOBL Support to inquire for a key. <strong>Default:</strong> <code>-1</code> </p>
+<p><code>number_of_bots</code> - Sets the number of bots to have in the meeting. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>1, 2, 4, 8, 9</code></p>
+<p><code>bots_send_video</code> - Set to 1 if bots should have their cameras on. Set to 0 for audio only calls. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>bots_send_audio</code> - Set to 1 to have bots send audio. Set to 0 to have bots be muted. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>bots_share_screen</code> - Set to 1 to have the primary bot share its screen in the meeting. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>bots_test_server</code> - For advanced use. Set to 1 to use the testing instance of the bots server. Not Recomended for general use. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>send_video</code> - Set to 1 to have the DUT turn on its camera. Set to 0 to have the DUT camera off. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>send_audio</code> - Set to 1 to have the DUT have its mic on. Set to 0 to have the DUT be muted. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>send_screen</code> - Set to 1 to have the DUT share its screen in the meeting. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>presentation_video_path</code> - Sets the path to the video file to use as the presented screen when the DUT is screen sharing. <strong>Default:</strong> <code>\teams_resources\ppt.mp4</code> </p>
+<p><code>show_desktop</code> - Set to 1 to have the DUT screen share their desktop when screen sharing. Set to 0 to share a video of a presentation instead. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>bots_force_subscribe_resolution</code> - Force the bots to subscribe to a specific video resolution <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1080, 720, 480, 360</code></p>
+<p><code>duration</code> - The time in seconds to call for. Default is 600s or 5min. <strong>Default:</strong> <code>600</code>  <strong>Options:</strong> <code>60, 120, 300, 600</code></p>
+<p><code>collect_call_health</code> - Set to 1 to have the call health data collected. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>web_workload</code> - Specific websites to run. <strong>Default:</strong> <code>amazonbsg amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos</code>  <strong>Options:</strong> <code>amazonbsg, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos</code></p>
+<p><code>background_teams</code> -  <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>powershell_download</code> -  <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>perf_run</code> -  <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>large_file_operations</code> - Create and zip large file for disk activity <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <h2 id="copilot">copilot</h2>
 <p>Nonfunctional.  Needs to be updated for new architecture.</p>
 <h2 id="iperf3">iperf3</h2>
@@ -987,35 +1185,10 @@ parameter feeds the -t flag in the command; it does not drive any internal timer
 <p><code>duration</code> - Time to play the video in seconds <strong>Default:</strong> <code>300</code> </p>
 <p><code>airplane_mode</code> - Enable airplane mode during video playback <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>radio_enable</code> - Enable or disable radio during video playback if airplane_mode parameter is set to 1 <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<h2 id="mincp_all">mincp_all</h2>
-<p>Microsoft Teams video call with 9 bot participants.
-Local camera and mic are on, other 9 participants are bots sending video and audio.</p>
+<h2 id="msa_prep">msa_prep</h2>
+<p>Scenario to prepare a Microsoft account (MSA) on a Windows device.</p>
 <p><u>Parameters:</u></p>
-<p><code>meeting_time</code> - Set the time in minutes that the meeting can last up to. Default is teams:duration + 30 min. <strong>Default:</strong> <code>0</code> </p>
-<p><code>access_key</code> - The access key for the Teams Bots Server. Contact HOBL Support to inquire for a key. <strong>Default:</strong> <code>-1</code> </p>
-<p><code>number_of_bots</code> - Sets the number of bots to have in the meeting. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>1, 2, 4, 8, 9</code></p>
-<p><code>bots_send_video</code> - Set to 1 if bots should have their cameras on. Set to 0 for audio only calls. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>bots_send_audio</code> - Set to 1 to have bots send audio. Set to 0 to have bots be muted. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>bots_share_screen</code> - Set to 1 to have the primary bot share its screen in the meeting. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>bots_test_server</code> - For advanced use. Set to 1 to use the testing instance of the bots server. Not Recomended for general use. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>send_video</code> - Set to 1 to have the DUT turn on its camera. Set to 0 to have the DUT camera off. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>send_audio</code> - Set to 1 to have the DUT have its mic on. Set to 0 to have the DUT be muted. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>send_screen</code> - Set to 1 to have the DUT share its screen in the meeting. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>presentation_video_path</code> - Sets the path to the video file to use as the presented screen when the DUT is screen sharing. <strong>Default:</strong> <code>\teams_resources\ppt.mp4</code> </p>
-<p><code>show_desktop</code> - Set to 1 to have the DUT screen share their desktop when screen sharing. Set to 0 to share a video of a presentation instead. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>bots_force_subscribe_resolution</code> - Force the bots to subscribe to a specific video resolution <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1080, 720, 480, 360</code></p>
-<p><code>duration</code> - The time in seconds to call for. Default is 600s or 5min. <strong>Default:</strong> <code>600</code>  <strong>Options:</strong> <code>60, 120, 300, 600</code></p>
-<p><code>parse_MSTeams_Logs</code> - Set to 1 to parse Teams logs after collecting them. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>parser_location</code> - Sets the path to the parser to use to decode Teams logs. <strong>Default:</strong> <code>..\ScenarioAssets\Teamsdecode\bin\UnifiedLogging</code> </p>
-<p><code>collect_call_health</code> - Set to 1 to have the call health data collected. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>collect_MSTeams_Logs</code> - Set to 1 to collect MS Teams logs of the meeting after exiting the meeting. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>web_workload</code> - Specific websites to run. <strong>Default:</strong> <code>amazongot amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos</code>  <strong>Options:</strong> <code>amazonbsg, amazongot, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos</code></p>
-<p><code>mincp_workloads</code> -  <strong>Default:</strong> <code>live_captions copilot_query semantic_search click_todo productivity studioeffect_blur</code>  <strong>Options:</strong> <code>live_captions, copilot_query, semantic_search, click_todo, studioeffect_blur, productivity</code></p>
-<p><code>background_timers</code> -  <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>background_teams</code> -  <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>background_onedrive_copy</code> -  <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>simple_office_launch</code> -  <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>1, 0</code></p>
-<p><code>perf_run</code> -  <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>local_admin_password</code> -  <strong>Default:</strong> `` </p>
 <h2 id="net_prep_wifi">net_prep_wifi</h2>
 <p>Set device routing table to prefer Wi-Fi connection between DUT and HOBL Host, to ensure that prep scenarios do not run over cellular.</p>
 <p><u>Parameters:</u></p>
@@ -1052,7 +1225,7 @@ Local camera and mic are on, other 9 participants are bots sending video and aud
 <p><code>sleep_resume_midrun</code> - This will actually sleep the DUT (pressing the power button) <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>edge_close_relaunch</code> - 1 = mid-run kill msedge and relaunch with 12 foreground sites. Side effect: destroys background Edge tabs (no automatic restore). Default 0 keeps bg tabs alive for the entire run. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>perftrack_app_launch</code> -  <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>provider</code> - WPRP file to use for perf_utc tracing. <strong>Default:</strong> <code>perf_utc.wprp</code>  <strong>Options:</strong> <code>abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, web_perf.wprp</code></p>
+<p><code>provider</code> - WPRP file to use for perf_utc tracing. <strong>Default:</strong> <code>perf_utc.wprp</code>  <strong>Options:</strong> <code>abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, utc_codemarkers.wprp, web_perf.wprp</code></p>
 <p><code>bg_heavy_capture</code> - 1 = launch collect_5min_traces.ps1 in the background on the DUT alongside the core trace. Uses a named WPR instance (perfStressHeavy). Saves rolling ETLs to C:\hobl_bin\perf_stress_heavy\<RunName>\WPR_<timestamp>.etl. WARNING: dual-session WPR perturbs metrics - debug use only. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>bg_heavy_capture_interval</code> - Rolling ETL segment length in minutes for bg_heavy_capture (default 5). A 15-20 min run at 5 min should produce ~3 segments; shorten if wpr -stop flush eats into the next interval. <strong>Default:</strong> <code>5</code>  <strong>Options:</strong> <code>3, 4, 5, 6</code></p>
 <p><code>bg_edge_tabs</code> - 1 = open background Edge tabs to increase memory pressure and CPU stress. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
@@ -1079,6 +1252,7 @@ Local camera and mic are on, other 9 participants are bots sending video and aud
 <p><u>Parameters:</u></p>
 <p><code>hibernate_enabled</code> - Enables or disables hibernation on the device <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>telemetry_enabled</code> - Enables or disables the gathering of optional diagnostic data in the OS <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>surface_diag_service_enable</code> - Enables and starts (1) or disables and stops (0) the Surface Diagnostic Service (SurfaceDiagDataV2), if installed <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>theme</code> - Change the Windows theme <strong>Default:</strong> <code>current</code>  <strong>Options:</strong> <code>current, light, dark</code></p>
 <p><code>wallpaper</code> - Sets the device's background image.  Uses image files stored in the %SYSTEMDRIVE%\hobl_bin\DesktopImages folder <strong>Default:</strong> <code>ColorChecker3000x2000.png</code> </p>
 <p><code>final_reboot</code> - Sets if the device will reboot at the conclusion of daily_prep <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
@@ -1301,6 +1475,21 @@ Local user is sharing desktop.</p>
 <p><code>duration</code> -  <strong>Default:</strong> <code>300</code> </p>
 <p><code>minimize_all</code> -  <strong>Default:</strong> <code>1</code> </p>
 <p><code>minimize_teams_only</code> -  <strong>Default:</strong> <code>0</code> </p>
+<h2 id="upload">upload</h2>
+<p>Uploads a file or folder to the DUT</p>
+<p><u>Parameters:</u></p>
+<p><code>source_path</code> - Source path (file or folder) <strong>Default:</strong> `` </p>
+<p><code>target_path</code> - Target folder (defaults to hobl_bin) <strong>Default:</strong> `` </p>
+<h2 id="web_tab_switch">web_tab_switch</h2>
+<p>Runs browser tab switch test to measure switch power consumption.</p>
+<p>Tab switch steps:
+-Open web browser tabs
+-Switch tab every 60 seconds
+-Stay idle between switches
+-Close web browser</p>
+<p><u>Parameters:</u></p>
+<p><code>web_workload</code> - Specific websites to run. <strong>Default:</strong> <code>amazonbsg amazonvacuum googleimagesapollo googleimageslondon googlesearchbelgium googlesearchsuperbowl instagram reddit theverge wikipedia youtubenasa youtubetos</code>  <strong>Options:</strong> <code>amazonbsg, amazonvacuum, googleimagesapollo, googleimageslondon, googlesearchbelgium, googlesearchsuperbowl, instagram, reddit, theverge, wikipedia, youtubenasa, youtubetos</code></p>
+<p><code>new_tab_each_site</code> - Load each web site on a new tab <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <h2 id="youtube">youtube</h2>
 <p>Plays a YouTube video in a web browser in Default View mode.</p>
 <p>Steps:</p>
@@ -1342,7 +1531,7 @@ Local user is sharing desktop.</p>
 Local camera is off and mic is on, other 9 participants are bots sending audio.
 Local user is sharing desktop.</p>
 <p><u>Parameters:</u></p>
-<p><code>meeting_time</code> - Set the time in minutes that the meeting can last up to. Default is 120min. <strong>Default:</strong> <code>120</code> </p>
+<p><code>meeting_time</code> - Set the time in minutes that the meeting can last up to. Default is 120min. <strong>Default:</strong> <code>0</code> </p>
 <p><code>access_key</code> - The access key for the Teams Bots Server. Contact HOBL Support to inquire for a key. <strong>Default:</strong> <code>-1</code> </p>
 <p><code>number_of_bots</code> - Sets the number of bots to have in the meeting. <strong>Default:</strong> <code>8</code>  <strong>Options:</strong> <code>1, 2, 4, 8, 9</code></p>
 <p><code>bots_send_video</code> - Set to 1 if bots should have their cameras on. Set to 0 for audio only calls. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
@@ -1360,7 +1549,20 @@ Local user is sharing desktop.</p>
 <p><code>parser_location</code> - Sets the path to the parser to use to decode Teams logs. <strong>Default:</strong> <code>..\ScenarioAssets\Teamsdecode\bin\UnifiedLogging</code> </p>
 <p><code>collect_call_health</code> - Set to 1 to have the call health data collected. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
 <p><code>collect_MSTeams_Logs</code> - Set to 1 to collect MS Teams logs of the meeting after exiting the meeting. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
-<p><code>maintain_bots</code> - Set to 1 to have the test periodically check that all bots are present in the call and add bots if needed. <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<p><code>maintain_bots</code> - Set to 1 to have the test periodically check that all bots are present in the call and add bots if needed. <strong>Default:</strong> <code>1</code>  <strong>Options:</strong> <code>0, 1</code></p>
+<h2 id="mac_youtube">mac_youtube</h2>
+<p>Plays a YouTube video in a web browser in Default View mode.</p>
+<p>Steps:</p>
+<ol>
+<li>Navigate to Tears of Steel YouTube video URL: <a href="https://youtu.be/41hv2tW5Lc4">youtu.be/41hv2tW5Lc4</a></li>
+<li>Change video quality to 1080p.</li>
+<li>Let video play for specified duration and loops.</li>
+<li>Close web browser.</li>
+</ol>
+<p><u>Parameters:</u></p>
+<p><code>duration</code> - Total scenario duration <strong>Default:</strong> <code>600</code> </p>
+<p><code>loop_duration</code> - YouTube video playback duration before looping (max 480s) <strong>Default:</strong> <code>300</code> </p>
+<p><code>full_screen</code> - Full Screen mode <strong>Default:</strong> <code>0</code>  <strong>Options:</strong> <code>0, 1</code></p>
 
 
 

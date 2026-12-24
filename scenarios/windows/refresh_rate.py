@@ -8,9 +8,7 @@
 import time
 import logging
 
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+from core.inputinject_uia import WebDriverWait, EC, By
 
 from core.parameters import Params
 import core.app_scenario
@@ -30,14 +28,6 @@ class RefreshRate(core.app_scenario.Scenario):
     is_prep = True
 
     def runTest(self):
-        logging.info("Launching WinAppDriver.exe on DUT")
-
-        self._call([
-            (self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-            (self.dut_ip + " " + self.app_port)],
-            blocking=False
-        )
-
         desired_caps = {}
         desired_caps["app"] = "Root"
 
@@ -84,8 +74,12 @@ class RefreshRate(core.app_scenario.Scenario):
             if not start_dynamic_rate.isdigit():
                 raise Exception("rate parameter is invalid")
 
+            # UIA XPath only accepts quoted literals.
+            # target_rate = self.driver.find_element_by_xpath(
+            #     f"//*[contains(@Name, 'Dynamic') and contains(@Name, {start_dynamic_rate})]"
+            # )
             target_rate = self.driver.find_element_by_xpath(
-                f"//*[contains(@Name, 'Dynamic') and contains(@Name, {start_dynamic_rate})]"
+                f"//*[contains(@Name, 'Dynamic') and contains(@Name, '{start_dynamic_rate}')]"
             )
 
         time.sleep(1)
@@ -113,19 +107,10 @@ class RefreshRate(core.app_scenario.Scenario):
         logging.debug("Killing SystemSettings.exe")
         self._kill("SystemSettings")
 
-        logging.debug("Killing WinAppDriver.exe")
-        self._kill("WinAppDriver")
-
 
     def kill(self):
         try:
             logging.debug("Killing SystemSettings.exe")
             self._kill("SystemSettings.exe")
-        except:
-            pass
-
-        try:
-            logging.debug("Killing WinAppDriver.exe")
-            self._kill("WinAppDriver.exe")
         except:
             pass

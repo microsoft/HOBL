@@ -12,9 +12,6 @@ import logging
 import time, os
 import core.app_scenario
 from core.parameters import Params
-from appium import webdriver
-from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
  
 class CsApm(core.app_scenario.Scenario):
     module = __module__.split('.')[-1]

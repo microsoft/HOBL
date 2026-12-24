@@ -10,8 +10,7 @@ import logging
 
 import core.app_scenario
 from core.parameters import Params
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.common.action_chains import ActionChains
+from core.inputinject_uia import Keys
 
 
 class SurfaceAppPrep(core.app_scenario.Scenario):
@@ -31,12 +30,6 @@ class SurfaceAppPrep(core.app_scenario.Scenario):
             return
 
         self._status_window(f"Preparing Surface App for testing.")
-        logging.info("Launching WinAppDriver.exe on DUT")
-        self._call([
-            (self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"),
-            (self.dut_resolved_ip + " " + self.app_port)],
-            blocking=False
-        )
 
         desired_caps = {}
         desired_caps["app"] = "Root"
@@ -67,10 +60,8 @@ class SurfaceAppPrep(core.app_scenario.Scenario):
         #         elem = self.driver.find_element_by_name("Windows Studio effects")
         #         elem.click()
         #         time.sleep(2)
-        #         ActionChains(self.driver).send_keys(Keys.TAB).perform()
         #         # elem.send_keys(Keys.TAB)
         #         time.sleep(1)
-        #         ActionChains(self.driver).send_keys(Keys.ENTER).perform()
         #         # elem.send_keys(Keys.ENTER)
         #         time.sleep(2)
         #     except:
@@ -105,19 +96,10 @@ class SurfaceAppPrep(core.app_scenario.Scenario):
         logging.debug("Killing SurfaceApp.exe")
         self._kill("SurfaceApp.exe")
 
-        logging.debug("Killing WinAppDriver.exe")
-        self._kill("WinAppDriver.exe")
-
 
     def kill(self):
         try:
             logging.debug("Killing SurfaceApp.exe")
             self._kill("SurfaceApp.exe")
-        except:
-            pass
-
-        try:
-            logging.debug("Killing WinAppDriver.exe")
-            self._kill("WinAppDriver.exe")
         except:
             pass

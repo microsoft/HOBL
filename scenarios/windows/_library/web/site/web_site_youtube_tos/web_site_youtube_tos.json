@@ -75,7 +75,7 @@
     },
     {
         "children": [],
-        "delay": "0.0",
+        "delay": "0.2",
         "description": "Switch archive",
         "enabled": true,
         "file_name": [
@@ -293,7 +293,7 @@
             },
             {
                 "children": [],
-                "delay": "0.0",
+                "delay": "0.2",
                 "description": "Capture screenshot",
                 "enabled": true,
                 "file_name": [

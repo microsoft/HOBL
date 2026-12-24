@@ -26,6 +26,7 @@ namespace InputInject
         public int traceH = 10;
         public int traceMs = 1000;
         public int traceFramerate = 60;
+        public bool traceVideo = false;
     }
 
     public class Program
@@ -55,7 +56,8 @@ namespace InputInject
         }
     }
 
-    public class Application
+    // Previously non-partial; Windows UIA is isolated in Application.UIAutomation.cs.
+    public partial class Application
     {
         public QOIEncoder Encoder;
         Interop interop;
@@ -72,9 +74,9 @@ namespace InputInject
             return(image);
         }
 
-        public int ContinuousScreenshot(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir ,Int64 screenIndex = 0, Int64 time_ms = 10000, Int64 framerate = 60)
+        public int ContinuousScreenshot(Int64 x, Int64 y, Int64 w, Int64 h, string outputDir ,Int64 screenIndex = 0, Int64 time_ms = 10000, Int64 framerate = 60, bool traceVideo = false)
         {
-            int count = interop.ContinuousScreenshot( x, y, w, h, outputDir, screenIndex, time_ms, framerate);
+            int count = interop.ContinuousScreenshot( x, y, w, h, outputDir, screenIndex, time_ms, framerate, traceVideo);
             return(count);
         }
 
@@ -86,6 +88,11 @@ namespace InputInject
         public void StopCapture()
         {
             interop.StopCapture();
+        }
+
+        public void ClearCaptures()
+        {
+            interop.ClearCaptures();
         }
 
         public Int64 GetScreenWidth()
@@ -113,16 +120,17 @@ namespace InputInject
             interop.MoveBy(x, y, moveCursor);
         }
 
-        public void Tap(Int64 x, Int64 y, Int64 delay, bool primary, Int64 screenIndex = 0, bool moveCursor = false, string traceId = "", Int64 traceX = 0, Int64 traceY = 0, Int64 traceW = 10, Int64 traceH = 10, Int64 traceMs = 1000, Int64 traceFramerate = 60)
+        public void Tap(Int64 x, Int64 y, Int64 delay, bool primary, Int64 screenIndex = 0, bool moveCursor = false, string traceId = "", Int64 traceX = 0, Int64 traceY = 0, Int64 traceW = 10, Int64 traceH = 10, Int64 traceMs = 1000, Int64 traceFramerate = 60, bool traceVideo = false)
         {
-            interop.Tap(x, y, delay, primary, screenIndex, moveCursor);
-
-            // Record screen if traceId is provided
-            if (!string.IsNullOrEmpty(traceId))
+            if (string.IsNullOrEmpty(traceId))
             {
-                interop.ContinuousScreenshot(traceX, traceY, traceW, traceH, traceId, time_ms: traceMs, framerate: traceFramerate);
+                interop.Tap(x, y, delay, primary, screenIndex, moveCursor);
+                return;
             }
 
+            // Record the screen around the action
+            Int64 actionBudgetMs = delay + (moveCursor ? MoveCursorBudgetMs : 0);
+            RunTracedAction(() => interop.Tap(x, y, delay, primary, screenIndex, moveCursor), actionBudgetMs, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate, traceVideo);
         }
 
         public void TapDown(Int64 x, Int64 y, bool primary, Int64 screenIndex = 0, bool moveCursor = false)
@@ -159,26 +167,66 @@ namespace InputInject
             TouchUp();
         }
 
-        public void Scroll(Int64 x, Int64 y, Int64 delay, string direction, Int64 screenIndex = 0, bool moveCursor = false, string traceId = "", Int64 traceX = 0, Int64 traceY = 0, Int64 traceW = 10, Int64 traceH = 10, Int64 traceMs = 1000, Int64 traceFramerate = 60)
+        public void Scroll(Int64 x, Int64 y, Int64 delay, string direction, Int64 screenIndex = 0, bool moveCursor = false, string traceId = "", Int64 traceX = 0, Int64 traceY = 0, Int64 traceW = 10, Int64 traceH = 10, Int64 traceMs = 1000, Int64 traceFramerate = 60, bool traceVideo = false)
         {
-            interop.Scroll(x, y, delay, direction, screenIndex, moveCursor);
-            
-            // Record screen if traceId is provided
-            if (!string.IsNullOrEmpty(traceId))
+            if (string.IsNullOrEmpty(traceId))
             {
-                interop.ContinuousScreenshot(traceX, traceY, traceW, traceH, traceId, time_ms: traceMs, framerate: traceFramerate);
+                interop.Scroll(x, y, delay, direction, screenIndex, moveCursor);
+                return;
             }
+
+            // Record the screen around the action
+            Int64 actionBudgetMs = interop.EstimateScrollMs(delay) + (moveCursor ? MoveCursorBudgetMs : 0);
+            RunTracedAction(() => interop.Scroll(x, y, delay, direction, screenIndex, moveCursor), actionBudgetMs, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate, traceVideo);
         }
 
-        public void Type(string s, Int64 delay, string traceId = "", Int64 traceX = 0, Int64 traceY = 0, Int64 traceW = 10, Int64 traceH = 10, Int64 traceMs = 1000, Int64 traceFramerate = 60)
+        public void Type(string s, Int64 delay, string traceId = "", Int64 traceX = 0, Int64 traceY = 0, Int64 traceW = 10, Int64 traceH = 10, Int64 traceMs = 1000, Int64 traceFramerate = 60, bool traceVideo = false)
         {
-            interop.Type(s, delay);
-
-            // Record screen if traceId is provided
-            if (!string.IsNullOrEmpty(traceId))
+            if (string.IsNullOrEmpty(traceId))
             {
-                interop.ContinuousScreenshot(traceX, traceY, traceW, traceH, traceId, time_ms: traceMs, framerate: traceFramerate);
+                interop.Type(s, delay);
+                return;
             }
+
+            // Record the screen around the action. Each character takes about delay ms (macOS adds 25 ms for shifted characters).
+            Int64 actionBudgetMs = s.Length * (delay + 25);
+            RunTracedAction(() => interop.Type(s, delay), actionBudgetMs, traceId, traceX, traceY, traceW, traceH, traceMs, traceFramerate, traceVideo);
+        }
+
+        // Extra time added to an action's estimated duration when sizing its trace buffer.
+        private const Int64 TraceActionMarginMs = 250;
+        // Upper bound for a moveCursor glide: at most 250 path points, 8 ms apart.
+        private const Int64 MoveCursorBudgetMs = 2000;
+
+        /// <summary>
+        /// Runs an input action inside a trace (see README.md). The capture is started before the action so the
+        /// clip covers it from the first injected event. If the pre-start fails, the action still runs and the
+        /// capture starts afterwards. Returns as soon as the action's input is sent; the trace records the rest of its
+        /// window in the background, so tracing doesn't change the timing of later actions. traceVideo also records a video of
+        /// the region, for debugging.
+        /// </summary>
+        private void RunTracedAction(Action action, Int64 actionBudgetMs, string traceId, Int64 traceX, Int64 traceY, Int64 traceW, Int64 traceH, Int64 traceMs, Int64 traceFramerate, bool traceVideo)
+        {
+            try
+            {
+                interop.BeginContinuousCapture(traceX, traceY, traceW, traceH, 0, traceFramerate, actionBudgetMs + TraceActionMarginMs, traceMs, traceVideo);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($" ERROR - Could not pre-start trace {traceId}, capturing after the action instead: {ex.Message}");
+            }
+
+            try
+            {
+                action();
+            }
+            catch
+            {
+                interop.AbortContinuousCapture();
+                throw;
+            }
+
+            interop.FinishContinuousCapture(traceX, traceY, traceW, traceH, traceId, 0, traceMs, traceFramerate, traceVideo);
         }
 
         public void WindowMove(Int64 delay, Int64 screenIndex = 0)
@@ -231,7 +279,7 @@ namespace InputInject
                 {
                     if (item.x != null && item.y != null && item.delay != null)
                     {
-                        Tap(Int64.Parse(item.x[0]), Int64.Parse(item.y[0]), Int64.Parse(item.delay[0]), item.primary, traceId: item.traceId, traceX: item.traceX, traceY: item.traceY, traceW: item.traceW, traceH: item.traceH, traceMs: item.traceMs, traceFramerate: item.traceFramerate);
+                        Tap(Int64.Parse(item.x[0]), Int64.Parse(item.y[0]), Int64.Parse(item.delay[0]), item.primary, traceId: item.traceId, traceX: item.traceX, traceY: item.traceY, traceW: item.traceW, traceH: item.traceH, traceMs: item.traceMs, traceFramerate: item.traceFramerate, traceVideo: item.traceVideo);
                     }
                 }
 
@@ -269,7 +317,7 @@ namespace InputInject
                     {
                         if (item.delay != null && item.delay.Count > 0)
                         {
-                            Type(item.keys, Int32.Parse(item.delay[0]), traceId:item.traceId, traceX:item.traceX, traceY:item.traceY, traceW:item.traceW, traceH:item.traceH, traceMs:item.traceMs, traceFramerate:item.traceFramerate);
+                            Type(item.keys, Int32.Parse(item.delay[0]), traceId:item.traceId, traceX:item.traceX, traceY:item.traceY, traceW:item.traceW, traceH:item.traceH, traceMs:item.traceMs, traceFramerate:item.traceFramerate, traceVideo:item.traceVideo);
                         }
                         else
                         {
@@ -288,6 +336,13 @@ namespace InputInject
                     {
                         WindowMove(Int32.Parse(item.delay[0]), Int32.Parse(item.direction));
                     }
+                }
+
+                // Writes the recorded traces to the folder in fileName, for local testing.
+                else if (item.cmd == "write")
+                {
+                    string directory = !string.IsNullOrEmpty(item.fileName) ? item.fileName : throw new InvalidOperationException("item.fileName is null or empty");
+                    WriteCapturesToDisk(directory);
                 }
 
                 // Deprecated:

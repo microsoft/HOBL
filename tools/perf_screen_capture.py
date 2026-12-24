@@ -5,6 +5,7 @@
 
 import os
 import logging
+from core.parameters import Params
 from scenarios.app_scenario import Scenario
 import utilities.call_rpc as rpc
 
@@ -13,11 +14,19 @@ class Tool(Scenario):
     Performance screen capture tool for collecting and saving screenshots during performance tests.
     '''
     module = __module__.split('.')[-1]
-    perf_path_name = "perf_screenshots"
+    Params.setDefault(module, 'video', '0', desc="Also record a video of each traced action, for debugging. 0 = no, 1 = yes", valOptions=["0", "1"])
+    video = Params.get(module, 'video') == '1'
+    perf_path_name = "perfcap_clips"
 
     def initCallback(self, scenario):
         # Initialization code
-        if self.platform.lower() == "windows":
+        scenario.perf_trace = True
+        # Every traced action records its events; with video it also records a video of its region.
+        scenario.perf_trace_video = self.video
+        logging.info(f"Perf Screen Capture Tool - Video: {'on' if self.video else 'off'}")
+
+        # ffmpeg is only needed to encode the videos.
+        if self.video and self.platform.lower() == "windows":
             if not self._check_remote_file_exists("ffmpeg.exe"):
                 self._upload("downloads\\ffmpeg_win64\\bin\\ffmpeg.exe", self.dut_exec_path)
 
@@ -25,7 +34,10 @@ class Tool(Scenario):
         self.scenario = scenario
 
         logging.info("Perf Screen Capture Tool - Clearing capture memory")
-        rpc.plugin_clear_captures(self.dut_ip, self.rpc_port, "InputInject")
+        try:
+            rpc.plugin_clear_captures(self.dut_ip, self.rpc_port, "InputInject")
+        except Exception as e:
+            logging.warning(f"Error clearing capture memory: {e}")
         return
 
     def testBeginCallback(self):
@@ -41,6 +53,8 @@ class Tool(Scenario):
     def dataReadyCallback(self):
         # You can do any post processing of data here.
         logging.info("Perf Screen Capture Tool - dataReadyCallback")
+        self._host_call("downloads\\python_embed\\python.exe utilities\\open_source\\perf_process.py " + self.scenario.result_dir, expected_exit_code="")
+        
         return
     
     def cleanup(self):

@@ -174,15 +174,15 @@ class DutSetup(core.app_scenario.Scenario):
             logging.debug("Dest  : " + dest)
             copy_tree(source_path + f"\\utilities\\open_source\\HOBLStatusWindow\\bin\\{src}\\Release\\net8.0-windows\\win-{src}" , dest, verbose=0)
 
-        # Copy WindowsApplicationDriver folder contents to usb drive
-        if self.local_setup:
-            self._host_call("taskkill /F /IM WinAppDriver.exe", timeout=30, expected_exit_code="")
-        dest = usb_hobl_bin + "\\WindowsApplicationDriver"
-        if not os.path.exists(dest):
-            os.makedirs(dest)
-        logging.debug("Source: " + source_path + "\\utilities\\proprietary\\WindowsApplicationDriver")
-        logging.debug("Dest  : " + dest)
-        copy_tree(source_path + "\\utilities\\proprietary\\WindowsApplicationDriver" , dest, verbose=0)
+        # # Copy WindowsApplicationDriver folder contents to usb drive
+        # if self.local_setup:
+        #     self._host_call("taskkill /F /IM WinAppDriver.exe", timeout=30, expected_exit_code="")
+        # dest = usb_hobl_bin + "\\WindowsApplicationDriver"
+        # if not os.path.exists(dest):
+        #     os.makedirs(dest)
+        # logging.debug("Source: " + source_path + "\\utilities\\proprietary\\WindowsApplicationDriver")
+        # logging.debug("Dest  : " + dest)
+        # copy_tree(source_path + "\\utilities\\proprietary\\WindowsApplicationDriver" , dest, verbose=0)
 
         # Copy vc_redist.x64.exe to usb drive
         self._check_and_download("vc_redist.x64.exe", source_path + "\\downloads\\setup\\assets", "https://aka.ms/vs/17/release/vc_redist.x64.exe")

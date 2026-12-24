@@ -44,4 +44,3 @@ class DiskspdPrep(core.app_scenario.Scenario):
         logging.info("Performing teardown.")
         core.app_scenario.Scenario.tearDown(self)
         time.sleep(2)
-        self._kill("WinAppDriver.exe")

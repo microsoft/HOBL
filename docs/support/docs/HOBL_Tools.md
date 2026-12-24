@@ -94,7 +94,7 @@ Allows for multiple traces to be ran during the scenario or just a single trace.
 
 <u>Parameters:</u>
 
-`providers` - ETL provider files to use **Default:** `power_light.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, web_perf.wprp`
+`providers` - ETL provider files to use **Default:** `power_light.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, utc_codemarkers.wprp, web_perf.wprp`
 
 `trace_duration` - The duration of the trace in seconds **Default:** `300` 
 
@@ -180,7 +180,7 @@ Collects ETL traces from the specified providers. Multiple providers can be spec
 
 <u>Parameters:</u>
 
-`providers` - ETL provider files to use **Default:** ``  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, web_perf.wprp`
+`providers` - ETL provider files to use **Default:** ``  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, utc_codemarkers.wprp, web_perf.wprp`
 
 ## frame_data
 
@@ -222,7 +222,7 @@ macOS-only lightweight power measurement tool based on powermetrics.
 
 `interval_ms` - powermetrics sample interval in ms. **Default:** `1000` 
 
-`samplers` - powermetrics -s sampler list. **Default:** `battery,cpu_power,gpu_power,ane_power` 
+`samplers` - powermetrics -s sampler list. Specify 'all' to get all samplers. **Default:** `battery,cpu_power,gpu_power,ane_power` 
 
 `output_file` - Output filename written in dut_data_path. **Default:** `powertrace.plist` 
 
@@ -330,18 +330,38 @@ Trace specified performance counters that report utilization.
 
 `npu_counter` - NPU counter to use (per process, per instance) **Default:** `\GPU Engine(*engtype_Compute)\Utilization Percentage` 
 
-## perf_screen_capture
+## perf_codemarker
 
-Performance screen capture tool for collecting and saving screenshots during performance tests.
-
-## perf_utc
-
-Collects and processes UTC Perftrack scenarios
+Collects and processes code marker performance metrics.
+Writes <testname>_PerfUtcMetrics.csv in the perf_utc results subdirectory.
 
 
 <u>Parameters:</u>
 
-`provider` - WPRP file to use for UTC Perftrack traces. **Default:** `perf_utc.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, web_perf.wprp`
+`provider` - WPRP file to use for code marker traces. **Default:** `utc_codemarkers.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, utc_codemarkers.wprp, web_perf.wprp`
+
+## perf_screen_capture
+
+Performance screen capture tool for collecting and saving screenshots during performance tests.
+
+
+<u>Parameters:</u>
+
+`video` - Also record a video of each traced action, for debugging. 0 = no, 1 = yes **Default:** `0`  **Options:** `0, 1`
+
+## perf_utc
+
+Collects and processes UTC Perftrack scenarios
+Writes <testname>_PerfUtcMetrics.csv in the perf_utc results subdirectory.
+
+
+<u>Parameters:</u>
+
+`provider` - WPRP file to use for UTC Perftrack traces. **Default:** `perf_utc.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, utc_codemarkers.wprp, web_perf.wprp`
+
+`cm` - Use the ConsumerMultitaskerPTs.xml manifest. **Default:** `0` 
+
+`enabled` - Enabled the UTC Perftrack tool. **Default:** `1` 
 
 ## phm
 
@@ -482,6 +502,23 @@ Switch to specified power mode (best power efficiency, recommended/balanced, bet
 
 `mode` - The power mode to switch to (best power efficiency, recommended/balanced, better, best performance). **Default:** `best power efficiency`  **Options:** `best power efficiency, recommended/balanced, better, best performance`
 
+## ppm_core_parking_epp_sched
+
+Opt-in Windows PPM tool (global:tools=+ppm_core_parking_epp_sched).
+Temporarily adjusts AC core parking minimum cores (CPMINCORES/CPMINCORES1),
+energy performance preference (PERFEPP/PERFEPP1), and heterogeneous
+scheduling policy (SCHEDPOLICY/SHORTSCHEDPOLICY), then restores original
+values on test end/cleanup.
+
+
+<u>Parameters:</u>
+
+`cp_min_cores` - Core parking min cores % for Class 0 and Class 1 (0-100). **Default:** `100` 
+
+`epp` - Energy Performance Preference for Class 0 and Class 1 (0-100; 0=max performance). **Default:** `0` 
+
+`sched_policy` - Heterogeneous thread scheduling policy for normal and short threads (0-5; 2=prefer performant). **Default:** `2` 
+
 ## random_fail
 
 Randomly fail a test, for development/debug purposes.
@@ -559,7 +596,7 @@ Outputs a CSV with manifest id instead of Scenario name.
 
 <u>Parameters:</u>
 
-`provider` - WPRP file to use for UTC traces. **Default:** `GTPLight_CustomMemHardFaults.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, web_perf.wprp`
+`provider` - WPRP file to use for UTC traces. **Default:** `GTPLight_CustomMemHardFaults.wprp`  **Options:** `abl_perf.wprp, full_th.wprp, full_th_wpp.wprp, general_cpi_collector.wprp, GTPLight_CustomMemHardFaults.wprp, multimedia.wprp, perf_utc.wprp, pmu.wprp, power.wprp, power_heavy.wprp, power_light.wprp, power_memory.wprp, productivity_perf.wprp, stack_walk.wprp, thermal_power_light.wprp, utc_codemarkers.wprp, web_perf.wprp`
 
 ## study_report
 

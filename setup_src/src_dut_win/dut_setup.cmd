@@ -1,4 +1,4 @@
-set dut_setup_version=2.5
+set dut_setup_version=2.7
 
 REM Copyright (c) Microsoft. All rights reserved.
 REM Licensed under the MIT license. See LICENSE file in the project root for full license information.
@@ -138,7 +138,7 @@ Powercfg -setactive scheme_current
 
 rem  Set screen brightness
 rem AC Brightness Level
-rem powercfg -SETACVALUEINDEX scheme_balanced SUB_VIDEO VIDEONORMALLEVEL 100
+rem powercfg -SETACVALUEINDEX scheme_balanced SUB_VIDEO VIDEONORMALLEVEL 65
 rem DC Brightness Level
 rem powercfg -SETDCVALUEINDEX scheme_balanced SUB_VIDEO VIDEONORMALLEVEL 65
 rem Select Correct Profile
@@ -155,13 +155,6 @@ rem regkey to set remote User Account Control (UAC)
 rem Prevent pen First Run Experience notification
 reg add HKCU\Software\Microsoft\Windows\CurrentVersion\PenWorkspace /v PenDetachFREComplete /t REG_DWORD /d 1 /f > null 2>&1
 
-rem Reg key to location services.  This is needed to be able to access Wi-Fi settings.
-reg add HKLM\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location /v Value /t REG_SZ /d Allow /f
-reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location /v Value /t REG_SZ /d Allow /f
-reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged /v Value /t REG_SZ /d Allow /f
-reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location /v Value /t REG_SZ /d Allow /f
-reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged /v Value /t REG_SZ /d Allow /f
-
 rem Reg key to enable develoger mode
 reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 1 /f
 rem timeout /t 2
@@ -173,6 +166,13 @@ reg add HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Policies\Sy
 
 rem if simpleremote is running, kill it
 taskkill /IM SimpleRemoteConsole.exe /f > null 2>&1
+
+rem Reg key to location services.  This is needed to be able to access Wi-Fi settings.
+reg add HKLM\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location /v Value /t REG_SZ /d Allow /f
+reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location /v Value /t REG_SZ /d Allow /f
+reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged /v Value /t REG_SZ /d Allow /f
+reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location /v Value /t REG_SZ /d Allow /f
+reg add HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged /v Value /t REG_SZ /d Allow /f
 
 rem Attempt UI automation to enable location services
 echo Attempting UI automation for location services...
@@ -214,8 +214,8 @@ echo Copy DeskTopImages to dut hobl_bin folder
 robocopy %usb_drive%\%dut_setup_folder%\DeskTopImages %hobl_bin_path%\DesktopImages /S /E
 echo Copy HOBLStatusWindow to dut hobl_bin folder
 robocopy %usb_drive%\%dut_setup_folder%\HOBLStatusWindow-!dut_architecture! %hobl_bin_path%\HOBLStatusWindow /S /E
-echo Copy WindowsApplicationDrivers to dut hobl_bin folder
-robocopy %usb_drive%\%dut_setup_folder%\WindowsApplicationDriver %hobl_bin_path%\WindowsApplicationDriver /S /E
+@REM echo Copy WindowsApplicationDrivers to dut hobl_bin folder
+@REM robocopy %usb_drive%\%dut_setup_folder%\WindowsApplicationDriver %hobl_bin_path%\WindowsApplicationDriver /S /E
 
 echo Copy InputInject folder to dut hobl_bin folder
 if not exist "%hobl_bin_path%\InputInject" (
@@ -305,7 +305,7 @@ if "!dut_architecture!" EQU "arm64" (
 )
 
 echo Install VC++ 2015 runtime
-%hobl_bin_path%\WindowsApplicationDriver\vc_redist.x86.exe /install /passive /norestart
+@REM %hobl_bin_path%\WindowsApplicationDriver\vc_redist.x86.exe /install /passive /norestart
 rem Install VC++ 2017 runtime for x64 apps (needed by tee.exe)
 rem %usb_drive%\%dut_setup_folder%\vc_redist.x64.exe /install /passive /norestart
 
@@ -362,17 +362,17 @@ if "%dut_wifi_name%" NEQ "" (
     ping 127.0.0.1 -n 10 > nul
 )
 
-echo Navigate to and enable the developer settings
-start /realtime ms-settings:developers
+@REM echo Navigate to and enable the developer settings
+@REM start /realtime ms-settings:developers
 
-echo Waiting for 5 seconds while developer package is installed
-rem timeout /t 5
-ping 127.0.0.1 -n 5 > nul
-taskkill /IM systemsettings.exe /f
+@REM echo Waiting for 5 seconds while developer package is installed
+@REM rem timeout /t 5
+@REM ping 127.0.0.1 -n 5 > nul
+@REM taskkill /IM systemsettings.exe /f
 
 
 rem Bypass feature to keep system from sleeping when using webdriver
-setx WEBDRIVER_USE_DEFAULT_APP_PROCESS_BEHAVIOR 1
+rem setx WEBDRIVER_USE_DEFAULT_APP_PROCESS_BEHAVIOR 1
 
 rem We only run the setup.exe from script (dut_setup or os_install scenario).  The dut_setup.exe expands simple remote directly to c:\hobl_bin on the DUT
 rem so this installer doesn't need to be executed when called from dut_setup.exe.
@@ -412,14 +412,14 @@ if "!dut_architecture!" EQU "arm64" (
 
 pwsh.exe -ExecutionPolicy Bypass -NoProfile %usb_drive%\%dut_setup_folder%\simple_remote_setup.ps1 -cmd_string !this_string! 
 netsh advfirewall firewall delete rule name="SimpleRemoteConsole TCP"
-netsh.exe advfirewall firewall add rule name="SimpleRemoteConsole TCP" program=!this_srs! dir=in action=allow enable=yes localport=any protocol=TCP profile=public,private,domain
+netsh advfirewall firewall add rule name="SimpleRemoteConsole TCP" program=!this_srs! dir=in action=allow enable=yes localport=any protocol=TCP profile=public,private,domain
 netsh advfirewall firewall delete rule name="SimpleRemoteConsole UDP"
-netsh.exe advfirewall firewall add rule name="SimpleRemoteConsole UDP" program=!this_srs! dir=in action=allow enable=yes localport=any protocol=UDP profile=public,private,domain
+netsh advfirewall firewall add rule name="SimpleRemoteConsole UDP" program=!this_srs! dir=in action=allow enable=yes localport=any protocol=UDP profile=public,private,domain
 
 netsh advfirewall firewall delete rule name="Allow 4723,17556,5901,8020"
-netsh.exe advfirewall firewall add rule name="Allow 4723,17556,5901,8020" dir=in action=allow enable=yes localport=4723,17556,5901,8020 protocol=TCP profile=public,private,domain
+netsh advfirewall firewall add rule name="Allow 4723,17556,5901,8020" dir=in action=allow enable=yes localport=4723,17556,5901,8020 protocol=TCP profile=public,private,domain
 netsh advfirewall firewall delete rule name="Allow ICMPv4"
-netsh.exe advfirewall firewall add rule name="Allow ICMPv4" dir=in action=allow enable=yes protocol=icmpv4:8,any profile=public,private,domain
+netsh advfirewall firewall add rule name="Allow ICMPv4" dir=in action=allow enable=yes protocol=icmpv4:8,any profile=public,private,domain
 
 if "%test_signing%" EQU "1" (
     Bcdedit.exe -set TESTSIGNING ON 

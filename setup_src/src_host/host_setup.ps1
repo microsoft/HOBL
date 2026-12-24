@@ -9,7 +9,7 @@ param(
 )
 
 # HOBL UI and Dut Setup versions
-$hobl_ui_version = "1.8"
+$hobl_ui_version = "1.9"
 # Set $dut_setup_version to value at top of setup_src\src_dut_win\dut_setup.cmd
 $dut_setup_cmd = "$PSScriptRoot\..\src_dut_win\dut_setup.cmd"
 if (Test-Path $dut_setup_cmd) {
@@ -141,7 +141,7 @@ if ($ui) {
 if ($framework) {
     # Download and install .NET runtimes
     downloadAndInstallDotNet -runtimeVersion "8.0.29" -architecture "x86"
-    downloadAndInstallDotNet -runtimeVersion "10.0.11" -architecture "x64"
+    downloadAndInstallDotNet -runtimeVersion "10.0.15" -architecture "x64"
 
     # Download Visual C++ Redistributable
     $vcRedistUrl = "https://aka.ms/vs/17/release/vc_redist.x86.exe"
@@ -158,13 +158,14 @@ if ($framework) {
     }
 
     # Download dut_setup
-    "-- Downloading DUT setup" | log
+    "-- Downloading DUT setup: dut_setup_$dut_setup_version.exe" | log
     $dut_setupUrl = "https://github.com/microsoft/HOBL/releases/download/dut_setup/dut_setup_$dut_setup_version.exe"
     $dut_setupZip = "$PSScriptRoot\..\..\downloads\setup\dut_setup_$dut_setup_version.exe"
     if (-not (Test-Path $dut_setupZip)) {
         Invoke-WebRequest -Uri $dut_setupUrl -OutFile $dut_setupZip 2>&1 | log
         checkCmd($?)
     }
+    "-- Downloading DUT setup: dut_setup_$dut_setup_version.sh" | log
     $dut_setupUrl = "https://github.com/microsoft/HOBL/releases/download/dut_setup/dut_setup_$dut_setup_version.sh"
     $dut_setupZip = "$PSScriptRoot\..\..\downloads\setup\dut_setup_$dut_setup_version.sh"
     if (-not (Test-Path $dut_setupZip)) {

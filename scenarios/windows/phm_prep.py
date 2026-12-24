@@ -7,9 +7,7 @@ from core.parameters import Params
 import os
 import sys
 import time
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+from core.inputinject_uia import WebDriverWait, EC, By
 
 
 class PhmPrep(core.app_scenario.Scenario):
@@ -19,7 +17,7 @@ class PhmPrep(core.app_scenario.Scenario):
 
     # Set default parameters
     Params.setDefault(module, 'host_path', "C:\\phm")
-    Params.setDefault(module, 'phm_installer', "phm_nda_V4.22.6_B26.08.28.01_H.exe")
+    Params.setDefault(module, 'phm_installer', "phm_nda_V4.22.7_B26.11.05.02_H.exe")
     Params.setDefault(module, 'phm', "PowerhouseMountain.exe")
     Params.setDefault(module, 'phm_base_path', 'C:\\Program Files\\PowerhouseMountain')
 
@@ -62,9 +60,6 @@ class PhmPrep(core.app_scenario.Scenario):
 
             time.sleep(5)
 
-            logging.info("Launching WinAppDriver.exe on DUT.")
-            self._call([(self.dut_exec_path + "\\WindowsApplicationDriver\\WinAppDriver.exe"), (self.dut_resolved_ip + " " + self.app_port + " /forcequit")], blocking=False)
-            time.sleep(1)
             desired_caps = {}
             desired_caps["app"] = "Root"
             self.desktop = self._launchApp(desired_caps)

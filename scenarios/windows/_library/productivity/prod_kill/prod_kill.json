@@ -21,7 +21,7 @@
     },
     {
         "children": [],
-        "delay": "0.0",
+        "delay": "2",
         "description": "Kill processes",
         "enabled": true,
         "file_name": [
