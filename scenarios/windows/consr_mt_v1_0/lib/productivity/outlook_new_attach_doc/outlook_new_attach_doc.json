@@ -12,7 +12,7 @@
     {
         "children": [],
         "delay": "0",
-        "description": "Begin recording the New Outlook compose, picture insertion, and attachment phase",
+        "description": "Begin recording the New Outlook",
         "enabled": true,
         "id": "PONR3I01",
         "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
@@ -95,7 +95,7 @@
     {
         "children": [],
         "delay": "8",
-        "description": "Open the attachment file picker for the Word document (Alt+N, A, F, B)",
+        "description": "Open the attachment file picker for the Word document Alt+NAFB",
         "enabled": true,
         "id": "PONR3I03",
         "text": "\ue00a\ue00anafb",
@@ -124,7 +124,7 @@
     {
         "children": [],
         "delay": "0",
-        "description": "End recording the New Outlook compose, picture insertion, and attachment phase",
+        "description": "Recording Phase End the New Outlook",
         "enabled": true,
         "id": "PONR3I04",
         "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",

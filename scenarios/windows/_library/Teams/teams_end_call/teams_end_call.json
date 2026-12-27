@@ -1,0 +1,195 @@
+[
+    {
+        "author": "haluchsi",
+        "capture_device": "Romulus 15-in DV",
+        "children": [],
+        "create_date": "2025-05-21",
+        "description": "",
+        "enabled": true,
+        "id": "YTN8NX",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Set Params",
+        "enabled": true,
+        "id": "1H3F60V",
+        "type": "Comment"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "The access key for the Teams Bots Server. Contact HOBL Support to inquire for a key.",
+        "enabled": true,
+        "id": "1514A8P",
+        "multiple": false,
+        "name": "[teams:access_key]",
+        "type": "Set User Default",
+        "val_options": "",
+        "value": "-1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Set to 1 to have the DUT share its screen in the meeting.",
+        "enabled": true,
+        "id": "1514EE8",
+        "multiple": false,
+        "name": "[teams:send_screen]",
+        "type": "Set User Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Set to 1 to have the call health data collected.",
+        "enabled": true,
+        "id": "195MFHA",
+        "multiple": false,
+        "name": "[teams:collect_call_health]",
+        "type": "Set User Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0",
+        "description": "Send Request to delete Bots Meeting",
+        "enabled": false,
+        "file_name": [
+            "code_YTVVTX.py"
+        ],
+        "id": "YTVVTX",
+        "type": "Code"
+    },
+    {
+        "children": [],
+        "delay": "10",
+        "description": "",
+        "enabled": true,
+        "id": "YTW1E6",
+        "type": "Delay"
+    },
+    {
+        "children": [],
+        "delay": "0.5",
+        "description": "YTV4N8",
+        "enabled": true,
+        "file_name": [
+            "image_YTV4N8.png"
+        ],
+        "h": "0.5",
+        "id": "YTV4N8",
+        "recapture": false,
+        "type": "Capture",
+        "w": "0.5",
+        "x": "0.5",
+        "y": "0"
+    },
+    {
+        "capture_id": "YTV4N8",
+        "children": [],
+        "delay": "2",
+        "description": "Leave Button",
+        "enabled": true,
+        "exception_on": "Never",
+        "file_name": [
+            "image_YTV4NA.png"
+        ],
+        "id": "YTV4NA",
+        "match_threshold": "",
+        "primary": true,
+        "type": "Click",
+        "x": "0.500",
+        "y": "0.556"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0.5",
+                "description": "Leave confirmation",
+                "enabled": true,
+                "file_name": [
+                    "image_1T1ETX0.png"
+                ],
+                "h": "0.469",
+                "id": "1T1ETX0",
+                "recapture": false,
+                "type": "Capture",
+                "w": "0.350",
+                "x": "0.650",
+                "y": "0.001"
+            },
+            {
+                "capture_id": "1T1ETX0",
+                "children": [],
+                "delay": "2",
+                "description": "Confirm to Leave Meeting Button",
+                "enabled": true,
+                "exception_on": "No match",
+                "file_name": [
+                    "image_1T1EWLE.png",
+                    "image_1T5MNJ6.png"
+                ],
+                "id": "1T1EWLE",
+                "match_threshold": "",
+                "primary": true,
+                "scale": "",
+                "type": "Click",
+                "x": "0.500",
+                "y": "0.745"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "id": "1A76MNA",
+        "type": "Try"
+    },
+    {
+        "children": [
+            {
+                "children": [],
+                "delay": "0.0",
+                "description": "Kill Teams Process",
+                "enabled": true,
+                "file_name": [
+                    "code_1A76NEH.py"
+                ],
+                "id": "1A76NEH",
+                "type": "Code"
+            }
+        ],
+        "description": "",
+        "enabled": true,
+        "id": "1A76MNC",
+        "type": "Except"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "1A76MNF",
+        "type": "On Success"
+    },
+    {
+        "children": [],
+        "description": "",
+        "enabled": true,
+        "id": "1A76MNH",
+        "type": "End Try"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Kill Teams Process",
+        "enabled": true,
+        "file_name": [
+            "code_1A76NEH.py"
+        ],
+        "id": "1A76NEH",
+        "type": "Code"
+    }
+]

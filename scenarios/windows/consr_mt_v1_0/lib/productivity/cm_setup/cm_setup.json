@@ -1,0 +1,23 @@
+[
+    {
+        "author": "dasashu",
+        "capture_device": "HP Omnibook X",
+        "children": [],
+        "create_date": "2026-12-17",
+        "description": "Code To overide FamilyBudget Excel file with BigFamilyBudget",
+        "enabled": true,
+        "id": "20ML80Y",
+        "type": "Information"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "Overide Excel Family Budget Doc with large version",
+        "enabled": true,
+        "file_name": [
+            "code_20ML82U.py"
+        ],
+        "id": "20ML82U",
+        "type": "Code"
+    }
+]

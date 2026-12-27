@@ -25,6 +25,17 @@
         "delay": "0.0",
         "description": "",
         "enabled": true,
+        "id": "206X9KT",
+        "name": "[background_timers]",
+        "type": "Set Default",
+        "val_options": "0,1",
+        "value": "1"
+    },
+    {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
         "id": "19K5WA4",
         "name": "[powershell_download]",
         "type": "Set Default",
@@ -84,6 +95,18 @@
         "value": "0"
     },
     {
+        "children": [],
+        "delay": "0.0",
+        "description": "",
+        "enabled": true,
+        "id": "206XELH",
+        "multiple": true,
+        "name": "[teams:send_screen]",
+        "type": "Set User Default",
+        "val_options": "0,1",
+        "value": "0"
+    },
+    {
         "children": [
             {
                 "children": [],
@@ -102,6 +125,42 @@
                 "id": "1N9WNHN",
                 "include_path": "scenarios\\windows\\_library\\productivity\\prod_setup",
                 "type": "Include"
+            },
+            {
+                "children": [],
+                "delay": "0",
+                "description": "",
+                "enabled": true,
+                "id": "20MLNWJ",
+                "include_path": "scenarios\\windows\\consr_mt_v1_0\\lib\\productivity\\cm_setup",
+                "type": "Include"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "206XAJP",
+                        "include_path": "scenarios\\windows\\_library\\enterprise_collab\\timers_setup",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "206XA0A",
+                "left_term": "[background_timers]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "206XA0C",
+                "type": "End If"
             },
             {
                 "children": [
@@ -450,8 +509,35 @@
                 "children": [
                     {
                         "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "206XC56",
+                        "include_path": "scenarios\\windows\\_library\\enterprise_collab\\timers_teardown",
+                        "type": "Include"
+                    }
+                ],
+                "description": "",
+                "enabled": true,
+                "eval_method": "==",
+                "id": "206XC00",
+                "left_term": "[background_timers]",
+                "right_term": "1",
+                "type": "If"
+            },
+            {
+                "children": [],
+                "description": "",
+                "enabled": true,
+                "id": "206XC01",
+                "type": "End If"
+            },
+            {
+                "children": [
+                    {
+                        "children": [],
                         "delay": "0.0",
-                        "description": "Cleanup large files, zip and creation script",
+                        "description": "Cleanup large files and creation script",
                         "enabled": true,
                         "file_name": [
                             "code_1YFTRC4.py"
@@ -503,6 +589,15 @@
                         "enabled": true,
                         "id": "1X53LYP",
                         "type": "End If"
+                    },
+                    {
+                        "children": [],
+                        "delay": "0",
+                        "description": "",
+                        "enabled": true,
+                        "id": "206XN75",
+                        "include_path": "scenarios\\windows\\_library\\Teams\\teams_end_call",
+                        "type": "Include"
                     }
                 ],
                 "description": "",

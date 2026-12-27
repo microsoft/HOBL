@@ -83,7 +83,7 @@
     {
         "children": [],
         "delay": "0.0",
-        "description": "Export the presentation using PowerPoint Create PDF/XPS",
+        "description": "Export the presentation using PowerPoint Create PDF",
         "enabled": true,
         "id": "PPR3C02",
         "type": "Comment"
@@ -91,7 +91,7 @@
     {
         "children": [],
         "delay": "2",
-        "description": "Open the Publish as PDF or XPS dialog (Alt+F, E, A)",
+        "description": "Open the Publish as PDF or XPS dialog Alt+FEA",
         "enabled": true,
         "id": "PPR3T02",
         "text": "\ue00a\ue00afea",
