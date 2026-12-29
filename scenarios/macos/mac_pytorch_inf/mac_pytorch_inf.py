@@ -14,7 +14,7 @@ import time
 class MacPytorchInf(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "8"
+    prep_version = "9"
     resources = module + "_resources"
 
 
@@ -65,6 +65,8 @@ class MacPytorchInf(core.app_scenario.Scenario):
 
             # TODO: Do we need to call teardown script between each loop to clear cache?
 
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

@@ -14,7 +14,7 @@ import time
 class Foundrylocal(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "8"
+    prep_version = "9"
     resources = module + "_resources"
 
 
@@ -67,6 +67,8 @@ class Foundrylocal(core.app_scenario.Scenario):
             logging.info(f"Running loop {i + 1}")
             self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -model {self.model} -prompt \"{self.prompt}\""], timeout=600)
 
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

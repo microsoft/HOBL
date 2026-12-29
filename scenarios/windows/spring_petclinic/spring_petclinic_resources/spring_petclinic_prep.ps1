@@ -14,7 +14,12 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_bin" -ForegroundColor Red
     Exit 1
 }
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\spring_petclinic_prep.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\spring_petclinic_prep.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\spring_petclinic"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "spring_petclinic_prep.log"
+}
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 

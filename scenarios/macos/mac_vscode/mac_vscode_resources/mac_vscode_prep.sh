@@ -4,9 +4,10 @@
 
 BIN_DIR="/Users/Shared/hobl_bin"
 export SUDO_ASKPASS=$BIN_DIR/get_password.sh
-LOG_DIR="/Users/Shared/hobl_data"
+# LOG_DIR="/Users/Shared/hobl_data"
+LOG_DIR="/Users/Shared/hobl_data/mac_vscode"
 LOG_FILE="$LOG_DIR/mac_vscode_prep.log"
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" || exit 1
 
 log() {
     echo "$1"

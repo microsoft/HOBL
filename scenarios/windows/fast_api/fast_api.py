@@ -64,6 +64,8 @@ class FastApi(core.app_scenario.Scenario):
             logging.info(f"Running loop {i + 1}")
             self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time} -Workers {self.workers}"], timeout = 3600)
 
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
+
 
     def tearDown(self):
         logging.info("Performing teardown.")

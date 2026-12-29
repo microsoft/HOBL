@@ -17,7 +17,10 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\nodejs_run.log" }
+$dataDir = "$scriptDrive\hobl_data\nodejs"
+New-Item -ItemType Directory -Path $dataDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\nodejs_run.log" }
+if (-not $logFile) { $logFile = "$dataDir\nodejs_run.log" }
 
 # Simple standalone Node.js build script
 
@@ -215,11 +218,15 @@ foreach ($dir in $dirs_to_remove) {
 Write-RunPhaseMarker "phase.run_prep.end"
 Write-RunPhaseMarker "phase.run_build.start"
 
-$buildTimeLog = "$scriptDrive\hobl_data\nodejs_build_time.log"
-$metricsFile = "$scriptDrive\hobl_data\nodejs_results.csv"
-$traceFile = "$scriptDrive\hobl_data\nodejs_results.trace"
+# $buildTimeLog = "$scriptDrive\hobl_data\nodejs_build_time.log"
+# $metricsFile = "$scriptDrive\hobl_data\nodejs_results.csv"
+# $traceFile = "$scriptDrive\hobl_data\nodejs_results.trace"
+$buildTimeLog = "$dataDir\nodejs_build_time.log"
+$metricsFile = "$dataDir\nodejs_results.csv"
+$traceFile = "$dataDir\nodejs_results.trace"
 
-$buildTime = (Measure-Command {.\vcbuild.bat release $arch_version openssl-no-asm *> "$scriptDrive\hobl_data\nodejs_build.log"}).TotalSeconds
+# $buildTime = (Measure-Command {.\vcbuild.bat release $arch_version openssl-no-asm *> "$scriptDrive\hobl_data\nodejs_build.log"}).TotalSeconds
+$buildTime = (Measure-Command {.\vcbuild.bat release $arch_version openssl-no-asm *> "$dataDir\nodejs_build.log"}).TotalSeconds
 $buildTime = [math]::Round($buildTime, 2)
 $scenarioRuntime = $buildTime
 Write-RunPhaseMarker "phase.run_build.end"

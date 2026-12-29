@@ -14,7 +14,12 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_bin" -ForegroundColor Red
     Exit 1
 }
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_prep.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_prep.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\net_aspire"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "net_aspire_prep.log"
+}
 
 # Pin Aspire to the merge commit of microsoft/aspire#22815 on main. That PR stops local Windows
 # builds from installing Playwright browsers after compiling the test projects, which adds build

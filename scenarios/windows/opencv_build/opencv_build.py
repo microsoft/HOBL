@@ -6,6 +6,7 @@
 ##
 
 import logging
+import os
 import core.app_scenario
 from core.parameters import Params
 from datetime import datetime
@@ -13,7 +14,7 @@ from datetime import datetime
 class OpencvBuild(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "7"
+    prep_version = "8"
     resources = module + "_resources"
 
 
@@ -53,6 +54,8 @@ class OpencvBuild(core.app_scenario.Scenario):
         for i in range(int(self.loops)):
             logging.info(f"Running loop {i + 1}")
             self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}"], timeout = 3600)
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

@@ -122,6 +122,7 @@ class Tool(Scenario):
         # Keep a pointer to the scenario that this tools is being run with
         self.scenario = scenario
         self.host_result_path = os.path.join(self.scenario.result_dir, self.module)
+        os.makedirs(self.host_result_path, exist_ok=True)
 
         logging.info("Thermal DAQ Tool - initializing, associated with scenario: " + self.scenario._module)
 

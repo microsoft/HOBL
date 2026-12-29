@@ -41,7 +41,12 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_bin" -ForegroundColor Red
     Exit 1
 }
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\llvm_prep.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\llvm_prep.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\llvm"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "llvm_prep.log"
+}
 $llvmSourceDir = "$scriptDrive\llvm-project"
 $llvmBuildDir = "$scriptDrive\build_llvm"
 $llvmInstallDir = "$env:ProgramFiles\llvm"

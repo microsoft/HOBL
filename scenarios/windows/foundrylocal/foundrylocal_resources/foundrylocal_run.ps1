@@ -18,7 +18,11 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\foundrylocal_run.log" }
+# $outputDir = "$scriptDrive\hobl_data"
+$outputDir = "$scriptDrive\hobl_data\foundrylocal"
+New-Item -ItemType Directory -Path $outputDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\foundrylocal_run.log" }
+if (-not $logFile) { $logFile = "$outputDir\foundrylocal_run.log" }
 
 # Require PowerShell > 7
 $required = [version]"7.0"
@@ -123,13 +127,6 @@ if (-not (Test-Path $appDll)) {
     " ERROR - Foundry Local workload app not found: $appDll" | log
     " ERROR - Re-prep is required." | log
     Exit 1
-}
-
-# Output directory for results
-$outputDir = "$scriptDrive\hobl_data"
-if (-not (Test-Path $outputDir)) {
-    "Creating output directory: $outputDir" | log
-    New-Item -Path $outputDir -ItemType Directory -Force | Out-Null
 }
 
 # ============================================================================

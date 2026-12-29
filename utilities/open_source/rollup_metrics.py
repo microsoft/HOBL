@@ -360,6 +360,9 @@ def main():
 
     # Sorting power results by level first (level 1 first, then level 2) in metrics file.
     for root, dirs, files in os.walk(dirpath):
+        # Preserve historical metrics when the run has no roll-up manifest.
+        if not os.path.isfile(os.path.join(root, "roll_up_files.txt")):
+            continue
         if os.path.exists(root + os.sep + "phase_time.csv"):
             run_name = os.path.basename(root)
             csv_name = root + os.sep + run_name + "_metrics.csv"

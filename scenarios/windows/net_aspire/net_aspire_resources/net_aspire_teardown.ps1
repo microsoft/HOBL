@@ -6,7 +6,12 @@ param(
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_teardown.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\net_aspire_teardown.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\net_aspire"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "net_aspire_teardown.log"
+}
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 

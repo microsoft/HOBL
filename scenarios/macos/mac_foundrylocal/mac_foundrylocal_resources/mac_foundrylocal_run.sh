@@ -5,7 +5,8 @@
 # AI Foundry Local run script for macOS
 # Runs inference with the specified model and prompt.
 
-LOG_DIR="/Users/Shared/hobl_data"
+# LOG_DIR="/Users/Shared/hobl_data"
+LOG_DIR="/Users/Shared/hobl_data/mac_foundrylocal"
 LOG_FILE="$LOG_DIR/mac_foundrylocal_run.log"
 MODEL="${1:-qwen2.5-0.5b}"
 PROMPT="${2:-What is the meaning of life?}"
@@ -14,7 +15,7 @@ DOTNET="$SCRIPT_DIR/foundrylocal_app/.dotnet/dotnet"
 APP_DLL="$SCRIPT_DIR/foundrylocal_app/publish/FoundryLocalWorkload.dll"
 
 PROMPT=$(echo "$PROMPT" | sed 's/^"//;s/"$//')
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" || exit 1
 
 log() {
     echo "$1"

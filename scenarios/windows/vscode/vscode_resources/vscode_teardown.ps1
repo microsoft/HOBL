@@ -3,7 +3,12 @@ param(
 )
 
 $scriptDrive = Split-Path -Qualifier $PSScriptRoot
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\vscode_teardown.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\vscode_teardown.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\vscode"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "vscode_teardown.log"
+}
 $vscodePath = "$scriptDrive\vscode"
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8

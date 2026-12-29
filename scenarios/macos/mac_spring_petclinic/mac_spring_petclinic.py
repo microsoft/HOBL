@@ -14,7 +14,7 @@ import time
 class MacSpringPetClinic(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "9"
+    prep_version = "10"
     resources = module + "_resources"
 
 
@@ -58,6 +58,8 @@ class MacSpringPetClinic(core.app_scenario.Scenario):
             logging.info(f"Running loop {i + 1}")
             self._call(["zsh", f"{self.target}/{self.module}_run.sh"], fail_on_exception=False)
 
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

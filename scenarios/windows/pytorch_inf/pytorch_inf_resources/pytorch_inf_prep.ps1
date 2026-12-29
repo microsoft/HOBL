@@ -18,7 +18,12 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Write-Host " ERROR - Required directory not found: $scriptDrive\hobl_bin" -ForegroundColor Red
     Exit 1
 }
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\pytorch_inf_prep.log" }
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\pytorch_inf_prep.log" }
+if (-not $logFile) {
+    $logDir = "$scriptDrive\hobl_data\pytorch_inf"
+    New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null
+    $logFile = Join-Path $logDir "pytorch_inf_prep.log"
+}
 
 # Set execution policy for current process (required for pyenv's Expand-Archive)
 $executionPolicy = Get-ExecutionPolicy -Scope Process

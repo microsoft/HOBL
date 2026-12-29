@@ -17,7 +17,10 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\opencv_build_run.log" }
+$outputDir = "$scriptDrive\hobl_data\opencv_build"
+New-Item -ItemType Directory -Path $outputDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\opencv_build_run.log" }
+if (-not $logFile) { $logFile = "$outputDir\opencv_build_run.log" }
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 

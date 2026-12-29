@@ -61,6 +61,8 @@ class NetAspire(core.app_scenario.Scenario):
             self._call(["pwsh", f"{self.target}\\{self.module}_run.ps1 -startTime {start_time}{run_args}"])
 
 
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
+
     def tearDown(self):
         logging.info("Performing teardown.")
         # Call base class tearDown() to stop measurment, copy back data from DUT, and call tool callbacks

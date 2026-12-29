@@ -6,7 +6,8 @@
 # Installs the pinned Foundry Local SDK and publishes the workload app.
 
 BIN_DIR="/Users/Shared/hobl_bin"
-LOG_DIR="/Users/Shared/hobl_data"
+# LOG_DIR="/Users/Shared/hobl_data"
+LOG_DIR="/Users/Shared/hobl_data/mac_foundrylocal"
 LOG_FILE="$LOG_DIR/mac_foundrylocal_prep.log"
 FOUNDRY_VERSION="${1:-2.0.1}"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -19,7 +20,7 @@ PROJECT_FILE="$APP_DIR/FoundryLocalWorkload.csproj"
 NUGET_CONFIG="$APP_DIR/NuGet.config"
 RUNTIME_IDENTIFIER="osx-arm64"
 
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" || exit 1
 
 log() {
     echo "$1"

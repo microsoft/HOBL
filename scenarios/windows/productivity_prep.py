@@ -227,7 +227,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
 
         # Kill all the apps because the popups are too hard to deal with when all apps are open
         self._kill("Outlook.exe olk.exe OneNote.exe Excel.exe Powerpnt.exe Winword.exe")
-
         ##############################
         # Outlook (new)
         ##############################
@@ -753,10 +752,14 @@ class ProductivityPrep(core.app_scenario.Scenario):
 
             try:
                 logging.info("Checking for 'Get started' pop up")
-                self.desktop.find_element_by_xpath('//Button[@Name="Get started"]').click()
+                get_started = self.desktop.find_element_by_xpath('//Button[@Name="Get started"]').click()
+                # get_started = self.desktop.find_element_by_name("Get started")  
             except:
                 pass
             else:
+                # logging.info("'Get started' window is present")
+                # open_windows += 1
+                # get_started.find_element_by_name("Get started").click()
                 time.sleep(3)
 
             if self.fast_mode != '0':
@@ -1076,7 +1079,9 @@ class ProductivityPrep(core.app_scenario.Scenario):
             # Pin ribbon
             ribbon = self.onenote_driver.find_element_by_name("Ribbon")
             try:
-                ribbon.find_element_by_name("Email Page")
+                # ribbon.find_element_by_name("Email Page")
+                # Newer OneNote builds renamed "Email Page" to "Send Page".
+                ribbon.find_element_by_xpath('.//*[@Name="Email Page" or @Name="Send Page"]')
                 # If successful, then ribbon already pinned.
             except:
                 # Do ctrl-F1 to pin ribbon
@@ -1151,14 +1156,43 @@ class ProductivityPrep(core.app_scenario.Scenario):
                     # # enter to open
                     # Click first notebook under "My Notebooks" if it exists.
                     try:
-                        first_notebook = WebDriverWait(self.onenote_driver, 10).until(
-                            EC.presence_of_element_located(
-                                (By.XPATH, '//Group[@Name="My Notebooks"]//ListItem[1]')
-                            )
-                        )
-                        logging.info("Selecting first notebook under 'My Notebooks': " + str(first_notebook.get_attribute("Name")))
-                        first_notebook.click()
+                        # Newer onenote doesn't show "My Notebooks" section. Detecting notebook by searching for it instead.
+                        # first_notebook = WebDriverWait(self.onenote_driver, 10).until(
+                        #     EC.presence_of_element_located(
+                        #         (By.XPATH, '//Group[@Name="My Notebooks"]//ListItem[1]')
+                        #     )
+                        # )
+                        # logging.info("Selecting first notebook under 'My Notebooks': " + str(first_notebook.get_attribute("Name")))
+                        # first_notebook.click()
+                        # time.sleep(25)
+
+                        # Detecting notebook exists or not by search bar. Handling 3 cases:
+                        # 1. Notebook exists and is in Recent search. (opens the notebook)
+                        # 2. Notebook does not exist and "No results found" is shown. (creates new notebook)
+                        # 3. Notebook does not exist but is shown in recent tab. An error dialog is shown. (creates new notebook)
+                        search_box = WebDriverWait(self.onenote_driver, 10).until(
+                            EC.presence_of_element_located((By.ACCESSIBILITY_ID, "HomePageSearchBox")))
+                        search_box.click()
+                        time.sleep(1)
+                        self._send_text("HoblTest")
+                        time.sleep(2)
+                        # The "No results found" row is exposed with an empty Name.
+                        result = WebDriverWait(self.onenote_driver, 10).until(
+                            EC.presence_of_element_located((By.XPATH, '//Window[@Name="Popup"]//ListItem')))
+                        if result.get_attribute("Name") != "HoblTest":
+                            logging.info("Search returned 'No results found' for 'HoblTest'. Creating new notebook.")
+                            self.onenote_driver.find_element_by_name("Open Notebook").click()
+                            raise NoSuchElementException("HoblTest not found in Recent search.")
+                        logging.info("Opening 'HoblTest' from Recent search.")
+                        self._send_text(Keys.ENTER)
                         time.sleep(25)
+                        if self.onenote_driver.find_elements_by_xpath('//*[contains(@Name, "We couldn\'t open that location.")]'):
+                            logging.info("'HoblTest' in Recent no longer exists. Creating new notebook.")
+                            self._send_text(Keys.ESCAPE)
+                            time.sleep(2)
+                            self.onenote_driver.find_element_by_xpath('//*[contains(@Name, "Click here")]').click()
+                            time.sleep(5)
+                            raise NoSuchElementException("HoblTest in Recent could not be opened.")
                     except:
                         # Go to new notebook section and select edit box for notebook name
                         logging.info("Didn't detect a notebook opened, will create new notebook.")
@@ -1310,7 +1344,6 @@ class ProductivityPrep(core.app_scenario.Scenario):
             except Exception as e :
                 self._page_source(self.onenote_driver)
                 raise e
-
 
         ##############################
         # Word
@@ -1619,7 +1652,7 @@ class ProductivityPrep(core.app_scenario.Scenario):
         # self._page_source(self.outlook_new_driver, name="outlook_new_return")
 
         self.success = True
-
+        
     def tearDown(self):
         logging.info("Performing teardown.")
         # Close all apps

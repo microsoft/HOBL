@@ -5,14 +5,15 @@
 # AI Foundry Local setup script for macOS
 # Downloads the selected model through the Foundry Local SDK.
 
-LOG_DIR="/Users/Shared/hobl_data"
+# LOG_DIR="/Users/Shared/hobl_data"
+LOG_DIR="/Users/Shared/hobl_data/mac_foundrylocal"
 LOG_FILE="$LOG_DIR/mac_foundrylocal_setup.log"
 MODEL="${1:-qwen2.5-0.5b}"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 DOTNET="$SCRIPT_DIR/foundrylocal_app/.dotnet/dotnet"
 APP_DLL="$SCRIPT_DIR/foundrylocal_app/publish/FoundryLocalWorkload.dll"
 
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" || exit 1
 
 log() {
     echo "$1"

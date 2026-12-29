@@ -14,7 +14,7 @@ from datetime import datetime
 class PytorchInf(core.app_scenario.Scenario):
 
     module = __module__.split('.')[-1]
-    prep_version = "14"
+    prep_version = "15"
     # prep_scenarios = [(module, prep_version)]
     resources = module + "_resources"
 
@@ -104,6 +104,8 @@ class PytorchInf(core.app_scenario.Scenario):
 
             # TODO: Do we need to call teardown script between each loop to clear cache?
 
+
+        self._register_roll_up_files([os.path.join(self.module, f"{self.module}_results.csv")])
 
     def tearDown(self):
         logging.info("Performing teardown.")

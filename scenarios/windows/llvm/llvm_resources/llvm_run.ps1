@@ -50,11 +50,16 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\llvm_run.log" }
+$dataDir = "$scriptDrive\hobl_data\llvm"
+New-Item -ItemType Directory -Path $dataDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\llvm_run.log" }
+if (-not $logFile) { $logFile = "$dataDir\llvm_run.log" }
 $llvmBuildDir = "$scriptDrive\build_llvm"
 $llvmInstallDir = "$env:ProgramFiles\llvm"
-$metricsFile = "$scriptDrive\hobl_data\llvm_results.csv"
-$traceFile = "$scriptDrive\hobl_data\llvm_results.trace"
+# $metricsFile = "$scriptDrive\hobl_data\llvm_results.csv"
+# $traceFile = "$scriptDrive\hobl_data\llvm_results.trace"
+$metricsFile = "$dataDir\llvm_results.csv"
+$traceFile = "$dataDir\llvm_results.trace"
 
 # Determine processor architecture
 $osInfo = Get-CimInstance Win32_OperatingSystem

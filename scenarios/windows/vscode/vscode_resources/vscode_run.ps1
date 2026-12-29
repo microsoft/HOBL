@@ -25,9 +25,13 @@ if (-not (Test-Path "$scriptDrive\hobl_bin")) {
     Exit 1
 }
 
-if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\vscode_run.log" }
+$dataDir = "$scriptDrive\hobl_data\vscode"
+New-Item -ItemType Directory -Path $dataDir -Force -ErrorAction Stop | Out-Null
+# if (-not $logFile) { $logFile = "$scriptDrive\hobl_data\vscode_run.log" }
+if (-not $logFile) { $logFile = "$dataDir\vscode_run.log" }
 $vscodePath = "$scriptDrive\vscode"
-$metricsFile = "$scriptDrive\hobl_data\vscode_results.csv"
+# $metricsFile = "$scriptDrive\hobl_data\vscode_results.csv"
+$metricsFile = "$dataDir\vscode_results.csv"
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 

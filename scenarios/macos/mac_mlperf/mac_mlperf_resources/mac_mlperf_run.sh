@@ -7,7 +7,8 @@
 # Set BIN_DIR to /Users/Shared/hobl_bin
 BIN_DIR="/Users/Shared/hobl_bin"
 MLPERF_DIR="$BIN_DIR/mac_mlperf"
-OUTPUT_DIR="/Users/Shared/hobl_data"
+# OUTPUT_DIR="/Users/Shared/hobl_data"
+OUTPUT_DIR="/Users/Shared/hobl_data/mac_mlperf"
 LOG_FILE="$OUTPUT_DIR/mac_mlperf_run.log"
 
 # Get config file from argument, default to phi3.5/macOS_MLX_GPU.json
@@ -15,7 +16,7 @@ CONFIG_FILE="${1:-./phi3.5/macOS_MLX_GPU.json}"
 
 # Create output directory if it doesn't exist
 if [ ! -d "$OUTPUT_DIR" ]; then
-    mkdir -p "$OUTPUT_DIR"
+    mkdir -p "$OUTPUT_DIR" || exit 1
 fi
 
 log() {
@@ -59,7 +60,7 @@ log "-- Using config file: $CONFIG_FILE"
 # Create output directory if it doesn't exist
 if [ ! -d "$OUTPUT_DIR" ]; then
     log "-- Creating output directory: $OUTPUT_DIR"
-    mkdir -p "$OUTPUT_DIR"
+    mkdir -p "$OUTPUT_DIR" || exit 1
 fi
 
 # Delete existing results.json to prevent appended/corrupted results
@@ -97,13 +98,14 @@ fi
 log "-- Parsing results from: $RESULTS_FILE"
 
 # Extract and display key metrics using Python (available on macOS)
-python3 << 'EOF'
+python3 - "$OUTPUT_DIR" << 'EOF'
 import json
 import sys
 import math
 
 try:
-    with open('/Users/Shared/hobl_data/results.json', 'r') as f:
+    output_dir = sys.argv[1]
+    with open(f'{output_dir}/results.json', 'r') as f:
         data = json.load(f)
     
     # Check if benchmark succeeded
@@ -186,16 +188,16 @@ try:
         print(f"{key},{value}")
     
     # Save both formats to files
-    with open('/Users/Shared/hobl_data/mlperf_formatted_results.json', 'w') as f:
+    with open(f'{output_dir}/mlperf_formatted_results.json', 'w') as f:
         json.dump(output, f, indent=2)
     
-    with open('/Users/Shared/hobl_data/mac_mlperf_results.csv', 'w') as f:
+    with open(f'{output_dir}/mac_mlperf_results.csv', 'w') as f:
         for key, value in output.items():
             f.write(f"{key},{value}\n")
     
     print("\nResults saved to:")
-    print("  /Users/Shared/hobl_data/mlperf_formatted_results.json")
-    print("  /Users/Shared/hobl_data/mac_mlperf_results.csv")
+    print(f"  {output_dir}/mlperf_formatted_results.json")
+    print(f"  {output_dir}/mac_mlperf_results.csv")
 
 except Exception as e:
     print(f" ERROR - Failed to parse results: {e}", file=sys.stderr)
