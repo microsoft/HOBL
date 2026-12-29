@@ -36,16 +36,16 @@ import csv
 from contextlib import closing
 from queue import Queue, Empty
 import sys
-import tempfile
 import cv2 as cv
 import numpy as np
 import qoi
-import imutils
 from core.template_match import TemplateMatcher
 from PIL import Image
 from urllib.parse import (
     urlparse,
-    urlunparse
+    urlunparse,
+    unquote,
+    urlsplit
 )
 import zipfile
 import re
@@ -2166,24 +2166,23 @@ class Scenario(unittest.TestCase):
                     os.makedirs(target, exist_ok=True)
                 if url.endswith(".zip"):
                     # get last part of the URL as the filename
-                    name = url.split('/')[-1]
-                    with requests.get(url, stream=True) as r:
-                        with open(name, 'wb') as f:
-                            shutil.copyfileobj(r.raw, f)
-                    # check status code of the request
-                    if r.status_code != 200:
-                        logging.error(f"Failed to download {url}, status code: {r.status_code}")
-                        raise Exception(f"Failed to download {url}, status code: {r.status_code}")
+                    name = os.path.join("downloads", url.split('/')[-1])
+
+                    self._download_from_url(url, dest=name, max_stalls=20)
+
+                    logging.info("Extracting zip from " + os.path.abspath(name) + " to: " + os.path.dirname(target))
                     with zipfile.ZipFile(name, 'r') as zip_ref:
                         if target_is_dir:
                             zip_ref.extractall(target)
                         else:
-                            zip_ref.extractall(os.path.dirname(target))
+                            try:
+                                zip_ref.extractall(os.path.dirname(target))
+                            except Exception as e:
+                                logging.error(f"Failed to extract zip file {name}, error: {str(e)}")
+                                raise e
                     os.remove(name)
                 else: # basic download
-                    with requests.get(url, stream=True) as r:
-                        with open(target, 'wb') as f:
-                            shutil.copyfileobj(r.raw, f)
+                    self._download_from_url(url, dest=target, max_stalls=20)
             else:
                 logging.info("Resource " + name + " already exists")
         except Exception as e:
@@ -2194,6 +2193,105 @@ class Scenario(unittest.TestCase):
         # Release lock
         logging.info("Releasing lock")
         os.rmdir(lock)
+
+
+    def _download_from_url(self, url, dest=None, max_stalls=8, connect_timeout=15, read_timeout=60, chunk_size=64 * 1024, headers=None):
+        """
+        Download url to dest, resuming after drops. Returns the final Path.
+
+        max_stalls counts consecutive attempts that make NO progress, so a large
+        file on a poor link can reconnect as often as it needs to.
+        """
+
+        HEADERS = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept": "*/*",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Accept-Encoding": "identity",  # no gzip, so byte counts and resume are exact
+        }
+        RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
+
+        class Incomplete(Exception):
+            """Transfer ended early; safe to retry."""
+
+        dest = Path(dest or unquote(Path(urlsplit(url).path).name) or "download.bin")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        part.unlink(missing_ok=True)  # never resume a stale file from an earlier run
+
+        validator = None  # ETag/Last-Modified: proves the file has not changed
+        stalls = 0
+
+        with requests.Session() as session:
+            session.headers.update(HEADERS)
+            session.headers.update(headers or {})
+
+            while True:
+                have = part.stat().st_size if part.exists() else 0
+                start = have
+                wait = None
+                try:
+                    req_headers = {}
+                    if have and validator:
+                        req_headers = {"Range": f"bytes={have}-", "If-Range": validator}
+
+                    with session.get(url, headers=req_headers, stream=True,
+                                    timeout=(connect_timeout, read_timeout)) as r:
+                        if r.status_code in RETRY_STATUS:
+                            retry_after = r.headers.get("Retry-After", "")
+                            wait = int(retry_after) if retry_after.isdigit() else None
+                            raise Incomplete(f"HTTP {r.status_code}")
+                        if r.status_code == 416:
+                            part.unlink(missing_ok=True)
+                            raise Incomplete("server rejected resume; restarting")
+                        r.raise_for_status()  # 401/403/404 etc.: retrying won't help
+
+                        if r.status_code == 206:
+                            m = re.match(r"bytes (\d+)-\d+/(\d+|\*)",
+                                        r.headers.get("Content-Range", ""))
+                            if not m or int(m[1]) != have:
+                                part.unlink(missing_ok=True)
+                                raise Incomplete("bad resume offset; restarting")
+                            total = int(m[2]) if m[2] != "*" else None
+                            mode = "ab"
+                        else:  # 200: full body, so start from zero
+                            have = start = 0
+                            length = r.headers.get("Content-Length")
+                            encoded = r.headers.get("Content-Encoding", "identity") != "identity"
+                            total = int(length) if length and not encoded else None
+                            etag = r.headers.get("ETag", "")
+                            validator = (etag if etag and not etag.startswith("W/")
+                                        else r.headers.get("Last-Modified"))
+                            mode = "wb"
+
+                        with open(part, mode) as f:
+                            for chunk in r.iter_content(chunk_size):
+                                f.write(chunk)
+                                have += len(chunk)
+                                if total:
+                                    progress = have / total
+                                    # only output progress in increments of 10%
+                                    if int(progress * 10) != int((have - len(chunk)) / total * 10):
+                                        logging.debug(f"{progress:6.1%}  {have:,} / {total:,}")
+
+                    if total is not None and have != total:
+                        raise Incomplete(f"got {have:,} of {total:,} bytes")
+
+                    os.replace(part, dest)  # dest only ever appears when complete
+                    return dest
+
+                except (Incomplete, requests.ConnectionError, requests.Timeout,
+                        requests.exceptions.ChunkedEncodingError) as e:
+                    now = part.stat().st_size if part.exists() else 0
+                    stalls = 0 if now > start and validator else stalls + 1
+                    if stalls >= max_stalls:
+                        raise RuntimeError(f"Gave up after {stalls} stalled attempts: {e}") from e
+                    delay = wait if wait is not None else min(2 ** stalls, 60)
+                    logging.debug(f"\n{e}; retrying in {delay}s from byte {now:,}")
+                    time.sleep(delay)
 
 
     def kill_wrapper(self):

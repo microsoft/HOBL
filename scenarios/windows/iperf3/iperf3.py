@@ -101,7 +101,7 @@ class Iperf3(core.app_scenario.Scenario):
                 "Set it in the [iperf3] section of your profile INI."
             )
 
-        # Get neccessary paths for downloading and unzipping iperf3 files.
+        # Get necessary paths for downloading and unzipping iperf3 files.
         scenario_dir = os.path.dirname(os.path.abspath(__file__))
 
         # Download the zip into this scenario's directory if not already present.
