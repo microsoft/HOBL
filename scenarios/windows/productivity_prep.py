@@ -1115,7 +1115,8 @@ class ProductivityPrep(core.app_scenario.Scenario):
             try:
                 # pages_list = self.onenote_driver.find_element_by_xpath('//List[@Name="Pages"]')
                 # pages_list.find_element_by_xpath('.//ListItem')
-                self.onenote_driver.find_element_by_xpath('//TreeItem[contains(@Name, "New Section")]')
+                # self.onenote_driver.find_element_by_xpath('//TreeItem[contains(@Name, "New Section")]')
+                self.onenote_driver.find_element_by_xpath('//*[@Name="HoblTest"]')
                 notebook_open = True
                 logging.info("Notebook is already open.")
             except:
