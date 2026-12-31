@@ -28,7 +28,7 @@
     {
         "capture_id": "UTA59H",
         "children": [],
-        "delay": "1",
+        "delay": "3",
         "description": "PowerPoint Close Button",
         "edge_thresholds": "5,50",
         "enabled": true,

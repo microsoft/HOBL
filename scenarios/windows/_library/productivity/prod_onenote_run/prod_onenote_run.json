@@ -15,7 +15,7 @@
         "description": "",
         "enabled": true,
         "id": "V2N0JN",
-        "include_path": "..\\..\\misc\\recording_phase_begin",
+        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_begin",
         "type": "Include"
     },
     {
@@ -37,7 +37,7 @@
     {
         "capture_id": "UR56C5",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "Add page",
         "enabled": true,
         "exception_on": "No match",
@@ -124,7 +124,7 @@
         "description": "",
         "enabled": true,
         "id": "V2N0M9",
-        "include_path": "..\\..\\misc\\recording_phase_end",
+        "include_path": "scenarios\\windows\\_library\\misc\\recording_phase_end",
         "params": [
             {
                 "name": "[phase_category]",

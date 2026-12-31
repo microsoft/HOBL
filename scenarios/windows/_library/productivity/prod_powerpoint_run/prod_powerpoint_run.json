@@ -122,7 +122,7 @@
     {
         "capture_id": "V12EP4",
         "children": [],
-        "delay": "1",
+        "delay": "2",
         "description": "Slide content",
         "enabled": true,
         "exception_on": "No match",

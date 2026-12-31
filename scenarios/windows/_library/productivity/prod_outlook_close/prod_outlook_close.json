@@ -28,7 +28,7 @@
     {
         "capture_id": "UTA59H",
         "children": [],
-        "delay": "1",
+        "delay": "3",
         "description": "Outlook Close Button",
         "enabled": true,
         "exception_on": "No match",

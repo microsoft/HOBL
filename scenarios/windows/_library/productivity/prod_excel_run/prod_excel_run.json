@@ -63,7 +63,7 @@
     },
     {
         "children": [],
-        "delay": "1",
+        "delay": "2",
         "description": "Tabs",
         "enabled": true,
         "file_name": [
@@ -137,7 +137,7 @@
     {
         "capture_id": "URXCVT",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "Insert",
         "enabled": true,
         "exception_on": "No match",
@@ -153,7 +153,7 @@
     },
     {
         "children": [],
-        "delay": "0.5",
+        "delay": "1",
         "description": "Chart menu",
         "enabled": true,
         "file_name": [

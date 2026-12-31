@@ -74,12 +74,12 @@ class Scenario(unittest.TestCase):
     def __init__(self, *args, **kwargs):
         # lock object for adb syncronization
         self.adbLock = threading.Lock()
-        self.daq_start_time = 0
-        self.daq_prev_time = 0
-        self.daq_accumulated_time = 0
+        self.daq_start_time = 0.0
+        self.daq_prev_time = 0.0
+        self.daq_accumulated_time = 0.0
         self.scenario_start_time = time.time()
         self.scenario_prev_time = self.scenario_start_time
-        self.scenario_accumulated_time = 0
+        self.scenario_accumulated_time = 0.0
         self.log_scenario_events = False
         self.counter = 0
         self.enable_screenshot = '0'
@@ -696,11 +696,11 @@ class Scenario(unittest.TestCase):
     def runScenario(self):
         self.scenario_start_time = time.time()
         self.scenario_prev_time = self.scenario_start_time
-        self.scenario_accumulated_time = 0
+        self.scenario_accumulated_time = 0.0
         self.log_scenario_events = True
         if self.is_prep == False:
             logging.info("Record phase time: Measurement start")
-            self.daq_accumulated_time = 0
+            self.daq_accumulated_time = 0.0
             self.daq_start_time = time.time()
             self.daq_prev_time = self.daq_start_time
             self._record_phase_time('DAQ: DAQStartTime', self.daq_start_time, 0)
@@ -1326,7 +1326,7 @@ class Scenario(unittest.TestCase):
 
         # Reset time tracking after potentially long delays in callbacks.
         self.scenario_start_time = self.scenario_prev_time = time.time()
-        self.daq_accumulated_time = self.scenario_accumulated_time = 0
+        self.daq_accumulated_time = self.scenario_accumulated_time = 0.0
         self.daq_start_time = time.time()
         self.daq_prev_time = self.daq_start_time
         self.log_scenario_events = False
@@ -3461,11 +3461,11 @@ class Scenario(unittest.TestCase):
 
         if action['id'] != "AUTO":
             if action['type'] in ["Set", "Set Default", "Increment", "Decrement"]:
-                logging.info(f"[{self.daq_accumulated_time}] ({action['component']}) Action {action['id']}: {action['type']} {action['name']}, {action['value']}")
+                logging.info(f"[{self.daq_accumulated_time:.1f}] ({action['component']}) Action {action['id']}: {action['type']} {action['name']}, {action['value']}")
             elif action['type'] in ["Set Display", "Window Move"]:
-                logging.info(f"[{self.daq_accumulated_time}] ({action['component']}) Action {action['id']}: {action['type']}, {action['screen']}")
+                logging.info(f"[{self.daq_accumulated_time:.1f}] ({action['component']}) Action {action['id']}: {action['type']}, {action['screen']}")
             else:
-                logging.info(f"[{self.daq_accumulated_time}] ({action['component']}) Action {action['id']}: {action['type']} {action['description']}")
+                logging.info(f"[{self.daq_accumulated_time:.1f}] ({action['component']}) Action {action['id']}: {action['type']} {action['description']}")
 
             # Append the action to the csv of actions
             if self.log_scenario_events:
@@ -3475,7 +3475,7 @@ class Scenario(unittest.TestCase):
                     writer = csv.writer(file)
                     if not scenario_events_file_exists:
                         writer.writerow(["Time", "Event"])
-                    writer.writerow([self.daq_accumulated_time, f'{action["type"]}: {action["description"]}'])
+                    writer.writerow([f'{self.daq_accumulated_time:.1f}', f'{action["type"]}: {action["description"]}'])
 
         # Load the capture if it is not already in memory
         # TODO: This seems like it's loading the thumbnail from the authoring tool instead of throwing an error, which seems dangerous.

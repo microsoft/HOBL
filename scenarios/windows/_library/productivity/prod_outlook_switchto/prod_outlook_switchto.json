@@ -45,7 +45,7 @@
     {
         "capture_id": "TYH95X",
         "children": [],
-        "delay": "2.5",
+        "delay": "3",
         "description": "Outlook",
         "enabled": true,
         "exception_on": "No match",

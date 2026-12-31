@@ -56,7 +56,7 @@
     {
         "capture_id": "VKCEX4",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "New Email",
         "enabled": true,
         "exception_on": "No match",
@@ -237,7 +237,7 @@
     {
         "capture_id": "VJCU06",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "Close message",
         "enabled": true,
         "exception_on": "No match",
@@ -270,7 +270,7 @@
     {
         "capture_id": "VJCVWH",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "Discard",
         "enabled": true,
         "exception_on": "No match",
@@ -295,7 +295,7 @@
     {
         "capture_id": "VKCEX4",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "New Email",
         "enabled": true,
         "exception_on": "No match",
@@ -388,7 +388,7 @@
     {
         "capture_id": "VJCU06",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "Close message",
         "enabled": true,
         "exception_on": "No match",
@@ -404,7 +404,7 @@
     {
         "capture_id": "VJCVWH",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "Discard",
         "enabled": true,
         "exception_on": "No match",
