@@ -226,7 +226,7 @@
             {
                 "capture_id": "UCHFX3",
                 "children": [],
-                "delay": "1",
+                "delay": "3",
                 "description": "First reel",
                 "enabled": true,
                 "exception_on": "No match",
@@ -278,7 +278,7 @@
             },
             {
                 "children": [],
-                "delay": "6",
+                "delay": "4",
                 "description": "Final delay",
                 "enabled": true,
                 "id": "UCJ21L",

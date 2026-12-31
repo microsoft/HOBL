@@ -120,7 +120,7 @@
     {
         "capture_id": "U0Y8Y7",
         "children": [],
-        "delay": "1",
+        "delay": "2",
         "description": "Going back to the office",
         "enabled": true,
         "exception_on": "No match",
@@ -242,7 +242,7 @@
             },
             {
                 "children": [],
-                "delay": "2",
+                "delay": "1",
                 "description": "Final delay",
                 "enabled": true,
                 "id": "UC6L36",

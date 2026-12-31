@@ -166,7 +166,7 @@
             {
                 "capture_id": "TYH95X",
                 "children": [],
-                "delay": "2.5",
+                "delay": "3",
                 "description": "Edge",
                 "enabled": true,
                 "exception_on": "No match",
@@ -194,7 +194,7 @@
             {
                 "capture_id": "TYH95X",
                 "children": [],
-                "delay": "2.5",
+                "delay": "3",
                 "description": "Edge Dev",
                 "enabled": true,
                 "exception_on": "No match",
@@ -221,7 +221,7 @@
             {
                 "capture_id": "TYH95X",
                 "children": [],
-                "delay": "2.5",
+                "delay": "3",
                 "description": "Edge Beta",
                 "enabled": true,
                 "exception_on": "No match",
@@ -248,7 +248,7 @@
             {
                 "capture_id": "TYH95X",
                 "children": [],
-                "delay": "2.5",
+                "delay": "3",
                 "description": "Edge Canary",
                 "enabled": true,
                 "exception_on": "No match",
@@ -275,7 +275,7 @@
             {
                 "capture_id": "TYH95X",
                 "children": [],
-                "delay": "2.5",
+                "delay": "3",
                 "description": "Chrome",
                 "enabled": true,
                 "exception_on": "No match",

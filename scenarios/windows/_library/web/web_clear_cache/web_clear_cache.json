@@ -58,7 +58,7 @@
             {
                 "capture_id": "137EX2J",
                 "children": [],
-                "delay": "0.5",
+                "delay": "5.5",
                 "description": "Delete data",
                 "enabled": true,
                 "exception_on": "No match",
@@ -121,7 +121,7 @@
             {
                 "capture_id": "U07X27",
                 "children": [],
-                "delay": "0.5",
+                "delay": "5.5",
                 "description": "Clear now",
                 "enabled": true,
                 "exception_on": "No match",
@@ -148,13 +148,5 @@
         "enabled": true,
         "id": "137ECM9",
         "type": "End If"
-    },
-    {
-        "children": [],
-        "delay": "5",
-        "description": "5",
-        "enabled": true,
-        "id": "UC5J45",
-        "type": "Delay"
     }
 ]

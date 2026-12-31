@@ -134,8 +134,8 @@
             {
                 "capture_id": "UEJKHN",
                 "children": [],
-                "delay": "1",
-                "description": "Settings on vid",
+                "delay": "3",
+                "description": "Settings",
                 "enabled": true,
                 "exception_on": "No match",
                 "file_name": [
@@ -172,7 +172,7 @@
             },
             {
                 "children": [],
-                "delay": "0.5",
+                "delay": "2.5",
                 "description": "Move cursor off video",
                 "enabled": true,
                 "file_name": [
@@ -183,7 +183,7 @@
             },
             {
                 "children": [],
-                "delay": "80",
+                "delay": "78",
                 "description": "Watch video",
                 "enabled": true,
                 "id": "UCL4U1",

@@ -28,7 +28,7 @@
     {
         "capture_id": "UEW62Y",
         "children": [],
-        "delay": "2",
+        "delay": "3",
         "description": "New tab",
         "enabled": true,
         "exception_on": "No match",

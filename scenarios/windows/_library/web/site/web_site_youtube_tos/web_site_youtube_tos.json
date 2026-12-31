@@ -164,8 +164,8 @@
             {
                 "capture_id": "UCLC24",
                 "children": [],
-                "delay": "1",
-                "description": "Settings on black",
+                "delay": "3",
+                "description": "Settings",
                 "enabled": true,
                 "exception_on": "No match",
                 "file_name": [
@@ -220,7 +220,7 @@
             },
             {
                 "children": [],
-                "delay": "0.5",
+                "delay": "2.5",
                 "description": "Move cursor off video",
                 "enabled": true,
                 "file_name": [
@@ -281,7 +281,7 @@
                 "id": "1EVP47A",
                 "name": "[duration]",
                 "type": "Decrement",
-                "value": "44"
+                "value": "46"
             },
             {
                 "children": [],

@@ -22,7 +22,7 @@
     },
     {
         "children": [],
-        "delay": "0.5",
+        "delay": "1",
         "description": "Mark with tag",
         "enabled": true,
         "file_name": [
