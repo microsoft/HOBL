@@ -7,7 +7,6 @@ import logging
 import time
 import os
 from core.inputinject_uia import NoSuchElementException, Keys, WebDriverWait, EC, By
-import core.action_list
 
 class recall(core.app_scenario.Scenario):
 

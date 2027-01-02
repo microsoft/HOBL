@@ -10,7 +10,6 @@ import unittest
 import logging
 import subprocess
 import traceback
-from appium import webdriver
 from core.parameters import Params, reg_read, reg_write, reg_clean
 import os
 import os.path
@@ -25,9 +24,6 @@ import io
 import glob
 import random
 import requests
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
-from selenium.webdriver.common import utils as common_utils
-from selenium.webdriver.remote.remote_connection import RemoteConnection
 from core import inputinject_uia as uia
 import threading
 import time
@@ -199,11 +195,20 @@ class Scenario(unittest.TestCase):
                             if self.dut_resolved_ip is None:
                                 raise Exception(f"Could not resolve IP for {self.dut_ip} with Python socket library")
                             
-                        # If we can't resolve the IP, we will try to resolve using the common_utils library
+                        # Fall back to address lookup, preferring IPv4 over IPv6.
                         except:
-                            self.dut_resolved_ip = common_utils.find_connectable_ip(self.dut_ip)
+                            addresses = socket.getaddrinfo(self.dut_ip, None, type=socket.SOCK_STREAM)
+                            self.dut_resolved_ip = next(
+                                (address[4][0] for address in addresses if address[0] == socket.AF_INET),
+                                None
+                            )
                             if self.dut_resolved_ip is None:
-                                raise Exception(f"Could not resolve IP for {self.dut_ip} with Selenium common_utils library")
+                                self.dut_resolved_ip = next(
+                                    (address[4][0] for address in addresses if address[0] == socket.AF_INET6),
+                                    None
+                                )
+                            if self.dut_resolved_ip is None:
+                                raise Exception(f"Could not resolve IP for {self.dut_ip} with Python socket address lookup")
                         
                         # If we got an IP, we can break out of the loop
                         break
@@ -1373,11 +1378,6 @@ class Scenario(unittest.TestCase):
             if track_driver == True:
                 self.drivers.append(driver)
             return driver
-        RemoteConnection.set_timeout(None)
-        driver = webdriver.Remote(command_executor = dut_url, desired_capabilities = desired_caps)
-        if track_driver == True:
-            self.drivers.append(driver)
-        return driver
 
     def _launchDesktop(self, track_driver = True):
         return self._launchApp("Root", track_driver)
@@ -1401,15 +1401,6 @@ class Scenario(unittest.TestCase):
         # return desktop.with_window(int(window.get_attribute("NativeWindowHandle")))
         driver = desktop.with_window(int(window.get_attribute("NativeWindowHandle")))
         driver.close_on_quit = True
-        return driver
-
-    def _launchWeb(self, desired_caps):
-        app_port = Params.get('global', 'web_port')
-        dut_url = "http://" + self.dut_ip + ":" + app_port
-        driver = webdriver.Remote(
-            command_executor = dut_url,
-            desired_capabilities = desired_caps)
-        self.drivers.append(driver)
         return driver
 
     def _getDriverFromWinName(self, top_driver, win_name):

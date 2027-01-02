@@ -165,6 +165,8 @@ def upload(host, port, source, dest):
         tf.add(f, filename)
 
     tf.close()
+    # TarFile.close() does not flush the externally supplied socket file.
+    sockfile.flush()
     # result = ""
     # while True:
     result = s.recv(1024)

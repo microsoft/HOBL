@@ -1,11 +1,14 @@
 # Copyright (c) Microsoft. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+"""
+THIS MODULE IS DEPRECATED
+"""
+
 from builtins import str
 from builtins import *
 from builtins import object
 from fileinput import filename
-from appium import webdriver
 import logging
 import time
 import json
@@ -15,7 +18,7 @@ import os
 from cv2 import log
 from selenium.webdriver.common.action_chains import ActionChains
 from datetime import datetime
-from appium.webdriver.common.touch_action import TouchAction
+# from appium.webdriver.common.touch_action import TouchAction
 from core.parameters import Params
 from core.app_scenario import Scenario
 from core.inputinject_uia import UiaElement
@@ -117,7 +120,9 @@ class ActionList(object):
                 # ActionChains/TouchAction need a WebDriver; inject the recorded tap at the computed screen point.
                 self.scenario._call([os.path.join(self.dut_exec_path, "InputInject", "InputInject.exe"), r"""[{'cmd':'tap','x':['""" + str(int(x)) + r"""'],'y':['""" + str(int(y)) + r"""'],'delay':['""" + str(delay) + r"""'],'primary':""" + str(bool(primary)).lower() + r"""}]"""])
             elif int(delay) > 1000:
-                TouchAction(driver).press(elem).wait(ms=int(delay)).release().perform()
+                # If ever used again, needs to be translated to InputInject
+                # TouchAction(driver).press(elem).wait(ms=int(delay)).release().perform()
+                pass
             else:
                 if x_offset == 0 and y_offset == 0:
                     if (primary):
@@ -363,9 +368,11 @@ class ActionList(object):
                     self._host_call("adb -s " + Params.get('global', 'dut_ip') + " shell input touchscreen swipe " + str(x) + " " + str(y) + " " + str(x) + " " + str(y) + " " + str(delay), expected_exit_code="")
             else:
                 if delay < 300:
-                    TouchAction(driver).tap(None, x, y, (float(delay)/1000)).perform()
+                    # TouchAction(driver).tap(None, x, y, (float(delay)/1000)).perform()
+                    pass
                 else:
-                    TouchAction(driver).press(x=int(x), y=int(y)).wait(ms=delay).release().perform()
+                    # TouchAction(driver).press(x=int(x), y=int(y)).wait(ms=delay).release().perform()
+                    pass
                 # ActionChains(driver).move_to_element_with_offset(driver.find_element_by_xpath("//*"), x, y).click_and_hold().pause(float(delay)/1000).release().perform()
 
 

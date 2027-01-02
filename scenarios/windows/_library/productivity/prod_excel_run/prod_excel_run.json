@@ -204,7 +204,7 @@
         "capture_id": "UT2K52",
         "children": [],
         "delay": "3",
-        "description": "Scatte plot",
+        "description": "Scatter plot",
         "enabled": true,
         "exception_on": "No match",
         "file_name": [
@@ -222,7 +222,7 @@
     },
     {
         "children": [],
-        "delay": "1",
+        "delay": "1.5",
         "description": "CTRL-c",
         "enabled": true,
         "id": "UT2L0K",

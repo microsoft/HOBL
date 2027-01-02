@@ -11,7 +11,6 @@ import core.app_scenario
 from core.parameters import Params
 import time, os
 from core.inputinject_uia import NoSuchElementException, Keys, WebDriverWait, EC, By
-import core.action_list
 
 
 

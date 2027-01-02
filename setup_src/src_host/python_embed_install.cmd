@@ -11,9 +11,9 @@ for %%x in (%*) do (
     if "%%x"=="-b" set BUILD_ARCHIVE=true
 )
 
-set PYTHON_VERSION=3.11.9
+@REM set PYTHON_VERSION=3.11.9
+set PYTHON_VERSION=3.14.11
 set PYTHON_DOWNLOAD_URL="https://www.python.org/ftp/python/%PYTHON_VERSION%/python-%PYTHON_VERSION%-embed-amd64.zip"
-
 REM https://pip.pypa.io/en/stable/installation/#get-pip-py
 set GET_PIP_DOWNLOAD_URL="https://bootstrap.pypa.io/get-pip.py"
 
@@ -57,7 +57,7 @@ if %CLEAN% == true (
     curl --output get-pip.py %GET_PIP_DOWNLOAD_URL%
     .\python.exe get-pip.py --no-warn-script-location
     del get-pip.py
-    .\python.exe -m pip install pip==26.2.1 --no-warn-script-location
+    .\python.exe -m pip install pip==26.3.1 --no-warn-script-location
     echo Pip set up successful
 
     popd

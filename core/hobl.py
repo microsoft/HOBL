@@ -676,22 +676,22 @@ if __name__ == '__main__':
         run_dir = temp_dir + "\\temp_" + os.path.basename(params_file).replace(".ini", "")
         set_run_dir(run_dir)
 
-        # Start Appium server
-        if params.get('global', 'platform').lower() == 'android':
-            logging.info("Remove DUT port forwarding")
-            host_call("adb -s " + dut_ip + ":5555 forward --remove tcp:" + str(params.get('global', 'systemPort'))) # remove port forwarding for uiautomator port on DUT
-            logging.info("Looking for Appium")
-            # Start Appium server on app_port
-            if not shutil.which("appium"):
-                logging.info("appium not found, attempting full path launch")
-                command = 'cmd.exe /c "C:\\Android\\Appium\\appium.cmd" -p ' + str(params.get('global', 'app_port')) 
-                logging.info("Starting Appium Server")
-                subprocess.Popen(command)
-            else:
-                command = "cmd.exe /c appium -p " + str(params.get('global', 'app_port')) + str(params.get('global', 'app_port'))
-                logging.info("Starting Appium Server")
-                subprocess.Popen(command)
-            time.sleep(2)
+        # # Start Appium server
+        # if params.get('global', 'platform').lower() == 'android':
+        #     logging.info("Remove DUT port forwarding")
+        #     host_call("adb -s " + dut_ip + ":5555 forward --remove tcp:" + str(params.get('global', 'systemPort'))) # remove port forwarding for uiautomator port on DUT
+        #     logging.info("Looking for Appium")
+        #     # Start Appium server on app_port
+        #     if not shutil.which("appium"):
+        #         logging.info("appium not found, attempting full path launch")
+        #         command = 'cmd.exe /c "C:\\Android\\Appium\\appium.cmd" -p ' + str(params.get('global', 'app_port')) 
+        #         logging.info("Starting Appium Server")
+        #         subprocess.Popen(command)
+        #     else:
+        #         command = "cmd.exe /c appium -p " + str(params.get('global', 'app_port')) + str(params.get('global', 'app_port'))
+        #         logging.info("Starting Appium Server")
+        #         subprocess.Popen(command)
+        #     time.sleep(2)
 
         kill(kill_test)
 
@@ -699,12 +699,12 @@ if __name__ == '__main__':
         if params.get('global', 'callback_test_fail') != "" and params.get('global', 'training_mode') != '1' and org_collection != '0':
             host_call(params.get('global', 'callback_test_fail') + " " + os.path.abspath(run_dir))
 
-        # Stop the Appium Server
-        if params.get('global', 'platform').lower() == 'android':
-            # Get the PID of the started server (Node)
-            appium_pid = subprocess.run(['powershell.exe', '((Get-NetTCPConnection | Where-Object{$_.LocalPort -like "' + str(params.get('global', 'app_port')) + '"}).OwningProcess)'], capture_output=True, text=True).stdout
-            logging.debug("Killing server with PID: " + str(appium_pid))
-            subprocess.call(["powershell.exe", "kill -Id " + str(appium_pid)])
+        # # Stop the Appium Server
+        # if params.get('global', 'platform').lower() == 'android':
+        #     # Get the PID of the started server (Node)
+        #     appium_pid = subprocess.run(['powershell.exe', '((Get-NetTCPConnection | Where-Object{$_.LocalPort -like "' + str(params.get('global', 'app_port')) + '"}).OwningProcess)'], capture_output=True, text=True).stdout
+        #     logging.debug("Killing server with PID: " + str(appium_pid))
+        #     subprocess.call(["powershell.exe", "kill -Id " + str(appium_pid)])
         
         # Kill HOBLStatusWindow.exe on DUT if it is running
         if params.get('global', 'platform').lower() == 'windows':
@@ -851,24 +851,24 @@ if __name__ == '__main__':
                         preps_missing_print(prep_scenarios_to_run)
                         result = None
                     elif run_type.lower() == "misc" or run_type.lower() == "prep" or run_type.lower() == "training" or len(run_type_name) < 32:
-                        # Start Appium server
-                        if params.get('global', 'platform').lower() == 'android':
-                            logging.info("Remove DUT port forwarding")
-                            host_call("adb -s " + dut_ip + ":5555 forward --remove tcp:" + str(params.get('global', 'systemPort'))) # remove port forwarding for uiautomator port on DUT
-                            logging.info("Looking for Appium")
+                        # # Start Appium server
+                        # if params.get('global', 'platform').lower() == 'android':
+                        #     logging.info("Remove DUT port forwarding")
+                        #     host_call("adb -s " + dut_ip + ":5555 forward --remove tcp:" + str(params.get('global', 'systemPort'))) # remove port forwarding for uiautomator port on DUT
+                        #     logging.info("Looking for Appium")
 
-                            # Start Appium server on app_port
-                            if not shutil.which("appium"):
-                                logging.info("appium not found, attempting full path launch")
-                                command = 'cmd.exe /c "C:\\Android\\Appium\\appium.cmd" -p ' + str(params.get('global', 'app_port')) + " >> " + str(run_dir) + "\\appium.log"
-                                logging.debug(command)
-                                logging.info("Starting Appium Server")
-                                subprocess.Popen(command)
-                            else:
-                                command = "cmd.exe /c appium -p " + str(params.get('global', 'app_port')) + " >> " + str(run_dir) + "\\appium.log"
-                                logging.info("Starting Appium Server")
-                                subprocess.Popen(command)
-                            time.sleep(2)
+                        #     # Start Appium server on app_port
+                        #     if not shutil.which("appium"):
+                        #         logging.info("appium not found, attempting full path launch")
+                        #         command = 'cmd.exe /c "C:\\Android\\Appium\\appium.cmd" -p ' + str(params.get('global', 'app_port')) + " >> " + str(run_dir) + "\\appium.log"
+                        #         logging.debug(command)
+                        #         logging.info("Starting Appium Server")
+                        #         subprocess.Popen(command)
+                        #     else:
+                        #         command = "cmd.exe /c appium -p " + str(params.get('global', 'app_port')) + " >> " + str(run_dir) + "\\appium.log"
+                        #         logging.info("Starting Appium Server")
+                        #         subprocess.Popen(command)
+                        #     time.sleep(2)
 
                         delay = params.get('global', 'pre_run_delay')
                         if delay != "0":
@@ -901,12 +901,12 @@ if __name__ == '__main__':
                     except:
                         pass
                     
-                   # Stop the Appium Server
-                    if params.get('global', 'platform').lower() == 'android':
-                        # Get the PID of the started server (Node)
-                        appium_pid = subprocess.run(['powershell.exe', '((Get-NetTCPConnection | Where-Object{$_.LocalPort -like "' + str(params.get('global', 'app_port')) + '"}).OwningProcess)'], capture_output=True, text=True).stdout
-                        logging.debug("Killing server with PID: " + str(appium_pid))
-                        subprocess.call(["powershell.exe", "kill -Id " + str(appium_pid)])
+                #    # Stop the Appium Server
+                #     if params.get('global', 'platform').lower() == 'android':
+                #         # Get the PID of the started server (Node)
+                #         appium_pid = subprocess.run(['powershell.exe', '((Get-NetTCPConnection | Where-Object{$_.LocalPort -like "' + str(params.get('global', 'app_port')) + '"}).OwningProcess)'], capture_output=True, text=True).stdout
+                #         logging.debug("Killing server with PID: " + str(appium_pid))
+                #         subprocess.call(["powershell.exe", "kill -Id " + str(appium_pid)])
 
                     delay = params.get('global', 'post_run_delay')
                     if delay != "0":
